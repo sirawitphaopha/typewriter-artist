@@ -1,0 +1,7 @@
+node_modules/
+dist/
+engine/target/
+*.log
+
+# รูปตัวอย่างของพี่กัน เป็นงานของศิลปินคนอื่น ห้ามขึ้น GitHub
+reference/

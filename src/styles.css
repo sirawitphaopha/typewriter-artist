@@ -1,0 +1,91 @@
+@import "tailwindcss" source("./");
+@import "@fontsource/sarabun/400.css";
+@import "@fontsource/sarabun/500.css";
+@import "@fontsource/sarabun/600.css";
+
+@theme inline {
+  --font-sans: "Sarabun", sans-serif;
+  --color-screen: var(--screen);
+  --color-panel: var(--panel);
+  --color-ink: var(--text);
+  --color-soft: color-mix(in oklab, var(--text) 64%, var(--panel));
+  --color-line: color-mix(in oklab, var(--text) 16%, var(--panel));
+  --color-tint: color-mix(in oklab, var(--accent) 9%, var(--panel));
+  --color-accent: var(--accent);
+  --color-onaccent: var(--onaccent);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    overflow: hidden;
+  }
+  body {
+    background: var(--screen);
+    color: var(--text);
+    font-size: 15px;
+    line-height: 1.6;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  dialog::backdrop {
+    background: rgb(20 20 24 / 0.45);
+  }
+}
+
+@layer components {
+  .btn,
+  .btn-main {
+    @apply inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-panel px-3 py-1 font-medium whitespace-nowrap transition-colors;
+  }
+  .btn:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--accent) 12%, var(--panel));
+    border-color: color-mix(in oklab, var(--accent) 45%, var(--panel));
+  }
+  .btn:active:not(:disabled) {
+    background: color-mix(in oklab, var(--accent) 20%, var(--panel));
+  }
+  .btn[aria-pressed="true"],
+  .btn[aria-selected="true"] {
+    background: color-mix(in oklab, var(--accent) 14%, var(--panel));
+    border-color: var(--accent);
+    color: color-mix(in oklab, var(--accent) 80%, var(--text));
+  }
+  .btn-main {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--onaccent);
+  }
+  .btn-main:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--accent) 84%, black);
+    border-color: color-mix(in oklab, var(--accent) 84%, black);
+  }
+  .btn-main:active:not(:disabled) {
+    background: color-mix(in oklab, var(--accent) 72%, black);
+  }
+  .btn:disabled,
+  .btn-main:disabled {
+    border-color: color-mix(in oklab, var(--text) 16%, var(--panel));
+    cursor: not-allowed;
+    color: color-mix(in oklab, var(--text) 45%, var(--panel));
+    background: color-mix(in oklab, var(--text) 4%, var(--panel));
+  }
+  .btn:disabled:hover,
+  .btn-main:disabled:hover {
+    background: color-mix(in oklab, var(--text) 8%, var(--panel));
+  }
+  .field {
+    @apply min-h-9 w-full rounded-lg border border-line bg-panel px-2.5 tabular-nums;
+  }
+  .field:hover {
+    border-color: color-mix(in oklab, var(--accent) 45%, var(--panel));
+  }
+  input[type="range"] {
+    @apply h-6 w-full cursor-pointer;
+    accent-color: var(--accent);
+  }
+}

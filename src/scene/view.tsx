@@ -1,0 +1,128 @@
+// กล้อง แสง พื้น และตัวแสดงผลของเวทีสามมิติ
+import * as T from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+import { HIT } from "./machine";
+
+export type Shot = "whole" | "near" | "top";
+
+const SHOTS: Record<Shot, [T.Vector3Tuple, T.Vector3Tuple]> = {
+  whole: [
+    [14, 30, 80],
+    [0, 15, 2],
+  ],
+  near: [
+    [2.5, 19, 17],
+    [0, 11.6, 0],
+  ],
+  top: [
+    [0, 52, 24],
+    [0, 11, 2],
+  ],
+};
+
+export class View {
+  /** มีอะไรเปลี่ยน ต้องวาดจอใหม่ */
+  dirty = true;
+  readonly gl: T.WebGLRenderer;
+  readonly scene = new T.Scene();
+  private camera = new T.PerspectiveCamera(32, 1, 1, 400);
+  private orbit: OrbitControls;
+  private watch: ResizeObserver;
+
+  constructor(private host: HTMLElement) {
+    this.gl = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    this.gl.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.gl.shadowMap.enabled = true;
+    this.gl.shadowMap.type = T.PCFShadowMap;
+    this.gl.toneMapping = T.ACESFilmicToneMapping;
+    this.gl.toneMappingExposure = 1.18;
+    host.append(this.gl.domElement);
+    this.gl.domElement.style.display = "block";
+    const pm = new T.PMREMGenerator(this.gl);
+    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.6;
+    pm.dispose();
+    this.lights();
+    this.orbit = new OrbitControls(this.camera, this.gl.domElement);
+    this.orbit.enableDamping = true;
+    this.orbit.minDistance = 8;
+    this.orbit.maxPolarAngle = Math.PI * 0.52;
+    this.orbit.addEventListener("change", () => (this.dirty = true));
+    this.look("whole");
+    this.watch = new ResizeObserver(() => this.resize());
+    this.watch.observe(host);
+  }
+
+  private lights() {
+    const sun = new T.DirectionalLight(0xfff4e2, 2.6);
+    sun.position.set(-18, 52, 30);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(4096, 4096);
+    sun.shadow.radius = 4;
+    Object.assign(sun.shadow.camera, { left: -52, right: 52, top: 52, bottom: -52, near: 2, far: 130 });
+    sun.shadow.bias = -0.0006;
+    sun.shadow.normalBias = 0.04;
+    const fill = new T.DirectionalLight(0xdfe8ff, 0.7);
+    fill.position.set(24, 18, 10);
+    const floor = new T.Mesh(new T.PlaneGeometry(400, 400), new T.ShadowMaterial({ opacity: 0.2 }));
+    floor.rotation.x = -Math.PI / 2;
+    floor.receiveShadow = true;
+    this.scene.add(sun, fill, floor);
+  }
+
+  look(shot: Shot, mm: [number, number] = [210, 297]) {
+    const [eye, to] = SHOTS[shot];
+    this.camera.position.set(...eye);
+    this.orbit.target.set(...to);
+    if (shot === "whole") {
+      // ถอยจนเห็นตั้งแต่ฐานเครื่องถึงปลายกระดาษตอนพิมพ์เสร็จ
+      const [w, h] = mm;
+      const tall = Math.max(42, HIT.y + h / 10 + 3);
+      const wide = Math.max(40, w / 5 + 8);
+      const half = Math.tan(((this.camera.fov / 2) * Math.PI) / 180);
+      const far = Math.max(tall / 2 / half, wide / 2 / half / this.camera.aspect) * 1.12;
+      this.orbit.target.y = tall * 0.43;
+      this.camera.position
+        .normalize()
+        .multiplyScalar(far)
+        .add(new T.Vector3(0, tall * 0.2, 0));
+    }
+    this.orbit.maxDistance = 170;
+    this.orbit.update();
+    this.dirty = true;
+  }
+
+  draw() {
+    this.orbit.update();
+    if (!this.dirty || this.gl.domElement.width < 2) return;
+    this.dirty = false;
+    this.gl.render(this.scene, this.camera);
+  }
+
+  private resize() {
+    const { clientWidth: w, clientHeight: h } = this.host;
+    if (w < 2 || h < 2) return;
+    this.gl.setSize(w, h);
+    this.camera.aspect = w / h;
+    this.camera.fov = w / h < 1.1 ? 44 : 32;
+    this.camera.updateProjectionMatrix();
+    this.gl.render(this.scene, this.camera);
+  }
+
+  /** เอาของออกจากฉากและคืนหน่วยความจำ */
+  drop(o: T.Object3D) {
+    this.scene.remove(o);
+    o.traverse((c) => {
+      if (c instanceof T.Mesh) c.geometry.dispose();
+    });
+  }
+
+  free() {
+    this.watch.disconnect();
+    this.orbit.dispose();
+    this.drop(this.scene);
+    this.gl.dispose();
+    this.gl.domElement.remove();
+  }
+}
