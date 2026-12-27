@@ -1,19 +1,27 @@
 // หน้าส่งออก ห้าชนิด รูปภาพละเอียดได้ถึง 100 ล้านพิกเซล
-import { Check, Download, LoaderCircle, TriangleAlert } from "lucide-react";
+import { Check, Download, FileCode, FileImage, LoaderCircle, PenTool, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { engine } from "../engine/client";
-import fontUrl from "../fonts/CourierPrime.ttf?url";
+import latinUrl from "../fonts/CourierPrime.ttf?url";
+import thaiUrl from "../fonts/TlwgTypist.ttf?url";
+import { INK_KINDS } from "../lib/ink";
 import type { Tones } from "../lib/keep";
-import { CELL } from "../lib/paper";
+import { attach, fileDate, type Label } from "../lib/label";
+import { lang, t } from "../lib/lang";
+import { SCRIPTS } from "../lib/letters";
+import { likeAt } from "../lib/level";
+import { CELL, PAPERS, SIZES } from "../lib/paper";
+import { hasThai } from "../lib/recipe";
 import { Pick, Sheet, Slide } from "./bits";
+import { save } from "./save";
 import type { Art } from "./useArt";
 
 const KINDS = [
-  { id: "png", name: "PNG" },
-  { id: "jpeg", name: "JPEG" },
-  { id: "webp", name: "WebP" },
-  { id: "svg", name: "SVG" },
-  { id: "html", name: "HTML" },
+  { id: "png", name: "PNG", icon: FileImage },
+  { id: "jpeg", name: "JPEG", icon: FileImage },
+  { id: "webp", name: "WebP", icon: FileImage },
+  { id: "svg", name: "SVG", icon: PenTool },
+  { id: "html", name: "HTML", icon: FileCode },
 ] as const;
 type Kind = (typeof KINDS)[number]["id"];
 const MOST = 100; // ล้านพิกเซล
@@ -21,12 +29,12 @@ const NOTES: Record<Kind, string> = {
   png: "ภาพคมที่สุด ไม่เสียรายละเอียด",
   jpeg: "ไฟล์เล็ก เปิดได้ทุกที่ ทำพื้นหลังโล่งไม่ได้",
   webp: "ไฟล์เล็กกว่า JPEG และทำพื้นหลังโล่งได้",
-  svg: "เก็บเส้นตัวอักษรจริง ขยายแค่ไหนก็ไม่แตก",
-  html: "หน้าเว็บที่เป็นข้อความจริง ลากคลุมตัวอักษรได้ ทุกตัวหมึกเข้มเท่ากัน",
+  svg: "เก็บเส้นตัวอักษรจริง ขยายแค่ไหนก็ไม่แตก ได้สีหมึกกับน้ำหนักมือ แต่ไม่มีเนื้อหมึก",
+  html: "หน้าเว็บที่เป็นข้อความจริง ลากคลุมตัวอักษรได้ ได้สีหมึกกับน้ำหนักมือ แต่ไม่มีเนื้อหมึก",
 };
 
-async function inlineFont() {
-  const blob = await (await fetch(fontUrl)).blob();
+async function inline(url: string) {
+  const blob = await (await fetch(url)).blob();
   return new Promise<string>((ok, fail) => {
     const r = new FileReader();
     r.onload = () => ok(String(r.result).replace(/^data:[^;]*/, "data:font/ttf"));
@@ -35,15 +43,34 @@ async function inlineFont() {
   });
 }
 
-function save(blob: Blob, name: string) {
-  const a = document.createElement("a");
-  a.href = URL.createObjectURL(blob);
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
-}
-
 const size = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ceil(n / 1e3)} KB`);
+
+/** วันที่แบบที่คนอ่าน ไทยใช้ พ.ศ. */
+const sayDate = (d: Date) =>
+  d.toLocaleString(lang() === "th" ? "th-TH" : "en-GB", { dateStyle: "long", timeStyle: "short" });
+
+/** ข้อมูลที่ติดไปกับไฟล์ พอให้วาดซ้ำได้ภาพเดิม */
+function labelOf(art: Art, count: number, tones: Tones): Label {
+  const { recipe: r, sheet, photo } = art;
+  const [w, h] = sheet.mm.map((v) => Math.round(v));
+  const paint = r.tone.paint ? t("ระบายโทนเอง") : "";
+  const date = new Date();
+  const text = [
+    `${t("รูป")} ${photo.name}`,
+    `seed ${r.seed}`,
+    `${t("วันที่")} ${sayDate(date)}`,
+    `${t("กระดาษ")} ${t(PAPERS.find((p) => p.id === r.paper.id)!.name)} ${w} × ${h} mm`,
+    `${t("ตัวอักษร")} ${t(SCRIPTS.find((x) => x.id === r.letters.script)!.name)} ${t(SIZES.find((x) => x.id === r.paper.cpi)?.name ?? "")}`,
+    t("พิมพ์ {n} ครั้ง", { n: count.toLocaleString() }),
+    t("เหมือน {n}%", { n: Math.round(likeAt(art.curve, count) * 100) }),
+    t(`หมึก${INK_KINDS.find((k) => k.id === tones.kind)!.name}`),
+    paint,
+  ]
+    .filter(Boolean)
+    .join("\u2003");
+  const recipe = JSON.stringify({ ...r, tone: { ...r.tone, paint: !!r.tone.paint }, count });
+  return { title: `${photo.name} seed ${r.seed}`, text, date, seed: r.seed, recipe };
+}
 
 type State = { at: "idle" } | { at: "busy"; done: number } | { at: "ok"; text: string } | { at: "bad"; text: string };
 type Props = { art: Art; count: number; tones: Tones; onClose: () => void };
@@ -51,6 +78,7 @@ export function Export({ art, count, tones, onClose }: Props) {
   const [kind, setKind] = useState<Kind>("png");
   const [mega, setMega] = useState(16);
   const [clear, setClear] = useState(false);
+  const [signed, setSigned] = useState(false);
   const [s, setS] = useState<State>({ at: "idle" });
   const { w, h, mm } = art.sheet;
   const flat = kind === "svg" || kind === "html";
@@ -64,6 +92,9 @@ export function Export({ art, count, tones, onClose }: Props) {
   const go = async () => {
     setS({ at: "busy", done: 0 });
     try {
+      const label = labelOf(art, count, tones);
+      const thai = hasThai(art.recipe.letters);
+      const urls = thai ? [latinUrl, thaiUrl] : [latinUrl];
       const job = {
         kind,
         raw: art.raw.slice(0, count * 4),
@@ -73,15 +104,19 @@ export function Export({ art, count, tones, onClose }: Props) {
         h,
         mm,
         ink: tones.ink,
+        inkKind: tones.kind,
         paper: see ? null : tones.paper,
-        fontUrl: kind === "html" ? await inlineFont() : "",
+        fonts: kind === "html" ? await Promise.all(urls.map(inline)) : [],
+        thai,
+        caption: signed ? label.text : "",
         scale: pw / w,
       };
-      const blob = await engine.file(job, (done) => setS({ at: "busy", done }));
-      save(blob, `${art.photo.name}-seed${art.recipe.seed}.${kind === "jpeg" ? "jpg" : kind}`);
-      setS({ at: "ok", text: `ส่งออกแล้ว ขนาดไฟล์ ${size(blob.size)}` });
+      const blob = await attach(await engine.file(job, (done) => setS({ at: "busy", done })), kind, label);
+      const ext = kind === "jpeg" ? "jpg" : kind;
+      save(blob, `${art.photo.name}-seed${art.recipe.seed}-${fileDate(label.date)}.${ext}`);
+      setS({ at: "ok", text: t("ส่งออกแล้ว ขนาดไฟล์ {size}", { size: size(blob.size) }) });
     } catch (e) {
-      setS({ at: "bad", text: `ส่งออกไม่สำเร็จ ${e instanceof Error ? e.message : String(e)}` });
+      setS({ at: "bad", text: `${t("ส่งออกไม่สำเร็จ")} ${t(e instanceof Error ? e.message : String(e))}` });
     }
   };
   const change =
@@ -92,16 +127,16 @@ export function Export({ art, count, tones, onClose }: Props) {
     };
 
   return (
-    <Sheet title="ส่งออกภาพ" onClose={onClose}>
+    <Sheet title={t("ส่งออกภาพ")} onClose={onClose}>
       <div className="space-y-4 overflow-y-auto p-5">
-        <Pick label="ชนิดไฟล์" value={kind} items={KINDS} onChange={change(setKind)} />
-        <p className="text-soft">{NOTES[kind]}</p>
+        <Pick label={t("ชนิดไฟล์")} value={kind} items={KINDS} onChange={change(setKind)} />
+        <p className="text-soft">{t(NOTES[kind])}</p>
         {!flat && (
           <div>
             <Slide
-              name="ความละเอียด"
+              name={t("ความละเอียด")}
               value={mega}
-              show={`${mega} ล้านพิกเซล`}
+              show={t("{n} ล้านพิกเซล", { n: mega })}
               min={1}
               max={MOST}
               step={1}
@@ -116,12 +151,16 @@ export function Export({ art, count, tones, onClose }: Props) {
                   aria-pressed={mega === m}
                   onClick={() => change(setMega)(m)}
                 >
-                  {m === MOST ? "สูงสุด 100" : m}
+                  {m === MOST ? t("สูงสุด 100") : m}
                 </button>
               ))}
             </div>
             <p className="mt-2 text-soft tabular-nums">
-              {pw.toLocaleString()} × {ph.toLocaleString()} พิกเซล ตัวอักษรหนึ่งตัวกว้าง {Math.round((CELL * pw) / w)} พิกเซล
+              {t("{w} × {h} พิกเซล ตัวอักษรหนึ่งตัวกว้าง {n} พิกเซล", {
+                w: pw.toLocaleString(),
+                h: ph.toLocaleString(),
+                n: Math.round((CELL * pw) / w),
+              })}
             </p>
           </div>
         )}
@@ -133,11 +172,27 @@ export function Export({ art, count, tones, onClose }: Props) {
             disabled={kind === "jpeg"}
             onChange={(e) => change(setClear)(e.target.checked)}
           />
-          พื้นหลังโล่ง มีแต่หมึก {kind === "jpeg" && "(JPEG ไม่รองรับ)"}
+          {t("พื้นหลังโล่ง มีแต่หมึก")} {kind === "jpeg" && t("(JPEG ไม่รองรับ)")}
         </label>
+        <label className="flex cursor-pointer items-center gap-2.5">
+          <input
+            type="checkbox"
+            className="size-4 accent-accent"
+            checked={signed}
+            onChange={(e) => change(setSigned)(e.target.checked)}
+          />
+          {t("พิมพ์ข้อมูลไว้ใต้ภาพด้วย")}
+        </label>
+        <p className="text-soft" data-label>
+          {t("ทุกไฟล์มีข้อมูลนี้ติดไปให้")} {labelOf(art, count, tones).text}
+        </p>
         <button type="button" className="btn-main w-full" disabled={s.at === "busy"} onClick={go}>
           {s.at === "busy" ? <LoaderCircle size={18} className="animate-spin" /> : <Download size={18} />}
-          {s.at === "busy" ? (s.done < 0.99 ? `กำลังพิมพ์ลงไฟล์ ${Math.round(s.done * 100)}%` : "กำลังบีบอัดไฟล์…") : "ส่งออก"}
+          {s.at !== "busy"
+            ? t("ส่งออก")
+            : s.done < 0.99
+              ? t("กำลังพิมพ์ลงไฟล์ {n}%", { n: Math.round(s.done * 100) })
+              : t("กำลังบีบอัดไฟล์…")}
         </button>
         {s.at === "ok" && (
           <p role="status" className="flex items-center gap-2 text-green-700">

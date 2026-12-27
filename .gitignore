@@ -5,3 +5,10 @@ engine/target/
 
 # รูปตัวอย่างของพี่กัน เป็นงานของศิลปินคนอื่น ห้ามขึ้น GitHub
 reference/
+__pycache__/
+
+# ตัวฟังเสียงโหลดมาเองตอนรันครั้งแรก
+ear/yamnet.onnx
+ear/classes.csv
+ear/out/
+ear/real/

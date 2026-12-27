@@ -13,10 +13,14 @@ export async function until<T>(f: () => T, what: string, ms = 60_000): Promise<N
   }
 }
 export const all = <E extends Element>(q: string, root: ParentNode = document) => [...root.querySelectorAll<E>(q)];
-export const button = (name: string, root: ParentNode = document) =>
-  all<HTMLButtonElement>("button", root).find(
-    (b) => b.innerText.trim().startsWith(name) || b.getAttribute("aria-label") === name,
+/** ชื่อตรงเป๊ะมาก่อน ไม่มีค่อยเอาปุ่มที่ขึ้นต้นด้วยชื่อนั้น */
+export const button = (name: string, root: ParentNode = document) => {
+  const every = all<HTMLButtonElement>("button", root);
+  return (
+    every.find((b) => b.innerText.trim() === name || b.getAttribute("aria-label") === name) ??
+    every.find((b) => b.innerText.trim().startsWith(name))
   );
+};
 export async function press(name: string, root: ParentNode = document) {
   const b = await until(() => button(name, root), `ปุ่ม ${name}`, 4000);
   if (b.disabled) throw new Error(`ปุ่ม ${name} กดไม่ได้`);

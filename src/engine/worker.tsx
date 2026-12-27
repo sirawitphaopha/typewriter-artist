@@ -1,16 +1,32 @@
 // เธรดคำนวณ เรียกตัววาดที่เขียนด้วย Rust และสร้างไฟล์ส่งออก หน้าจอจึงไม่ค้าง
-import init, { Studio, document as makeDocument, glyphs, sequence } from "../../engine/target/pkg/typist.js";
-import { type Glyphs, makeStamps, parseGlyphs, stamp } from "../lib/ink";
+import init, {
+  Studio,
+  document as makeDocument,
+  glyphs,
+  grey_photo,
+  real_sequence,
+  sequence,
+  want_photo,
+} from "../../engine/target/pkg/typist.js";
+import thaiUrl from "../fonts/TlwgTypist.ttf?url";
+import { FINE, type Glyphs, makeStamps, parseGlyphs, SHARP, stamp } from "../lib/ink";
+import { castMoulds, type InkKind } from "../lib/inkmaker";
+import { type Curve, marksOf } from "../lib/level";
 
 export type DrawJob = {
   rgba: Uint8ClampedArray;
-  w: number;
-  h: number;
-  area: number[];
-  cell: number;
+  /** กระดาษกว้าง สูง แล้ว x y กว้าง สูง ของรูป */
+  sheet: number[];
   knobs: number[];
+  /** รอยแปรงที่ระบายเอง หนึ่งไบต์ต่อหนึ่งพิกเซลของกระดาษ ว่างคือไม่ได้ระบาย */
+  paint: Uint8Array;
+  /** เลขตัวอักษรที่เปิดไว้ */
+  keys: number[];
   seed: number;
+  /** ใช้ตัวอักษรไทยด้วย */
+  thai: boolean;
 };
+export type Drawn = { raw: Uint16Array; curve: Curve };
 export type FileJob = {
   kind: "svg" | "html" | "png" | "jpeg" | "webp";
   raw: Uint16Array;
@@ -20,32 +36,56 @@ export type FileJob = {
   h: number;
   mm: [number, number];
   ink: string;
+  inkKind: InkKind;
   paper: string | null;
-  fontUrl: string;
+  /** ฟอนต์ที่ฝังในไฟล์ HTML อังกฤษ แล้วตามด้วยไทยถ้าใช้ */
+  fonts: string[];
+  thai: boolean;
+  /** บรรทัดข้อมูลใต้ภาพ ว่างคือไม่พิมพ์ */
+  caption: string;
   scale: number;
 };
 export type Ask =
-  | { id: number; do: "glyphs"; cell: number }
+  | { id: number; do: "glyphs"; cell: number; thai: boolean }
   | { id: number; do: "draw"; job: DrawJob }
-  | { id: number; do: "order"; raw: Uint16Array; cell: number; line: number; topDown: boolean }
+  | { id: number; do: "order"; raw: Uint16Array; cell: number; line: number; way: Way }
+  | { id: number; do: "want"; rgba: Uint8ClampedArray; sheet: number[]; knobs: number[]; paint: Uint8Array }
+  | { id: number; do: "grey"; rgba: Uint8ClampedArray; w: number; tint: number[] }
   | { id: number; do: "file"; job: FileJob };
+/** real คือลำดับของแบบพิมพ์ตามได้จริง line ต้องเป็นค่าที่ยังไม่ปัด */
+export type Way = "main" | "down" | "real";
 export type Reply = { id: number; ok?: unknown; error?: string; progress?: number };
 
 const ready = init();
+let thaiFont: Promise<Uint8Array> | undefined;
+/** ไฟล์ฟอนต์ไทย โหลดครั้งแรกที่ใช้ */
+const thaiOf = (on: boolean) =>
+  on
+    ? (thaiFont ??= fetch(thaiUrl)
+        .then(async (r) => {
+          if (!r.ok) throw new Error("โหลดฟอนต์ไทยไม่ได้ ลองอีกครั้ง");
+          return new Uint8Array(await r.arrayBuffer());
+        })
+        .catch((e: unknown) => {
+          thaiFont = undefined;
+          throw e;
+        }))
+    : undefined;
 let latestDraw = 0;
 const say = (r: Reply, move: Transferable[] = []) => postMessage(r, { transfer: move });
 const rest = () => new Promise((r) => setTimeout(r));
 
-async function draw(id: number, job: DrawJob) {
+async function draw(id: number, job: DrawJob): Promise<Drawn | null> {
   latestDraw = id;
+  const thai = await thaiOf(job.thai);
   const s = new Studio(
     new Uint8Array(job.rgba.buffer),
-    job.w,
-    job.h,
-    new Uint32Array(job.area),
-    job.cell,
+    new Uint32Array(job.sheet),
     new Float32Array(job.knobs),
+    job.paint,
+    new Uint8Array(job.keys),
     job.seed,
+    thai,
   );
   try {
     let more = true;
@@ -55,21 +95,64 @@ async function draw(id: number, job: DrawJob) {
       await rest(); // ให้รับคำสั่งใหม่ได้ระหว่างวาด
       if (latestDraw !== id) return null;
     }
-    return s.strikes();
+    const at = marksOf(s.count());
+    return { raw: s.strikes(), curve: { at, like: [...s.like(new Uint32Array(at))] } };
   } finally {
     s.free();
   }
 }
 
+/** แถบข้อมูลใต้ภาพสูงกี่ส่วนของความกว้าง */
+const STRIP = 0.04;
+const safe = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
+/** ขนาดตัวของบรรทัดข้อมูล ข้อความยาวย่อลงให้อยู่บรรทัดเดียว สระบนล่างไม่กินที่ */
+const small = (say: string, w: number) =>
+  Math.min(w * STRIP * 0.42, (w * 0.96) / (say.replace(/[\u0e31\u0e34-\u0e3a\u0e47-\u0e4e]/g, "").length * 0.56));
+/** หน้าเว็บวัดเป็นพิกเซล ขยายให้กระดาษกว้างเท่าของจริงทุกขนาดตัวอักษร */
+const lifeSize = (text: string, { w, mm }: FileJob) =>
+  text.replace("<style>", `<style>body{zoom:${(((mm[0] / 25.4) * 96) / w).toFixed(4)}}`);
+/** เติมบรรทัดข้อมูลใต้ภาพของไฟล์ที่เป็นเส้นหรือข้อความ */
+function signed(text: string, job: FileJob) {
+  if (!job.caption) return text;
+  const { w, h, ink, mm } = job;
+  const strip = w * STRIP;
+  const say = safe(job.caption);
+  if (job.kind === "html")
+    return text.replace(
+      /<\/div><\/body>/,
+      () =>
+        `</div><p style="margin:0;width:${w}px;font:${small(job.caption, w)}px/${strip}px sans-serif;white-space:nowrap;text-align:center;color:${ink}">${say}</p></body>`,
+    );
+  const tall = h + strip;
+  return text
+    .replace(/height="[^"]*mm"/, `height="${(mm[1] * tall) / h}mm"`)
+    .replace(/viewBox="[^"]*"/, `viewBox="0 0 ${w} ${tall}"`)
+    .replace(/(<rect width="\d+" height=")\d+/, `$1${tall}`)
+    .replace(
+      /<\/svg>$/,
+      () =>
+        `<text x="${w / 2}" y="${h + strip * 0.6}" font-family="sans-serif" font-size="${small(job.caption, w)}" text-anchor="middle" fill="${ink}">${say}</text></svg>`,
+    );
+}
+
 async function picture(id: number, job: FileJob, g: Glyphs) {
-  const canvas = new OffscreenCanvas(Math.round(job.w * job.scale), Math.round(job.h * job.scale));
+  const [w, h] = [Math.round(job.w * job.scale), Math.round(job.h * job.scale)];
+  const strip = job.caption ? Math.round(w * STRIP) : 0;
+  const canvas = new OffscreenCanvas(w, h + strip);
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("เบราว์เซอร์สร้างภาพขนาดนี้ไม่ได้ ลองลดความละเอียด");
   if (job.paper) {
     ctx.fillStyle = job.paper;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
-  const stamps = makeStamps(g, job.scale, job.ink);
+  if (strip) {
+    ctx.fillStyle = job.ink;
+    ctx.font = `${small(job.caption, w)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText(job.caption, w / 2, h + strip * 0.6, w * 0.96);
+  }
+  const moulds = job.inkKind === "digital" ? null : castMoulds(g, job.inkKind, job.scale > 4 ? SHARP : FINE);
+  const stamps = makeStamps(g, job.scale, job.ink, moulds);
   const n = job.raw.length / 4;
   for (let i = 0; i < n; i++) {
     stamp(ctx, stamps, job.raw, i);
@@ -86,20 +169,31 @@ async function picture(id: number, job: FileJob, g: Glyphs) {
 async function file(id: number, job: FileJob) {
   if (job.kind === "svg" || job.kind === "html") {
     const html = job.kind === "html";
-    const size = new Float32Array([job.w, job.h, ...job.mm]);
-    const url = html ? job.fontUrl : undefined;
-    const text = makeDocument(job.raw, job.cell, job.line, size, job.ink, job.paper ?? undefined, url);
-    return new Blob([text], { type: html ? "text/html" : "image/svg+xml" });
+    const size = new Float32Array([job.cell, job.line, job.w, job.h, ...job.mm]);
+    const thai = await thaiOf(job.thai);
+    const text = makeDocument(job.raw, size, job.ink, job.paper ?? undefined, html ? job.fonts : undefined, thai);
+    return new Blob([signed(html ? lifeSize(text, job) : text, job)], { type: html ? "text/html" : "image/svg+xml" });
   }
-  return picture(id, job, parseGlyphs(glyphs(job.cell)));
+  return picture(id, job, parseGlyphs(glyphs(job.cell, await thaiOf(job.thai))));
 }
 
 addEventListener("message", async (e: MessageEvent<Ask>) => {
   const a = e.data;
   try {
     await ready;
-    if (a.do === "glyphs") say({ id: a.id, ok: glyphs(a.cell) });
-    else if (a.do === "order") say({ id: a.id, ok: sequence(a.raw, a.cell, a.line, a.topDown) });
+    if (a.do === "glyphs") say({ id: a.id, ok: glyphs(a.cell, await thaiOf(a.thai)) });
+    else if (a.do === "order")
+      say({
+        id: a.id,
+        ok: a.way === "real" ? real_sequence(a.raw, a.cell, a.line) : sequence(a.raw, a.cell, a.line, a.way === "down"),
+      });
+    else if (a.do === "want")
+      say({
+        id: a.id,
+        ok: want_photo(new Uint8Array(a.rgba.buffer), new Uint32Array(a.sheet), new Float32Array(a.knobs), a.paint),
+      });
+    else if (a.do === "grey")
+      say({ id: a.id, ok: grey_photo(new Uint8Array(a.rgba.buffer), a.w, new Float32Array(a.tint)) });
     else if (a.do === "draw") say({ id: a.id, ok: await draw(a.id, a.job) });
     else say({ id: a.id, ok: await file(a.id, a.job) });
   } catch (err) {

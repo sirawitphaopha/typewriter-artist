@@ -1,16 +1,25 @@
 // หน้าครอป เลือกว่าจะเห็นรูปครบแล้วเว้นขอบขาว หรือครอปให้เต็มกรอบ
+import { Crop as CropIcon, PenLine, Scan, SunMoon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
+import { t } from "../lib/lang";
 import { clamp, type Crop, type Paper, place, sheetOf } from "../lib/paper";
 import { Pick, Sheet, Slide } from "./bits";
 import type { Photo } from "./useArt";
 
 const MODES = [
-  { id: "fit", name: "เห็นรูปครบ เว้นขอบขาว" },
-  { id: "fill", name: "ครอปให้เต็มกรอบ" },
+  { id: "fit", name: "เห็นรูปครบ เว้นขอบขาว", icon: Scan },
+  { id: "fill", name: "ครอปให้เต็มกรอบ", icon: CropIcon },
 ] as const;
 
-type Props = { photo: Photo; paper: Paper; crop: Crop; onDone: (c: Crop) => void; onClose: () => void };
-export function CropBox({ photo, paper, crop, onDone, onClose }: Props) {
+type Props = {
+  photo: Photo;
+  paper: Paper;
+  crop: Crop;
+  onDone: (c: Crop) => void;
+  onTone: (c: Crop) => void;
+  onClose: () => void;
+};
+export function CropBox({ photo, paper, crop, onDone, onTone, onClose }: Props) {
   const [c, setC] = useState(crop);
   const room = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState([400, 400]);
@@ -37,7 +46,7 @@ export function CropBox({ photo, paper, crop, onDone, onClose }: Props) {
   const fill = c.mode === "fill";
 
   return (
-    <Sheet title="ครอปรูป" wide onClose={onClose}>
+    <Sheet title={t("ครอปรูป")} wide onClose={onClose}>
       <div className="grid min-h-0 flex-1 grid-cols-[1fr_300px] max-md:grid-cols-1">
         <div
           ref={room}
@@ -74,13 +83,13 @@ export function CropBox({ photo, paper, crop, onDone, onClose }: Props) {
         </div>
         <div className="flex flex-col gap-4 overflow-y-auto p-5">
           <Pick
-            label="แบบการวางรูป"
+            label={t("แบบการวางรูป")}
             value={c.mode}
-            items={MODES}
-            onChange={(mode) => setC({ ...c, mode, margin: mode === "fit" ? 10 : 0 })}
+            items={MODES.map((m) => ({ ...m, name: t(m.name) }))}
+            onChange={(mode) => setC({ ...c, mode, margin: mode === "fit" && paper.id !== "photo" ? 10 : 0 })}
           />
           <Slide
-            name="ขอบขาวรอบภาพ"
+            name={t("ขอบขาวรอบภาพ")}
             value={c.margin}
             show={`${c.margin} mm`}
             max={50}
@@ -88,14 +97,26 @@ export function CropBox({ photo, paper, crop, onDone, onClose }: Props) {
             onChange={(margin) => setC({ ...c, margin })}
           />
           {fill && (
-            <Slide name="ขยายรูป" value={c.zoom} show={`${c.zoom.toFixed(1)} เท่า`} min={1} max={6} onChange={zoom} />
+            <Slide
+              name={t("ขยายรูป")}
+              value={c.zoom}
+              show={t("{n} เท่า", { n: c.zoom.toFixed(1) })}
+              min={1}
+              max={6}
+              onChange={zoom}
+            />
           )}
           <p className="text-soft">
-            {fill ? "ลากรูปเพื่อเลือกส่วนที่จะวาด หมุนล้อเมาส์เพื่อขยาย" : "รูปอยู่กลางกระดาษทั้งรูป ไม่มีส่วนไหนถูกตัด"}
+            {t(fill ? "ลากรูปเพื่อเลือกส่วนที่จะวาด หมุนล้อเมาส์เพื่อขยาย" : "รูปอยู่กลางกระดาษทั้งรูป ไม่มีส่วนไหนถูกตัด")}
           </p>
-          <button type="button" className="btn-main mt-auto" onClick={() => onDone(c)}>
-            ใช้การวางแบบนี้
-          </button>
+          <div className="mt-auto space-y-1.5">
+            <button type="button" className="btn-main w-full" onClick={() => onDone(c)}>
+              <PenLine size={18} /> {t("ใช้การวางแบบนี้")}
+            </button>
+            <button type="button" className="btn w-full" onClick={() => onTone(c)}>
+              <SunMoon size={18} /> {t("ปรับสีก่อนวาด")}
+            </button>
+          </div>
         </div>
       </div>
     </Sheet>

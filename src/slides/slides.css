@@ -1,0 +1,141 @@
+/* สไลด์ เมนูซ้าย ภาพเคลื่อนไหวกับคำอธิบายขวา */
+.deck {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  height: 100dvh;
+}
+.deck nav {
+  overflow-y: auto;
+  padding: 20px 12px 40px;
+  border-right: 1px solid var(--line);
+}
+.deck nav h1 {
+  margin: 0 8px 18px;
+  font-size: 21px;
+}
+.deck nav h2 {
+  margin: 18px 8px 6px;
+  color: var(--red);
+  font-size: 15px;
+}
+.deck nav ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deck nav button {
+  width: 100%;
+  padding: 5px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: 15.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.deck nav button:hover {
+  background: color-mix(in oklab, var(--red) 10%, var(--bg));
+}
+.deck nav button[aria-current] {
+  background: var(--ink);
+  color: var(--bg);
+}
+.deck main {
+  display: grid;
+  grid-template-columns: minmax(0, 1.75fr) minmax(260px, 1fr);
+  grid-template-rows: minmax(0, 1fr) auto;
+  gap: 12px 44px;
+  padding: 28px 40px 18px;
+}
+.deck .stage {
+  display: grid;
+  align-content: center;
+  min-height: 0;
+}
+.deck .film {
+  width: 100%;
+}
+.deck .film canvas {
+  max-height: calc(100dvh - 120px);
+  object-fit: contain;
+}
+.deck .wait {
+  margin: auto;
+  color: var(--soft);
+  animation: breathe 1.4s ease-in-out infinite alternate;
+}
+.deck .bad {
+  margin: auto;
+  color: var(--red);
+}
+@keyframes breathe {
+  to {
+    opacity: 0.35;
+  }
+}
+.deck .words {
+  align-self: center;
+  font-size: 18px;
+}
+.deck footer {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 16px;
+  align-items: center;
+  justify-content: center;
+  font-variant-numeric: tabular-nums;
+}
+.deck footer button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+.deck footer button:hover:not(:disabled) {
+  border-color: var(--red);
+  background: color-mix(in oklab, var(--red) 10%, var(--bg));
+}
+.deck footer button:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+@media (max-width: 1000px) {
+  .deck {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+  .deck nav {
+    max-height: 34dvh;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .deck main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: none;
+    padding: 16px;
+  }
+}
+
+.deck .langs {
+  display: flex;
+  gap: 6px;
+  margin: 0 8px 12px;
+}
+.deck .langs button {
+  width: auto;
+  padding: 2px 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-size: 14px;
+}
+.deck .langs button[aria-pressed="true"] {
+  border-color: var(--red);
+  color: var(--red);
+}

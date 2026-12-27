@@ -58,6 +58,7 @@ export const output: Test[] = [
     "ส่งออก PNG JPEG WebP ขนาดตรง พื้นโล่งโล่งจริง",
     async () => {
       await open();
+      names.length = 0;
       for (const [kind, clear] of [
         ["PNG", false],
         ["PNG", true],
@@ -72,7 +73,7 @@ export const output: Test[] = [
         );
         must(p.at(3, 3)[3] === (clear ? 0 : 255), `${kind} มุมกระดาษ ${p.at(3, 3)}`);
       }
-      must(names.at(-1)!.endsWith(".webp") && names[2]!.endsWith(".jpg"), names.join());
+      must(names[3]!.endsWith(".webp") && names[2]!.endsWith(".jpg"), names.join());
       await press("JPEG", dialog()!);
       must(dialog()!.querySelector<HTMLInputElement>("input[type=checkbox]")!.disabled, "JPEG ต้องเลือกพื้นโล่งไม่ได้");
     },

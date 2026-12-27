@@ -1,21 +1,24 @@
 // กระดาษที่อยู่บนการ์ดจอ ปั๊มตัวอักษรเพิ่มได้ทีละหลายพันตัวโดยไม่ต้องส่งภาพทั้งแผ่นใหม่
 import * as T from "three";
-import { type Glyphs, makeStamps } from "../lib/ink";
+import { type Glyphs, makeStamps, type Stamps, turnOf } from "../lib/ink";
+import { BLEED, COLS, type InkKind, type Moulds } from "../lib/inkmaker";
 import type { Sheet } from "../lib/paper";
 
-const GRID = 10; // แผ่นรวมตัวอักษร 10 × 10 ช่อง
 const BATCH = 4096;
 
 const VERT = `
 attribute vec4 strike;
 uniform vec2 page, tile;
+uniform float bleed;
+uniform vec2 cells; // แผ่นตราปั๊มมีกี่ช่อง
+uniform vec2 part; // ตัวอักษรกินที่กี่ส่วนของช่อง
 varying vec2 vAt;
 varying float vForce;
 void main() {
-  vec2 cell = vec2(mod(strike.z, ${GRID}.0), floor(strike.z / ${GRID}.0));
-  vAt = (cell + position.xy) / ${GRID}.0;
+  vec2 cell = vec2(mod(strike.z, cells.x), floor(strike.z / cells.x));
+  vAt = (cell + position.xy * part) / cells;
   vForce = strike.w / 255.0;
-  vec2 at = (strike.xy + position.xy * tile) / page;
+  vec2 at = (strike.xy + position.xy * (tile + 2.0 * bleed) - bleed) / page;
   gl_Position = vec4(at.x * 2.0 - 1.0, 1.0 - at.y * 2.0, 0.0, 1.0);
 }`;
 const FRAG = `
@@ -35,13 +38,18 @@ export class Print {
   private strikes = new T.InstancedBufferAttribute(this.data, 4).setUsage(T.DynamicDrawUsage);
   private shape = new T.InstancedBufferGeometry();
   private material: T.ShaderMaterial;
+  private glyphs: Glyphs;
+  private scale: number;
+  private kind: InkKind = "digital";
 
   constructor(
     private gl: T.WebGLRenderer,
     glyphs: Glyphs,
     sheet: Sheet,
   ) {
+    this.glyphs = glyphs;
     const scale = Math.min(4, 4096 / Math.max(sheet.w, sheet.h));
+    this.scale = scale;
     this.target = new T.WebGLRenderTarget(Math.round(sheet.w * scale), Math.round(sheet.h * scale), {
       depthBuffer: false,
       generateMipmaps: true,
@@ -60,7 +68,10 @@ export class Print {
       uniforms: {
         page: { value: new T.Vector2(sheet.w, sheet.h) },
         tile: { value: new T.Vector2(glyphs.tileW, glyphs.tileH) },
-        atlas: { value: atlas(glyphs, scale) },
+        bleed: { value: BLEED },
+        atlas: { value: null },
+        cells: { value: new T.Vector2() },
+        part: { value: new T.Vector2() },
         ink: { value: new T.Vector3() },
       },
       transparent: true,
@@ -74,7 +85,21 @@ export class Print {
   }
 
   /** เริ่มกระดาษแผ่นใหม่ */
-  clear(paper: string, ink: string) {
+  clear(paper: string, ink: string, moulds: Moulds | null) {
+    const kind = moulds?.kind ?? "digital";
+    const u = this.material.uniforms;
+    if (kind !== this.kind || !u.atlas!.value) {
+      (u.atlas!.value as T.Texture | null)?.dispose();
+      const s = makeStamps(this.glyphs, this.scale, "#000", moulds);
+      u.atlas!.value = atlas(s);
+      (u.cells!.value as T.Vector2).set(COLS, s.sheet.height / s.h);
+      const { tileW, tileH } = this.glyphs;
+      (u.part!.value as T.Vector2).set(
+        ((tileW + BLEED * 2) * this.scale) / s.w,
+        ((tileH + BLEED * 2) * this.scale) / s.h,
+      );
+    }
+    this.kind = kind;
     const c = new T.Color().setStyle(ink, T.LinearSRGBColorSpace); // เก็บค่าสีตามที่ตาเห็น แปลงทีเดียวตอนวาดกระดาษ
     (this.material.uniforms.ink!.value as T.Vector3).set(c.r, c.g, c.b);
     const old = this.gl.getClearColor(new T.Color());
@@ -94,10 +119,11 @@ export class Print {
     for (let at = from; at < to; at += BATCH) {
       const n = Math.min(BATCH, to - at);
       for (let k = 0; k < n; k++) {
-        const i = (order[at + k] ?? 0) * 4;
+        const id = order[at + k] ?? 0;
+        const i = id * 4;
         this.data[k * 4] = raw[i] ?? 0;
         this.data[k * 4 + 1] = raw[i + 1] ?? 0;
-        this.data[k * 4 + 2] = raw[i + 2] ?? 0;
+        this.data[k * 4 + 2] = (raw[i + 2] ?? 0) + turnOf(this.kind, id) * this.glyphs.paths.length;
         this.data[k * 4 + 3] = raw[i + 3] ?? 0;
       }
       this.strikes.clearUpdateRanges();
@@ -111,24 +137,15 @@ export class Print {
   }
 
   free() {
-    (this.material.uniforms.atlas!.value as T.Texture).dispose();
+    (this.material.uniforms.atlas!.value as T.Texture | null)?.dispose();
     this.material.dispose();
     this.shape.dispose();
     this.target.dispose();
   }
 }
 
-/** ตัวอักษรทุกตัวในภาพเดียว */
-function atlas(g: Glyphs, scale: number) {
-  const [w, h] = [Math.ceil(g.tileW * scale), Math.ceil(g.tileH * scale)];
-  const c = document.createElement("canvas");
-  [c.width, c.height] = [w * GRID, h * GRID];
-  const ctx = c.getContext("2d");
-  // ตราปั๊มมีขอบกันล้นข้างละหนึ่งพิกเซล ตัดออกให้พอดีช่อง
-  makeStamps(g, scale, "#000").tiles.forEach((t, i) => {
-    ctx?.drawImage(t, 1, 1, w - 1, h - 1, (i % GRID) * w, Math.floor(i / GRID) * h, w - 1, h - 1);
-  });
-  const t = new T.CanvasTexture(c);
+function atlas(s: Stamps) {
+  const t = new T.CanvasTexture(s.sheet);
   t.flipY = false;
   t.generateMipmaps = false;
   t.minFilter = T.LinearFilter;

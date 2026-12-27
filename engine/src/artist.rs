@@ -5,6 +5,8 @@
 
 use crate::{
     font::{Font, Glyph},
+    grid::{Grid, LAYERS},
+    keys::Keys,
     photo::{blur, gauss},
     rng::Rng,
 };
@@ -19,6 +21,33 @@ pub struct Strike {
     pub force: u8,
 }
 
+/// น้ำหนักมือที่ใช้พิมพ์แต่ละครั้ง
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Hand {
+    /// สุ่มแบบคนพิมพ์ ไม่เกี่ยวกับภาพ
+    Random,
+    /// คิดจากสูตรว่าหนักเท่าไหร่ภาพถึงใกล้รูปที่สุด เบาสุดได้เท่าที่บอก
+    Fit(f32),
+    /// มีแค่หนักเต็มที่กับเบา เพราะคนคุมมือได้แค่นั้น
+    Two(f32),
+}
+
+impl Hand {
+    /// ภาพใกล้ขึ้น f × push − f² × cost เมื่อพิมพ์หนัก f คืนค่าที่ดีที่สุดกับน้ำหนักนั้น
+    fn best(self, push: f32, cost: f32) -> (f32, f32) {
+        let at = |f: f32| f * push - f * f * cost;
+        match self {
+            Self::Random => (at(HAND), HAND),
+            Self::Fit(low) => {
+                let f = (push / (2.0 * cost).max(1e-6)).clamp(low, 1.0);
+                (at(f), f)
+            }
+            Self::Two(low) if at(low) > at(1.0) => (at(low), low),
+            Self::Two(_) => (at(1.0), 1.0),
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct Taste {
     /// 0 เน้นเส้น 1 เน้นแสงเงา
@@ -27,6 +56,9 @@ pub struct Taste {
     pub variety: f32,
     pub limit: usize,
     pub seed: u32,
+    pub hand: Hand,
+    /// มีค่าคือวางได้เฉพาะตำแหน่งที่คนพิมพ์ตามได้จริง
+    pub grid: Option<Grid>,
 }
 
 /// ความฟุ้งของตาที่มองจากไกล เป็นพิกเซล
@@ -78,6 +110,9 @@ pub struct Artist {
     done: bool,
     taste: Taste,
     rng: Rng,
+    keys: Keys,
+    /// แต่ละตำแหน่งของเครื่องจริงพิมพ์ไปแล้วกี่ครั้ง แถวละ `spots.1` ตำแหน่ง
+    spots: (Vec<u8>, usize),
     pub strikes: Vec<Strike>,
 }
 
@@ -85,9 +120,19 @@ pub fn force(level: u8) -> f32 {
     f32::from(level) / 255.0
 }
 
+fn level(force: f32) -> u8 {
+    (force * 255.0).round().clamp(1.0, 255.0) as u8
+}
+
 impl Artist {
     /// `want` คือความเข้มที่อยากได้ของทั้งแผ่น ขนาด `paper_w` × `paper_h`
-    pub fn new(font: Font, want: &[f32], paper_w: usize, paper_h: usize, taste: Taste) -> Result<Self, String> {
+    pub fn new(
+        font: Font,
+        want: &[f32],
+        (paper_w, paper_h): (usize, usize),
+        taste: Taste,
+        keys: Keys,
+    ) -> Result<Self, String> {
         if want.len() != paper_w * paper_h {
             return Err("ขนาดแผนที่ความเข้มไม่ตรงกับกระดาษ".into());
         }
@@ -95,6 +140,19 @@ impl Artist {
         if small || paper_w > 60_000 || paper_h > 60_000 || font.row * font.tile_h > PACKS {
             return Err(format!("กระดาษ {paper_w} × {paper_h} เล็กหรือใหญ่เกินไป"));
         }
+        if keys.last() >= font.glyphs.len() {
+            return Err("เปิดตัวอักษรที่ฟอนต์นี้ไม่มี".into());
+        }
+        let hand = match taste.hand {
+            Hand::Random => Hand::Random,
+            Hand::Fit(low) if low.is_finite() => Hand::Fit(low.clamp(0.05, 1.0)),
+            Hand::Two(low) if low.is_finite() => Hand::Two(low.clamp(0.05, 1.0)),
+            _ => return Err("น้ำหนักมือต้องเป็นตัวเลข".into()),
+        };
+        let spots = taste.grid.map_or((Vec::new(), 1), |g| {
+            let wide = paper_w * 2 / usize::from(g.cell) + 2;
+            (vec![0; wide * ((paper_h as f32 * 2.0 / g.line) as usize + 2)], wide)
+        });
         let kernel = gauss(SIGMA * std::f32::consts::SQRT_2);
         let pad = kernel.len() / 2 + 1;
         let (w, h) = (paper_w + pad * 2, paper_h + pad * 2);
@@ -119,7 +177,9 @@ impl Artist {
             quiet: false,
             done: taste.limit == 0,
             rng: Rng::new(taste.seed),
-            taste: Taste { tone: taste.tone.clamp(0.0, 1.0), variety: taste.variety.clamp(0.0, 1.0), ..taste },
+            taste: Taste { tone: taste.tone.clamp(0.0, 1.0), variety: taste.variety.clamp(0.0, 1.0), hand, ..taste },
+            keys,
+            spots,
             strikes: Vec::with_capacity(taste.limit.min(1 << 20)),
             font,
             w,
@@ -147,7 +207,8 @@ impl Artist {
             if self.blocks[id].best < self.bar {
                 continue;
             }
-            if self.blocks[id].stale && !self.still_good(id) {
+            let kept = !self.blocks[id].stale || self.still_good(id);
+            if !kept || !self.can(self.blocks[id].pick) {
                 spent += 1;
                 self.think(id);
             }
@@ -177,12 +238,24 @@ impl Artist {
         self.rng.shuffle(&mut self.order);
     }
 
-    /// ตัวที่เลือกไว้ยังคุ้มพิมพ์อยู่ไหมหลังรอบข้างเปลี่ยนไป เช็กตัวเดียวเร็วกว่าคิดใหม่ทั้ง 94 ตัวมาก
+    /// ตัวที่เลือกไว้ยังคุ้มพิมพ์อยู่ไหมหลังรอบข้างเปลี่ยนไป เช็กตัวเดียวเร็วกว่าคิดใหม่ทุกตัวมาก
     fn still_good(&mut self, id: usize) -> bool {
         let s = self.blocks[id].pick;
-        let gain = self.gain(&self.view(s.x.into(), s.y.into()), s.glyph.into());
+        let (gain, force) = self.press(&self.view(s.x.into(), s.y.into()), s.glyph.into());
         self.blocks[id].best = gain;
+        if self.taste.hand != Hand::Random {
+            self.blocks[id].pick.force = level(force);
+        }
         gain >= self.bar
+    }
+
+    /// ตัวนี้ยังไม่ถึงเพดาน และตรงนี้ยังพิมพ์ทับได้อีกไหม
+    fn can(&self, s: Strike) -> bool {
+        self.keys.open(s.glyph) && self.taste.grid.is_none_or(|g| self.room(g.spot(s)))
+    }
+
+    fn room(&self, (col, row): (usize, usize)) -> bool {
+        self.spots.0.get(row * self.spots.1 + col).is_some_and(|n| *n < LAYERS)
     }
 
     /// หาครั้งที่ดีที่สุดของช่องนี้
@@ -193,17 +266,24 @@ impl Artist {
             self.blocks[id].stale = false;
             return;
         }
+        let keys = self.keys.ready();
+        if let Some(grid) = self.taste.grid {
+            self.think_on(id, grid, &keys);
+            return;
+        }
         let (max_x, max_y) = (self.paper_w - self.font.tile_w, self.paper_h - self.font.tile_h);
-        let mut top = (0.0_f32, 0_usize, bx.min(max_x), by.min(max_y));
+        // ก้าวที่หารจำนวนตัวไม่ลงตัว จะได้ไม่วนมาเจอตัวเดิม
+        let leap = if keys.len().is_multiple_of(37) { 1 } else { 37 };
+        let mut top = (0.0_f32, usize::from(keys[0]), bx.min(max_x), by.min(max_y));
         let mut second = top;
         for _ in 0..PROBES {
             let x = (bx + self.rng.below(self.font.tile_w)).min(max_x);
             let y = (by + self.rng.below(self.font.tile_h)).min(max_y);
             let view = self.view(x, y);
             // แต่ละจุดลองแค่บางตัว จุดที่ชนะค่อยลองครบทุกตัวทีหลัง
-            let first = self.rng.below(self.font.glyphs.len());
-            for k in 0..TRIES {
-                let g = (first + k * 37) % self.font.glyphs.len();
+            let first = self.rng.below(keys.len());
+            for k in 0..TRIES.min(keys.len()) {
+                let g = usize::from(keys[(first + k * leap) % keys.len()]);
                 let score = self.gain(&view, g) * self.luck();
                 if score > top.0 {
                     second = top;
@@ -216,18 +296,46 @@ impl Artist {
         let (_, mut glyph, x, y) = if b.0 > a.0 { b } else { a };
         let view = self.view(x, y);
         let mut score = self.gain(&view, glyph) * self.luck();
-        for g in 0..self.font.glyphs.len() {
+        for g in keys.into_iter().map(usize::from) {
             let other = self.gain(&view, g) * self.luck();
             if other > score {
                 (score, glyph) = (other, g);
             }
         }
-        let best = self.gain(&view, glyph);
-        let force = 190 + self.rng.below(66) as u8;
+        let (best, fit) = self.press(&view, glyph);
+        let force = if self.taste.hand == Hand::Random { 190 + self.rng.below(66) as u8 } else { level(fit) };
         let block = &mut self.blocks[id];
         block.best = best;
         block.pick = Strike { x: x as u16, y: y as u16, glyph: glyph as u8, force };
         block.stale = false;
+    }
+
+    /// แบบพิมพ์ตามได้จริง ตำแหน่งในช่องนี้มีไม่กี่จุด ลองครบทุกจุดทุกตัวได้เลย
+    fn think_on(&mut self, id: usize, grid: Grid, keys: &[u8]) {
+        let (bx, by) = (self.blocks[id].x, self.blocks[id].y);
+        let (tw, th) = (self.font.tile_w, self.font.tile_h);
+        let cols = (bx * 2).div_ceil(grid.cell.into())..;
+        let rows = (by as f32 * 2.0 / grid.line) as usize..;
+        let mut top = (0.0_f32, 0.0_f32, self.blocks[id].pick);
+        for row in rows.skip_while(|r| grid.y(*r) < by).take_while(|r| grid.y(*r) < by + th) {
+            for col in cols.clone().take_while(|c| grid.x(*c) < bx + tw) {
+                let (x, y) = (grid.x(col), grid.y(row));
+                if x + tw > self.paper_w || y + th > self.paper_h || !self.room((col, row)) {
+                    continue;
+                }
+                let view = self.view(x, y);
+                for g in keys {
+                    let (gain, fit) = self.press(&view, usize::from(*g));
+                    let score = gain * self.luck();
+                    if score > top.0 {
+                        let force = if self.taste.hand == Hand::Random { 220 } else { level(fit) };
+                        top = (score, gain, Strike { x: x as u16, y: y as u16, glyph: *g, force });
+                    }
+                }
+            }
+        }
+        let block = &mut self.blocks[id];
+        (block.best, block.pick, block.stale) = (top.1, top.2, false);
     }
 
     /// สุ่มให้ตัวที่ผลใกล้กันมีโอกาสถูกเลือก ตัวอักษรจะได้ไม่ซ้ำแต่ตัวเดิม
@@ -286,6 +394,11 @@ impl Artist {
 
     /// ภาพใกล้รูปจริงขึ้นเท่าไหร่ถ้าพิมพ์ตัวนี้ตรงนี้ ติดลบคือแย่ลง
     fn gain(&self, view: &View, g: usize) -> f32 {
+        self.press(view, g).0
+    }
+
+    /// ผลกับน้ำหนักมือที่ได้ผลนั้น
+    fn press(&self, view: &View, g: usize) -> (f32, f32) {
         // คิดทีละสี่พิกเซลพร้อมกัน
         let mut sum = [[0.0_f32; 4]; 3];
         for (ink, pack) in self.font.glyphs[g].tile.iter().zip(&view.0) {
@@ -296,7 +409,7 @@ impl Artist {
             }
         }
         let [push, cost, fresh] = sum.map(|s| s.iter().sum::<f32>());
-        push * HAND - HAND * HAND * (cost + self.weights().1 * self.spread[g] * fresh * fresh)
+        self.taste.hand.best(push, cost + self.weights().1 * self.spread[g] * fresh * fresh)
     }
 
     /// บริเวณนี้ยังขาดหมึกอยู่ไหม ที่ขาวอยู่แล้วไม่ต้องเสียเวลาคิด
@@ -322,6 +435,13 @@ impl Artist {
         }
         self.settle(&added, px, py);
         self.strikes.push(s);
+        self.keys.hit(s.glyph);
+        if let Some(g) = self.taste.grid {
+            let (col, row) = g.spot(s);
+            if let Some(n) = self.spots.0.get_mut(row * self.spots.1 + col) {
+                *n += 1;
+            }
+        }
         self.quiet = false;
         self.done = self.strikes.len() >= self.taste.limit;
         let (bx, by) = (id % self.cols, id / self.cols);

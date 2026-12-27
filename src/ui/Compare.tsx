@@ -1,22 +1,27 @@
 // ดูภาพที่วาดแบบซูมได้ เทียบกับรูปต้นฉบับแบบคู่กันหรือเลื่อนเส้นแบ่ง
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
-import { type Glyphs, makeStamps, type Stamps, stamp } from "../lib/ink";
+import { FINE, makeStamps, SHARP, type Stamps, stamp } from "../lib/ink";
 import type { Tones } from "../lib/keep";
+import { t } from "../lib/lang";
 import { clamp } from "../lib/paper";
-import { BASE, type Box, drawPane } from "./pane";
+import { baseOf, type Box, drawPane } from "./pane";
 import type { Art } from "./useArt";
+import { useMoulds } from "./useMoulds";
 
 export type Look = "art" | "pair" | "wipe";
-type Props = { art: Art; count: number; glyphs: Glyphs; tones: Tones; look: Look };
+type Props = { art: Art; count: number; tones: Tones; look: Look };
 
-export function Compare({ art, count, glyphs, tones, look }: Props) {
+export function Compare({ art, count, tones, look }: Props) {
+  const { glyphs } = art;
   const el = useRef<HTMLCanvasElement>(null);
   const view = useRef({ k: 0, x: 0, y: 0, split: 0.5 }); // k = 0 คือพอดีจอ
   const base = useRef<HTMLCanvasElement | null>(null);
   const near = useRef<Stamps | null>(null);
   const grab = useRef<{ x: number; y: number; line: boolean } | null>(null);
   const asked = useRef(0);
+  const fine = useMoulds(glyphs, tones.kind, FINE);
+  const sharp = useMoulds(glyphs, tones.kind, SHARP);
 
   const panes = useCallback((): Box[] => {
     const c = el.current;
@@ -53,7 +58,7 @@ export function Compare({ art, count, glyphs, tones, look }: Props) {
       if (base.current)
         near.current = drawPane(
           ctx,
-          { art, count, glyphs, tones, base: base.current, near: near.current },
+          { art, count, glyphs, tones, base: base.current, near: near.current, moulds: sharp ?? fine },
           what,
           { ...v, k },
           p,
@@ -76,7 +81,7 @@ export function Compare({ art, count, glyphs, tones, look }: Props) {
         ctx.fill();
       }
     }
-  }, [art, count, fitK, glyphs, look, panes, tones]);
+  }, [art, count, fine, fitK, glyphs, look, panes, sharp, tones]);
 
   const ask = useCallback(() => {
     asked.current ||= requestAnimationFrame(paint);
@@ -84,13 +89,15 @@ export function Compare({ art, count, glyphs, tones, look }: Props) {
 
   useEffect(() => {
     const c = document.createElement("canvas");
-    [c.width, c.height] = [art.sheet.w * BASE, art.sheet.h * BASE];
+    const k = baseOf(art.sheet);
+    [c.width, c.height] = [art.sheet.w * k, art.sheet.h * k];
     const ctx = c.getContext("2d");
-    const s = makeStamps(glyphs, BASE, tones.ink);
+    const s = makeStamps(glyphs, k, tones.ink, fine);
     if (ctx) for (let i = 0; i < count; i++) stamp(ctx, s, art.raw, i);
     base.current = c;
     near.current = null;
-  }, [art, count, glyphs, tones.ink]);
+  }, [art, count, glyphs, tones.ink, fine]);
+  useEffect(() => void (near.current = null), [sharp]);
 
   useEffect(() => {
     ask();
@@ -111,7 +118,7 @@ export function Compare({ art, count, glyphs, tones, look }: Props) {
       const v = view.current;
       const p = panes().find((b) => px === undefined || (px >= b[0] && px <= b[0] + b[2]));
       const from = v.k || fitK();
-      const to = clamp(from * by, fitK() * 0.8, 16);
+      const to = clamp(from * by, fitK() * 0.8, Math.max(16, fitK() * 8));
       if (p && px !== undefined && py !== undefined) {
         const [dx, dy] = [px - p[0] - p[2] / 2, py - p[1] - p[3] / 2];
         v.x += dx / to - dx / from;
@@ -143,7 +150,7 @@ export function Compare({ art, count, glyphs, tones, look }: Props) {
       <canvas
         ref={el}
         data-compare={look}
-        aria-label="ภาพที่วาด หมุนล้อเมาส์เพื่อขยาย ลากเพื่อเลื่อน"
+        aria-label={t("ภาพที่วาด หมุนล้อเมาส์เพื่อขยาย ลากเพื่อเลื่อน")}
         className="block size-full cursor-grab touch-none active:cursor-grabbing"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
@@ -169,19 +176,19 @@ export function Compare({ art, count, glyphs, tones, look }: Props) {
       />
       {look !== "art" && (
         <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-around">
-          <span className="rounded-full bg-panel/90 px-3 py-0.5 shadow">รูปต้นฉบับ</span>
-          <span className="rounded-full bg-panel/90 px-3 py-0.5 shadow">ภาพที่พิมพ์</span>
+          <span className="rounded-full bg-panel/90 px-3 py-0.5 shadow">{t("รูปต้นฉบับ")}</span>
+          <span className="rounded-full bg-panel/90 px-3 py-0.5 shadow">{t("ภาพที่พิมพ์")}</span>
         </div>
       )}
       <div className="absolute right-4 bottom-4 flex gap-1.5">
-        <button type="button" className="btn px-2 shadow" aria-label="ขยาย" onClick={() => zoom(1.5)}>
+        <button type="button" className="btn px-2 shadow" aria-label={t("ขยาย")} onClick={() => zoom(1.5)}>
           <ZoomIn size={18} />
         </button>
-        <button type="button" className="btn px-2 shadow" aria-label="ย่อ" onClick={() => zoom(1 / 1.5)}>
+        <button type="button" className="btn px-2 shadow" aria-label={t("ย่อ")} onClick={() => zoom(1 / 1.5)}>
           <ZoomOut size={18} />
         </button>
         <button type="button" className="btn shadow" onClick={fit}>
-          <Maximize size={18} /> เห็นทั้งแผ่น
+          <Maximize size={18} /> {t("เห็นทั้งแผ่น")}
         </button>
       </div>
     </div>

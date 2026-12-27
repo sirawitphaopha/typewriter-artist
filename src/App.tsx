@@ -1,27 +1,58 @@
 // หน้าเดียวของโปรแกรม แผงตั้งค่าซ้าย ภาพขวา
-import { Download, LoaderCircle, PenLine, TriangleAlert, X } from "lucide-react";
-import { type CSSProperties, useCallback, useEffect, useRef, useState } from "react";
+import {
+  CircleHelp,
+  Columns2,
+  Download,
+  Eye,
+  Image,
+  Keyboard,
+  Languages,
+  ListChecks,
+  LoaderCircle,
+  Pencil,
+  PenLine,
+  Play,
+  ScanEye,
+  Sparkles,
+  SquareSplitHorizontal,
+  TriangleAlert,
+  type LucideIcon,
+  X,
+} from "lucide-react";
+import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FIRST_TONES, read, readable, type Tones, write } from "./lib/keep";
-import { Slide } from "./ui/bits";
+import { LANGS, setLang, t, useLang, useTitle } from "./lib/lang";
+import { charOf, LETTERS } from "./lib/letters";
+import { LEVELS, likeAt } from "./lib/level";
+import { onMachine } from "./lib/paper";
+import { recipeOf } from "./lib/recipe";
+import { type Noise, QUIET, tune } from "./scene/sound";
+import { Pick, Slide } from "./ui/bits";
 import { Compare, type Look } from "./ui/Compare";
 import { CropBox } from "./ui/CropBox";
 import { Export } from "./ui/Export";
+import { GuideView, type Progress, readProgress } from "./ui/GuideView";
 import { Panel } from "./ui/Panel";
+import { ToneBox } from "./ui/ToneBox";
 import { Typing } from "./ui/Typing";
 import { useStudio } from "./ui/useStudio";
 
-const TABS: { id: "type" | Look; name: string }[] = [
-  { id: "type", name: "เครื่องพิมพ์ดีด" },
-  { id: "art", name: "ภาพที่พิมพ์" },
-  { id: "pair", name: "เทียบคู่กัน" },
-  { id: "wipe", name: "เทียบแบบเลื่อน" },
+const TABS: { id: "type" | Look; name: string; icon: LucideIcon }[] = [
+  { id: "type", name: "เครื่องพิมพ์ดีด", icon: Keyboard },
+  { id: "art", name: "ภาพที่พิมพ์", icon: Image },
+  { id: "pair", name: "เทียบคู่กัน", icon: Columns2 },
+  { id: "wipe", name: "เทียบแบบเลื่อน", icon: SquareSplitHorizontal },
 ];
+const LEVEL_ICONS = { sketch: Pencil, hint: Eye, near: ScanEye, full: Sparkles };
+
 export function App() {
+  const speak = useLang();
+  useTitle("วาดภาพด้วยพิมพ์ดีด");
   const s = useStudio();
-  const { glyphs, photo, recipe, setRecipe, seeds, now, art, busy, error, setError, run, share, setShare } = s;
+  const { glyphs, photo, recipe, setRecipe, seeds, now, art, busy, error, setError, run } = s;
   const [tones, setTones] = useState<Tones>(() => ({ ...FIRST_TONES, ...read("tones", {}) }));
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("type");
-  const [box, setBox] = useState<"" | "crop" | "export">("");
+  const [box, setBox] = useState<"" | "crop" | "tone" | "export" | "guide">("");
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const { count, stale, blank } = s;
@@ -36,6 +67,26 @@ export function App() {
     return () => removeEventListener("paste", paste);
   }, [take]);
 
+  const most = useMemo(() => {
+    if (!art) return null;
+    const used = new Uint32Array(LETTERS.length);
+    for (let i = 0; i < count; i++) used[art.raw[i * 4 + 2]!]!++;
+    const n = Math.max(...used);
+    return { ch: charOf(used.indexOf(n)), part: n / count };
+  }, [art, count]);
+
+  const [noise, setNoise] = useState<Noise>(() => ({ ...QUIET, ...read<Partial<Noise>>("noise", {}), on: false }));
+  useEffect(() => {
+    tune(noise);
+    write("noise", noise);
+  }, [noise]);
+
+  // ตัวเล็กจิ๋วหรือใหญ่มากไม่มีเครื่องจริง ดูเป็นภาพอย่างเดียว
+  const flat = !!art && !onMachine(art.recipe.paper);
+  const view = flat && tab === "type" ? "art" : tab;
+  /** ใบคำสั่งที่ทำค้างไว้ตั้งแต่เปิดเว็บครั้งก่อน */
+  const [left, setLeft] = useState<Progress | null>(readProgress);
+
   const vars = {
     "--screen": tones.screen,
     "--panel": tones.panel,
@@ -46,7 +97,7 @@ export function App() {
 
   return (
     <div
-      className="grid h-full grid-cols-[330px_1fr] bg-screen text-ink"
+      className="grid h-full grid-cols-[330px_minmax(0,1fr)] min-[2000px]:grid-cols-[660px_minmax(0,1fr)] bg-screen text-ink"
       style={vars}
       onDragOver={(e) => {
         e.preventDefault();
@@ -59,20 +110,38 @@ export function App() {
         void take(e.dataTransfer.files[0]);
       }}
     >
-      <aside className="flex min-h-0 flex-col border-r border-line bg-panel">
-        <h1 className="border-b border-line px-4 py-3 text-lg font-semibold">วาดภาพด้วยพิมพ์ดีด</h1>
+      <aside className="flex h-full min-h-0 flex-col border-r border-line bg-panel min-[2000px]:[zoom:1.4]">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
+          <h1 className="text-lg font-semibold">{t("วาดภาพด้วยพิมพ์ดีด")}</h1>
+          <div role="group" aria-label={t("ภาษาของหน้าเว็บ")} className="flex items-center gap-1">
+            <Languages size={17} className="mr-0.5 text-soft" />
+            {LANGS.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                className="btn min-h-7 px-2 py-0 text-[13px]"
+                aria-pressed={speak === l.id}
+                onClick={() => setLang(l.id)}
+              >
+                {l.name}
+              </button>
+            ))}
+          </div>
+        </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           <Panel
-            {...{ photo, recipe, tones, setTones, seeds, now }}
+            {...{ glyphs, noise, setNoise, photo, recipe, tones, setTones, seeds, now }}
             set={(f) => setRecipe((r) => ({ ...r, ...f(r) }))}
-            openSeed={({ seed, knobs, paper, crop }) => {
-              const r = { seed, knobs, paper, crop };
+            most={most}
+            openSeed={(seed) => {
+              const r = recipeOf(seed);
               setRecipe(r);
               if (photo) void run(photo, r);
             }}
             dropSeed={s.drop}
             pickFile={() => file.current?.click()}
             openCrop={() => setBox("crop")}
+            openTone={() => setBox("tone")}
             reroll={(seed) => {
               const r = { ...recipe, seed };
               setRecipe(r);
@@ -82,14 +151,27 @@ export function App() {
         </div>
         <div className="space-y-2 border-t border-line p-4">
           {art && (
-            <Slide
-              name="ความเหมือน"
-              hint="ลดลงแล้วพิมพ์น้อยครั้ง เหลือแต่ส่วนสำคัญ"
-              value={share}
-              min={0.02}
-              show={`พิมพ์ ${count.toLocaleString()} ครั้ง`}
-              onChange={setShare}
-            />
+            <>
+              <Pick
+                pairs
+                label={t("ระดับความเหมือน")}
+                value={s.level}
+                items={LEVELS.map((l) => ({ ...l, name: t(l.name), icon: LEVEL_ICONS[l.id] }))}
+                onChange={s.pickLevel}
+              />
+              <Slide
+                name={t("ความเหมือน")}
+                hint={t("คะแนนโครงภาพ (SSIM) เทียบกับรูปขาวดำที่ใช้วาด ดูจากไกลเท่าหนึ่งตัวอักษรเหลือสองจุด")}
+                value={count / art.count}
+                min={0.005}
+                step={0.005}
+                show={t("{p}% พิมพ์ {n} ครั้ง", {
+                  p: Math.round(likeAt(art.curve, count) * 100),
+                  n: count.toLocaleString(),
+                })}
+                onChange={s.setShare}
+              />
+            </>
           )}
           <button
             type="button"
@@ -99,68 +181,122 @@ export function App() {
           >
             {busy ? <LoaderCircle size={18} className="animate-spin" /> : <PenLine size={18} />}
             {busy
-              ? `กำลังวาด ${busy.count.toLocaleString()} ตัวอักษร`
+              ? t("กำลังวาด {n} ตัวอักษร", { n: busy.count.toLocaleString() })
               : !photo
-                ? "เลือกรูปก่อนวาด"
+                ? t("เลือกรูปก่อนวาด")
                 : !art
-                  ? "วาดภาพ"
+                  ? t("วาดภาพ")
                   : stale
-                    ? "วาดใหม่ตามค่าที่ปรับ"
-                    : "ภาพนี้วาดตามค่าปัจจุบันแล้ว"}
+                    ? t("วาดใหม่ตามค่าที่ปรับ")
+                    : t("ภาพนี้วาดตามค่าปัจจุบันแล้ว")}
           </button>
         </div>
       </aside>
 
       <main className="flex min-h-0 min-w-0 flex-col">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel px-4 py-2">
-          <div role="tablist" aria-label="มุมมอง" className="flex gap-1.5">
-            {TABS.map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                role="tab"
-                className="btn"
-                aria-selected={tab === t.id}
-                disabled={t.id !== "type" && !art}
-                title={t.id !== "type" && !art ? "วาดภาพก่อน" : undefined}
-                onClick={() => setTab(t.id)}
-              >
-                {t.name}
-              </button>
-            ))}
+          <div role="tablist" aria-label={t("มุมมอง")} className="flex gap-1.5">
+            {TABS.map((x) => {
+              const why =
+                x.id === "type" ? flat && t("ตัวขนาดนี้ไม่มีในพิมพ์ดีดจริง เลือกขนาดปกติหรือเล็กแล้ววาดใหม่") : !art && t("วาดภาพก่อน");
+              return (
+                <button
+                  key={x.id}
+                  type="button"
+                  role="tab"
+                  className="btn"
+                  aria-selected={view === x.id}
+                  disabled={!!why}
+                  title={why || undefined}
+                  onClick={() => setTab(x.id)}
+                >
+                  <x.icon size={17} /> {t(x.name)}
+                </button>
+              );
+            })}
           </div>
-          <button
-            type="button"
-            className="btn"
-            disabled={!art}
-            title={art ? undefined : "วาดภาพก่อน"}
-            onClick={() => setBox("export")}
-          >
-            <Download size={18} /> ส่งออก
-          </button>
+          <div className="flex gap-1.5">
+            <a href="slides.html" target="_blank" rel="noreferrer" className="btn">
+              <CircleHelp size={18} /> {t("ดูว่าทำงานยังไง")}
+            </a>
+            <button
+              type="button"
+              className="btn"
+              disabled={!art?.recipe.real}
+              title={art?.recipe.real ? undefined : t("เลือก พิมพ์ตามได้จริง ในหัวข้อวิธีวางตัวอักษร แล้ววาดก่อน")}
+              onClick={() => setBox("guide")}
+            >
+              <ListChecks size={18} /> {t("ใบคำสั่งพิมพ์")}
+            </button>
+            <button
+              type="button"
+              className="btn"
+              disabled={!art}
+              title={art ? undefined : t("วาดภาพก่อน")}
+              onClick={() => setBox("export")}
+            >
+              <Download size={18} /> {t("ส่งออก")}
+            </button>
+          </div>
         </header>
         {error && (
           <p role="alert" className="flex items-center gap-2 bg-red-50 px-4 py-2 text-red-800">
-            <TriangleAlert size={18} className="shrink-0" /> <span className="grow">{error}</span>
+            <TriangleAlert size={18} className="shrink-0" /> <span className="grow">{t(error)}</span>
             <button
               type="button"
               className="cursor-pointer rounded p-1 hover:bg-red-100"
-              aria-label="ปิดข้อความนี้"
+              aria-label={t("ปิดข้อความนี้")}
               onClick={() => setError("")}
             >
               <X size={16} />
             </button>
           </p>
         )}
+        {left && box !== "guide" && (
+          <p role="status" className="flex flex-wrap items-center gap-3 bg-tint px-4 py-2" data-left>
+            <ListChecks size={18} className="shrink-0" />
+            <span className="grow">
+              {t("พิมพ์ {name} ค้างไว้ {n} จาก {all} บรรทัด ต่อที่รอบ {pass} บรรทัด {row}", {
+                name: left.photo,
+                n: left.done,
+                all: left.total,
+                pass: left.pass,
+                row: left.row,
+              })}
+            </span>
+            <button
+              type="button"
+              className="btn-main min-h-8 py-0"
+              disabled={!s.ready || !!busy}
+              onClick={() => void s.resume().then((ok) => ok && setBox("guide"))}
+            >
+              <Play size={17} /> {t("พิมพ์ต่อ")}
+            </button>
+            <button
+              type="button"
+              className="btn min-h-8 px-2 py-0"
+              aria-label={t("ซ่อนไว้ก่อน")}
+              onClick={() => setLeft(null)}
+            >
+              <X size={16} />
+            </button>
+          </p>
+        )}
         <div className="min-h-0 flex-1">
-          {glyphs && <Typing {...{ art, count, blank, glyphs, tones }} hidden={tab !== "type"} />}
-          {glyphs && art && tab !== "type" && <Compare {...{ art, count, glyphs, tones }} look={tab} />}
+          {glyphs && !flat && (
+            <Typing
+              {...{ art, count, blank, tones, noise, setNoise }}
+              glyphs={art?.glyphs ?? glyphs}
+              hidden={view !== "type"}
+            />
+          )}
+          {art && view !== "type" && <Compare {...{ art, count, tones }} look={view} />}
         </div>
       </main>
 
       {over && (
         <div className="pointer-events-none fixed inset-3 z-10 grid place-items-center rounded-2xl border-4 border-dashed border-accent bg-panel/80 text-2xl font-semibold">
-          วางรูปตรงนี้
+          {t("วางรูปตรงนี้")}
         </div>
       )}
       <input
@@ -186,6 +322,33 @@ export function App() {
             setRecipe(r);
             setBox("");
             void run(photo, r);
+          }}
+          onTone={(crop) => {
+            setRecipe({ ...recipe, crop });
+            setBox("tone");
+          }}
+        />
+      )}
+      {box === "tone" && photo && (
+        <ToneBox
+          key={photo.key}
+          {...{ photo, recipe }}
+          onClose={() => setBox("")}
+          onDone={(d) => {
+            const r = { ...recipe, ...d };
+            setRecipe(r);
+            setBox("");
+            void run(photo, r);
+          }}
+        />
+      )}
+      {box === "guide" && art && (
+        <GuideView
+          {...{ art, count, tones }}
+          onTick={s.keepGuide}
+          onClose={() => {
+            setBox("");
+            setLeft(null);
           }}
         />
       )}

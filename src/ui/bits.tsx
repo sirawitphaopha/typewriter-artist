@@ -1,18 +1,63 @@
 // ชิ้นเล็กที่ใช้ทั้งหน้า
-import { X } from "lucide-react";
-import { type ReactNode, useEffect, useRef } from "react";
+import { ChevronDown, type LucideIcon, X } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
+import { read, write } from "../lib/keep";
+import { t } from "../lib/lang";
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
+/** หัวข้อกับไอคอนนำหน้า */
+export function Head({ icon: Icon, children }: { icon?: LucideIcon; children: ReactNode }) {
+  return (
+    <span className="flex items-center gap-2 font-semibold whitespace-nowrap">
+      {Icon && <Icon size={18} className="shrink-0 text-accent" />}
+      {children}
+    </span>
+  );
+}
+
+export function Section({ title, icon, children }: { title: string; icon?: LucideIcon; children: ReactNode }) {
   return (
     <section className="space-y-2.5 border-b border-line px-4 py-4 last:border-0">
-      <h2 className="font-semibold">{title}</h2>
+      <h2>
+        <Head icon={icon}>{title}</Head>
+      </h2>
       {children}
+    </section>
+  );
+}
+
+/** หัวข้อที่พับได้ พับแล้วยังเห็นค่าที่ใช้อยู่ จำไว้ว่าอันไหนเปิด */
+type FoldProps = { title: string; icon?: LucideIcon; now: string; children: ReactNode };
+export function Fold({ title, icon, now, children }: FoldProps) {
+  const [open, setOpen] = useState(() => read<string[]>("folds", []).includes(title));
+  const flip = () => {
+    setOpen(!open);
+    const rest = read<string[]>("folds", []).filter((t) => t !== title);
+    write("folds", open ? rest : [...rest, title]);
+  };
+  return (
+    <section className="border-b border-line last:border-0">
+      <button
+        type="button"
+        className="flex w-full cursor-pointer items-center justify-between gap-3 px-4 py-3 text-left hover:bg-tint"
+        aria-expanded={open}
+        onClick={flip}
+      >
+        <Head icon={icon}>{t(title)}</Head>
+        <span className="flex min-w-0 items-center gap-1.5 text-soft">
+          {!open && <span className="truncate">{now}</span>}
+          <ChevronDown size={18} className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+        </span>
+      </button>
+      <div className="space-y-2.5 px-4 pb-4" hidden={!open}>
+        {children}
+      </div>
     </section>
   );
 }
 
 type SlideProps = {
   name: string;
+  icon?: LucideIcon;
   value: number;
   show?: string;
   hint?: string;
@@ -22,11 +67,25 @@ type SlideProps = {
   disabled?: boolean;
   onChange: (v: number) => void;
 };
-export function Slide({ name, value, show, hint, min = 0, max = 1, step = 0.01, disabled, onChange }: SlideProps) {
+export function Slide({
+  name,
+  icon: Icon,
+  value,
+  show,
+  hint,
+  min = 0,
+  max = 1,
+  step = 0.01,
+  disabled,
+  onChange,
+}: SlideProps) {
   return (
     <label className="block" title={hint}>
       <span className="flex justify-between gap-3">
-        <span>{name}</span>
+        <span className="flex items-center gap-1.5">
+          {Icon && <Icon size={16} className="shrink-0 text-soft" />}
+          {name}
+        </span>
         <span className="text-soft tabular-nums">{show ?? `${Math.round(value * 100)}%`}</span>
       </span>
       <input
@@ -41,13 +100,15 @@ export function Slide({ name, value, show, hint, min = 0, max = 1, step = 0.01, 
 
 export function Pick<V extends string | number>(p: {
   label: string;
-  value: V;
-  items: readonly { id: V; name: ReactNode }[];
+  value: V | null;
+  items: readonly { id: V; name: ReactNode; icon?: LucideIcon }[];
   onChange: (v: V) => void;
+  /** จัดเป็นแถวละสองปุ่มเท่ากัน */
+  pairs?: boolean;
 }) {
   return (
-    <div role="group" aria-label={p.label} className="flex flex-wrap gap-1.5">
-      {p.items.map((i) => (
+    <div role="group" aria-label={p.label} className={p.pairs ? "grid grid-cols-2 gap-1.5" : "flex flex-wrap gap-1.5"}>
+      {p.items.map(({ icon: Icon, ...i }) => (
         <button
           key={i.id}
           type="button"
@@ -55,6 +116,7 @@ export function Pick<V extends string | number>(p: {
           aria-pressed={i.id === p.value}
           onClick={() => p.onChange(i.id)}
         >
+          {Icon && <Icon size={17} className="shrink-0" />}
           {i.name}
         </button>
       ))}
@@ -70,7 +132,8 @@ export function Sheet({
   children,
 }: {
   title: string;
-  wide?: boolean;
+  /** full คือแนวนอนเกือบเต็มจอ สำหรับรายการที่แถวยาว */
+  wide?: boolean | "full";
   onClose: () => void;
   children: ReactNode;
 }) {
@@ -91,12 +154,12 @@ export function Sheet({
       }}
       onPointerDown={(e) => (down.current = e.target === box.current)}
       onClick={(e) => e.target === box.current && down.current && onClose()}
-      className={`m-auto max-h-[94dvh] w-[min(94vw,var(--w))] overflow-hidden rounded-2xl bg-panel p-0 text-ink shadow-2xl ${wide ? "[--w:980px]" : "[--w:560px]"}`}
+      className={`m-auto max-h-[94dvh] w-[min(96vw,var(--w))] overflow-hidden rounded-2xl bg-panel p-0 text-ink shadow-2xl ${wide === "full" ? "[--w:2600px]" : wide ? "[--w:980px]" : "[--w:560px]"}`}
     >
       <div className="flex max-h-[94dvh] flex-col">
         <header className="flex items-center justify-between border-b border-line px-5 py-3">
           <h2 className="text-lg font-semibold">{title}</h2>
-          <button type="button" className="btn px-2" aria-label="ปิดหน้าต่างนี้" onClick={onClose}>
+          <button type="button" className="btn px-2" aria-label={t("ปิดหน้าต่างนี้")} onClick={onClose}>
             <X size={18} />
           </button>
         </header>

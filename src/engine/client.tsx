@@ -1,5 +1,5 @@
 // ฝั่งหน้าจอของเธรดคำนวณ ถามแล้วรอคำตอบเป็นข้อ ๆ
-import type { Ask, DrawJob, FileJob, Reply } from "./worker";
+import type { Ask, DrawJob, Drawn, FileJob, Reply, Way } from "./worker";
 
 type Wait = { ok: (v: unknown) => void; fail: (e: Error) => void; step?: (n: number) => void };
 type Open = Ask extends infer A ? (A extends { id: number } ? Omit<A, "id"> : never) : never;
@@ -30,10 +30,15 @@ function ask<T>(a: Open, step?: (n: number) => void): Promise<T> {
 }
 
 export const engine = {
-  glyphs: (cell: number) => ask<string>({ do: "glyphs", cell }),
+  glyphs: (cell: number, thai = false) => ask<string>({ do: "glyphs", cell, thai }),
   /** ได้ null เมื่อมีการสั่งวาดใหม่แทรกเข้ามา */
-  draw: (job: DrawJob, step: (n: number) => void) => ask<Uint16Array | null>({ do: "draw", job }, step),
-  order: (raw: Uint16Array, cell: number, line: number, topDown: boolean) =>
-    ask<Uint32Array>({ do: "order", raw, cell, line, topDown }),
+  draw: (job: DrawJob, step: (n: number) => void) => ask<Drawn | null>({ do: "draw", job }, step),
+  order: (raw: Uint16Array, cell: number, line: number, way: Way) =>
+    ask<Uint32Array>({ do: "order", raw, cell, line, way }),
+  /** รูปขาวดำที่ได้จากส่วนผสมสีนี้ */
+  grey: (rgba: Uint8ClampedArray, w: number, tint: number[]) => ask<Uint8Array>({ do: "grey", rgba, w, tint }),
+  /** รูปความเข้มที่ตัววาดตั้งใจจะทำให้ได้ */
+  want: (rgba: Uint8ClampedArray, sheet: number[], knobs: number[], paint = new Uint8Array()) =>
+    ask<Uint8Array>({ do: "want", rgba, sheet, knobs, paint }),
   file: (job: FileJob, step: (n: number) => void) => ask<Blob>({ do: "file", job }, step),
 };

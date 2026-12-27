@@ -3,8 +3,31 @@
 @import "@fontsource/sarabun/500.css";
 @import "@fontsource/sarabun/600.css";
 
+@font-face {
+  font-family: "Typed";
+  src: url("./fonts/CourierPrime.ttf");
+}
+@font-face {
+  font-family: "Typed Thai";
+  src: url("./fonts/TlwgTypist.ttf");
+  /* ตัวไทยในฟอนต์นี้เล็กกว่า Courier Prime มาก ขยายให้อ่านออกบนใบคำสั่ง */
+  size-adjust: 128%;
+}
+
+/* ฟอนต์ของใบคำสั่งบนกระดาษ คนละตัวกับ Sarabun ของ Google บนหน้าจอ */
+@font-face {
+  font-family: "TH Sarabun New";
+  src: url("./fonts/THSarabunNew.woff2");
+}
+@font-face {
+  font-family: "TH Sarabun New";
+  font-weight: 700;
+  src: url("./fonts/THSarabunNew-Bold.woff2");
+}
+
 @theme inline {
-  --font-sans: "Sarabun", sans-serif;
+  --font-mono: "Typed", "Typed Thai", monospace;
+  --font-sans: "Sarabun", "Typed Thai", sans-serif;
   --color-screen: var(--screen);
   --color-panel: var(--panel);
   --color-ink: var(--text);
@@ -78,6 +101,24 @@
   .btn-main:disabled:hover {
     background: color-mix(in oklab, var(--text) 8%, var(--panel));
   }
+  .key {
+    @apply grid h-6 w-[21px] cursor-pointer place-items-center rounded border border-line bg-panel font-mono text-[13px] leading-none transition-colors;
+    color: color-mix(in oklab, var(--text) 38%, var(--panel));
+    text-decoration: line-through;
+  }
+  .key[aria-pressed="true"] {
+    background: color-mix(in oklab, var(--accent) 14%, var(--panel));
+    border-color: color-mix(in oklab, var(--accent) 55%, var(--panel));
+    color: var(--text);
+    text-decoration: none;
+  }
+  .key:hover:not(:disabled) {
+    border-color: var(--accent);
+    background: color-mix(in oklab, var(--accent) 26%, var(--panel));
+  }
+  .key:disabled {
+    cursor: not-allowed;
+  }
   .field {
     @apply min-h-9 w-full rounded-lg border border-line bg-panel px-2.5 tabular-nums;
   }
@@ -87,5 +128,220 @@
   input[type="range"] {
     @apply h-6 w-full cursor-pointer;
     accent-color: var(--accent);
+  }
+}
+
+/* ใบคำสั่งบนกระดาษ A4 หน่วยเป็น pt กับ mm ทั้งหมด บนจอไม่เห็น ตอนพิมพ์เห็นเฉพาะใบนี้ */
+#paper {
+  display: none;
+}
+@page {
+  size: A4 portrait;
+  margin: 10mm 11mm 12mm;
+  @bottom-right {
+    content: counter(page) " / " counter(pages);
+    font: 13pt "TH Sarabun New";
+  }
+}
+@media print {
+  html,
+  body:has(> #paper) {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+    color: #000;
+  }
+  body:has(> #paper) > :not(#paper) {
+    display: none;
+  }
+  body > #paper {
+    display: block;
+    /* หางตัว ใ กับวรรณยุกต์ตัวบนสุดเลยกรอบบรรทัด เผื่อที่ไว้ไม่ให้ขอบหน้าตัด */
+    padding: 2mm 0.5mm 0;
+    font:
+      15pt/1.15 "TH Sarabun New",
+      sans-serif;
+    h1,
+    h2,
+    b,
+    th {
+      font-weight: 700;
+    }
+    h1 {
+      font-size: 24pt;
+      line-height: 1.2;
+    }
+    h2 {
+      margin-top: 2mm;
+      font-size: 17pt;
+      break-after: avoid;
+    }
+    header {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 0 6mm;
+    }
+    header img {
+      max-width: 56mm;
+      max-height: 74mm;
+      border: 0.2mm solid #999;
+    }
+    ol {
+      padding-left: 5mm;
+      list-style: decimal;
+    }
+    .how {
+      grid-column: 1 / -1;
+      margin-top: 2.5mm;
+      padding-bottom: 2mm;
+      border-block: 0.15mm solid #bbb;
+    }
+    dl {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.5mm 8mm;
+      margin-top: 1.5mm;
+    }
+    dl div {
+      display: grid;
+      grid-template-columns: 20mm 1fr;
+      gap: 2mm;
+      align-items: center;
+    }
+    section > p {
+      break-after: avoid;
+    }
+    table {
+      width: 100%;
+      margin-top: 2mm;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    thead {
+      display: table-header-group;
+    }
+    tr {
+      break-inside: avoid;
+    }
+    /* เส้นหนึ่งเส้นคั่นหนึ่งบรรทัดบนเครื่อง ในช่องเดียวกันตัดกี่แถวก็ไม่มีเส้น */
+    th,
+    td {
+      padding: 1.8mm 0 1.2mm;
+      border-bottom: 0.25mm solid #777;
+      text-align: center;
+      vertical-align: top;
+    }
+    th {
+      padding: 0.6mm 0;
+      border-bottom: 0.4mm solid #000;
+      font-size: 13pt;
+      white-space: nowrap;
+    }
+    .wide {
+      padding-left: 2mm;
+      text-align: left;
+    }
+    col.tick {
+      width: 10mm;
+    }
+    col.where {
+      width: 25mm;
+    }
+    .box {
+      display: grid;
+      place-items: center;
+      width: 4.8mm;
+      height: 4.8mm;
+      margin: 0.6mm auto 0;
+      border: 0.35mm solid #000;
+      font-size: 11pt;
+      line-height: 1;
+    }
+    td > b {
+      display: block;
+      font-size: 17pt;
+      line-height: 6.4mm;
+    }
+    td > small {
+      margin-right: 1.5mm;
+      color: #555;
+      font-size: 11pt;
+      white-space: nowrap;
+    }
+    svg {
+      display: inline-block;
+      flex: none;
+      width: 3.4mm;
+      height: 3.4mm;
+      stroke-width: 2.5;
+      vertical-align: -0.5mm;
+    }
+    .row {
+      display: flex;
+      height: 7.6mm;
+    }
+    p .more {
+      vertical-align: -1.6mm;
+    }
+    .more {
+      flex: none;
+      display: inline-flex;
+      gap: 0.6mm;
+      align-items: center;
+      font: 700 13pt/6.4mm "TH Sarabun New";
+      white-space: nowrap;
+    }
+    /* หนึ่งชิ้นคือหนึ่งอย่างที่ต้องทำ ความกว้างมาจากโค้ดที่ตัดแถว */
+    .cell {
+      flex: none;
+      display: inline-flex;
+      justify-content: center;
+      align-items: center;
+      height: 6.4mm;
+      margin-right: 1mm;
+      font:
+        13pt/6.4mm "Typed",
+        "Typed Thai",
+        monospace;
+      white-space: nowrap;
+    }
+    .over {
+      border-radius: 1mm;
+      background: #e9e9e9;
+      print-color-adjust: exact;
+    }
+    .hit {
+      display: inline-flex;
+      align-items: center;
+    }
+    .hit > span {
+      text-align: center;
+    }
+    .full {
+      -webkit-text-stroke: 0.15pt #000;
+    }
+    .soft {
+      color: #808080;
+    }
+    .over .soft {
+      color: #707070;
+    }
+    .cell i {
+      color: #444;
+      font: 12pt/4mm "TH Sarabun New";
+    }
+    .cell .times {
+      width: 7mm;
+      font: 700 13pt/6.4mm "TH Sarabun New";
+    }
+    .far {
+      gap: 1mm;
+      border: 0.25mm solid #777;
+      border-radius: 3.2mm;
+      font: 13pt/6mm "TH Sarabun New";
+      b {
+        font-size: 14pt;
+      }
+    }
   }
 }

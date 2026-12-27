@@ -1,4 +1,5 @@
 // ภาพเคลื่อนไหวของแต่ละขั้น วาดจากข้อมูลจริงของตัววาด
+import { t as tr } from "../lib/lang";
 import { stamp } from "../lib/ink";
 import { type Draw, ease, part, say } from "./anim";
 import { char, H, INK, RED, type Search, sheet, W, type World, ZOOM } from "./data";
@@ -55,9 +56,9 @@ export function stampFilm(a: World): Draw {
     x.font = "600 15px Sarabun, sans-serif";
     x.fillStyle = INK;
     x.textAlign = "left";
-    x.fillText("หมึกน้อย", 4, h - 12);
+    x.fillText(tr("หมึกน้อย"), 4, h - 12);
     x.textAlign = "right";
-    x.fillText("หมึกมาก", w - 4, h - 12);
+    x.fillText(tr("หมึกมาก"), w - 4, h - 12);
     x.fillStyle = RED;
     x.fillRect(76, h - 14, Math.max(0, w - 152) * p, 3);
   };
@@ -119,7 +120,7 @@ export function tryFilm(a: World, s: Search): Draw {
     }
     const yb = y0 + bh * k + 26;
     const good = Math.max(0, c.score / top);
-    const words = hit ? `พิมพ์ ${char(c.g)} ลงตรงนี้` : probe ? `ลองวาง ${char(c.g)}` : `ขยับ ${char(c.g)} ทีละพิกเซล`;
+    const words = tr(hit ? "พิมพ์ {c} ลงตรงนี้" : probe ? "ลองวาง {c}" : "ขยับ {c} ทีละพิกเซล", { c: char(c.g) });
     say(x, words, w / 2, yb - 4, 18, hit ? RED : INK, 700);
     const [bar, left] = [side * 2 + gap, x0];
     x.fillStyle = "#e4e4e6";
@@ -128,7 +129,7 @@ export function tryFilm(a: World, s: Search): Draw {
     x.fillRect(left, yb + 14, Math.max(4, bar * good), 12);
     say(
       x,
-      c.score > 0 ? `ภาพใกล้รูปจริงขึ้น ${c.score.toFixed(1)} คะแนน` : `ภาพแย่ลง ${(-c.score).toFixed(1)} คะแนน`,
+      tr(c.score > 0 ? "ภาพใกล้รูปจริงขึ้น {n} คะแนน" : "ภาพแย่ลง {n} คะแนน", { n: Math.abs(c.score).toFixed(1) }),
       w / 2,
       yb + 44,
       15,
@@ -197,6 +198,6 @@ export function setupFilm(a: World): Draw {
     x.textBaseline = "alphabetic";
     for (const i of ids.slice(0, upto))
       x.fillText(char(a.raw[i * 4 + 2]!), f.x + a.raw[i * 4]! * f.k, (a.raw[i * 4 + 1]! + 10.5) * f.k);
-    say(x, `จัดกระดาษรอบที่ ${round + 1} พิมพ์ได้ ${ids.length} ตัว`, w / 2, h - 12, 16, INK);
+    say(x, tr("จัดกระดาษรอบที่ {n} พิมพ์ได้ {count} ตัว", { n: round + 1, count: ids.length }), w / 2, h - 12, 16, INK);
   };
 }

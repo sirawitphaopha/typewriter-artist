@@ -1,5 +1,5 @@
 {
   "plugins": ["react", "typescript", "unicorn", "oxc"],
   "categories": { "correctness": "error" },
-  "ignorePatterns": ["scripts/file-size.mjs", "dist/**", "engine/**"]
+  "ignorePatterns": ["scripts/file-size.mjs", "dist/**", "src/vendor/**", "engine/**"]
 }

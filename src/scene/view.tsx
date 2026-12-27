@@ -4,7 +4,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { HIT } from "./machine";
 
-export type Shot = "whole" | "near" | "top";
+export type Shot = "whole" | "near" | "top" | "gear";
 
 const SHOTS: Record<Shot, [T.Vector3Tuple, T.Vector3Tuple]> = {
   whole: [
@@ -19,6 +19,10 @@ const SHOTS: Record<Shot, [T.Vector3Tuple, T.Vector3Tuple]> = {
     [0, 52, 24],
     [0, 11, 2],
   ],
+  gear: [
+    [21, 27, 19],
+    [0.5, 8, 2],
+  ],
 };
 
 export class View {
@@ -26,7 +30,7 @@ export class View {
   dirty = true;
   readonly gl: T.WebGLRenderer;
   readonly scene = new T.Scene();
-  private camera = new T.PerspectiveCamera(32, 1, 1, 400);
+  private camera = new T.PerspectiveCamera(32, 1, 0.5, 400);
   private orbit: OrbitControls;
   private watch: ResizeObserver;
 
@@ -46,7 +50,7 @@ export class View {
     this.lights();
     this.orbit = new OrbitControls(this.camera, this.gl.domElement);
     this.orbit.enableDamping = true;
-    this.orbit.minDistance = 8;
+    this.orbit.minDistance = 3; // ซูมเข้าไปดูฟันเฟืองทีละซี่ได้
     this.orbit.maxPolarAngle = Math.PI * 0.52;
     this.orbit.addEventListener("change", () => (this.dirty = true));
     this.look("whole");
@@ -78,11 +82,11 @@ export class View {
     if (shot === "whole") {
       // ถอยจนเห็นตั้งแต่ฐานเครื่องถึงปลายกระดาษตอนพิมพ์เสร็จ
       const [w, h] = mm;
-      const tall = Math.max(42, HIT.y + h / 10 + 3);
+      const tall = Math.max(44, HIT.y + h / 10 + 8);
       const wide = Math.max(40, w / 5 + 8);
       const half = Math.tan(((this.camera.fov / 2) * Math.PI) / 180);
       const far = Math.max(tall / 2 / half, wide / 2 / half / this.camera.aspect) * 1.12;
-      this.orbit.target.y = tall * 0.43;
+      this.orbit.target.set(0, tall * 0.42 - 2, 4);
       this.camera.position
         .normalize()
         .multiplyScalar(far)

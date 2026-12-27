@@ -1,6 +1,6 @@
 [package]
 name = "typist"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 publish = false
 description = "วาดรูปด้วยตัวอักษรพิมพ์ดีด แล้วส่งให้หน้าเว็บผ่าน WebAssembly"

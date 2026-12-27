@@ -30,8 +30,17 @@ impl Sheet {
     }
 }
 
-/// น้ำหนักมือแบ่งเป็นกี่ระดับในไฟล์
-const LEVELS: u32 = 4;
+/// น้ำหนักมือแบ่งเป็นกี่ระดับในไฟล์ ละเอียดจนตาแยกจากค่าจริงไม่ออก
+const LEVELS: u8 = 64;
+
+/// กฎสีของทุกระดับ ระดับละบรรทัดสั้น ๆ
+fn shades(out: &mut String, tag: &str) -> std::fmt::Result {
+    (0..LEVELS).try_for_each(|n| write!(out, "{tag}.f{n}{{opacity:{:.3}}}", (f32::from(n) * 4.0 + 2.0) / 255.0))
+}
+
+fn level(force: u8) -> u8 {
+    force / 4
+}
 
 pub fn svg(strikes: &[Strike], font: &Font, sheet: &Sheet) -> Result<String, String> {
     sheet.check()?;
@@ -43,9 +52,7 @@ pub fn svg(strikes: &[Strike], font: &Font, sheet: &Sheet) -> Result<String, Str
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{mm_w}mm\" height=\"{mm_h}mm\" viewBox=\"0 0 {w} {h}\"><style>"
     )
     .map_err(bad)?;
-    for n in 0..LEVELS {
-        write!(out, ".f{n}{{opacity:{:.2}}}", 0.78 + 0.07 * n as f32).map_err(bad)?;
-    }
+    shades(&mut out, "").map_err(bad)?;
     out.push_str("</style><defs>");
     for (i, g) in font.glyphs.iter().enumerate() {
         write!(out, "<path id=\"g{i}\" d=\"{}\"/>", g.path).map_err(bad)?;
@@ -63,61 +70,89 @@ pub fn svg(strikes: &[Strike], font: &Font, sheet: &Sheet) -> Result<String, Str
     Ok(out)
 }
 
-fn level(force: u8) -> u32 {
-    (u32::from(force).saturating_sub(190) * LEVELS / 66).min(LEVELS - 1)
-}
-
 /// หน้าเว็บที่เป็นข้อความจริงทุกบรรทัด จัดกระดาษหนึ่งรอบคือข้อความหนึ่งชั้น วางซ้อนกันจนเป็นภาพ
-/// `font_url` คือที่อยู่ฟอนต์ ปกติเป็นแบบฝังมาในไฟล์
-pub fn html(strikes: &[Strike], font: &Font, pitch: Pitch, sheet: &Sheet, font_url: &str) -> Result<String, String> {
+/// `fonts` คือที่อยู่ฟอนต์อังกฤษ ตามด้วยฟอนต์ไทยถ้าใช้ ปกติเป็นแบบฝังมาในไฟล์
+pub fn html(strikes: &[Strike], font: &Font, pitch: Pitch, sheet: &Sheet, fonts: &[String]) -> Result<String, String> {
     sheet.check()?;
-    if font_url.contains(['"', '<', ')']) {
+    if fonts.len() != 1 + usize::from(font.thai.is_some()) {
+        return Err("ที่อยู่ฟอนต์ไม่ครบ".into());
+    }
+    if fonts.iter().any(|url| url.contains(['"', '<', ')'])) {
         return Err("ที่อยู่ฟอนต์มีอักขระที่ใช้ไม่ได้".into());
     }
     let bad = |e: std::fmt::Error| e.to_string();
     let paper = sheet.paper.as_deref().unwrap_or("transparent");
-    let mut out = String::with_capacity(strikes.len() * 12 + font_url.len() + 2000);
+    let mut out = String::with_capacity(strikes.len() * 12 + fonts.iter().map(String::len).sum::<usize>() + 2000);
     write!(
         out,
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Typewriter art</title><style>\
-         @font-face{{font-family:Typist;src:url(\"{font_url}\")}}html,body{{margin:0;background:{paper}}}\
+         html,body{{margin:0;background:{paper}}}\
          #p{{position:relative;width:{}px;height:{}px;overflow:hidden;color:{};\
          font:{:.4}px/{}px Typist,monospace;font-variant-ligatures:none;font-kerning:none}}\
-         #p i{{position:absolute;white-space:pre;font-style:normal;opacity:.88}}</style></head><body><div id=\"p\">",
-        sheet.w, sheet.h, sheet.ink, font.em, font.tile_h
+         #p i{{position:absolute;white-space:pre;font-style:normal;margin-top:{:.2}px}}\
+         #p b{{font-weight:normal}}",
+        sheet.w,
+        sheet.h,
+        sheet.ink,
+        font.em,
+        font.tile_h,
+        // เบราว์เซอร์วางตัวไว้กลางบรรทัด เลื่อนให้เส้นฐานตรงกับที่ตัววาดคิดไว้
+        font.base - font.tile_h as f32 / 2.0 - font.middle
     )
     .map_err(bad)?;
+    let only = ["", ";unicode-range:U+E00-E7F"];
+    for ((url, only), size) in fonts.iter().zip(only).zip([1.0, font.thai.unwrap_or(1.0)]) {
+        let size = size * 100.0;
+        write!(out, "@font-face{{font-family:Typist;src:url(\"{url}\"){only};size-adjust:{size:.3}%}}").map_err(bad)?;
+    }
+    shades(&mut out, "#p ").map_err(bad)?;
+    out.push_str("</style></head><body><div id=\"p\">");
     for ((top, left), text) in lines(strikes, font, pitch) {
         write!(out, "<i style=\"top:{top}px;left:{left}px\">").map_err(bad)?;
-        for c in text.trim_end().chars() {
+        // ตัวที่หนักเท่ากันติดกันอยู่ป้ายเดียว เว้นวรรคไม่มีหมึกจึงใช้ป้ายไหนก็ได้
+        let mut now = None;
+        for (c, force) in text {
+            if c != ' ' && now != Some(level(force)) {
+                out.push_str(if now.is_some() { "</b>" } else { "" });
+                write!(out, "<b class=f{}>", level(force)).map_err(bad)?;
+                now = Some(level(force));
+            }
+            if font.still(c) {
+                // สระบนกับวรรณยุกต์ทับช่องก่อนหน้าเสมอ เว้นหนึ่งช่องให้มันทับ จึงตรงที่ของมัน
+                // ตัวคั่นที่มองไม่เห็น (ZWNJ) กันเบราว์เซอร์จับวรรณยุกต์ไปวางใหม่ตามตัวหน้า
+                out.push_str(" \u{200c}");
+            }
             match c {
                 '&' => out.push_str("&amp;"),
                 '<' => out.push_str("&lt;"),
                 c => out.push(c),
             }
         }
-        out.push_str("</i>");
+        out.push_str("</b></i>");
     }
     out.push_str("</div></body></html>");
     Ok(out)
 }
 
+/// ข้อความหนึ่งชั้น ตัวอักษรกับน้ำหนักมือของแต่ละช่อง ช่องว่างคือเว้นวรรค
+type Layer = Vec<(char, u8)>;
+
 /// รวมครั้งที่อยู่แถวเดียวกันและห่างกันพอดีช่องเป็นข้อความหนึ่งบรรทัด จุดที่พิมพ์ทับแยกเป็นอีกบรรทัดที่เดียวกัน
-fn lines(strikes: &[Strike], font: &Font, pitch: Pitch) -> Vec<((u16, u16), String)> {
-    let mut rows: BTreeMap<(u16, u16), Vec<Vec<char>>> = BTreeMap::new();
+fn lines(strikes: &[Strike], font: &Font, pitch: Pitch) -> Vec<((u16, u16), Layer)> {
+    let mut rows: BTreeMap<(u16, u16), Vec<Layer>> = BTreeMap::new();
     for s in strikes {
         let col = usize::from(s.x / pitch.cell);
         let layers = rows.entry((s.y, s.x % pitch.cell)).or_default();
-        let free = layers.iter().position(|l| l.get(col).is_none_or(|c| *c == ' '));
+        let free = layers.iter().position(|l| l.get(col).is_none_or(|c| c.0 == ' '));
         let at = free.unwrap_or_else(|| {
             layers.push(Vec::new());
             layers.len() - 1
         });
         let layer = &mut layers[at];
         if layer.len() <= col {
-            layer.resize(col + 1, ' ');
+            layer.resize(col + 1, (' ', 0));
         }
-        layer[col] = font.glyphs[usize::from(s.glyph)].ch;
+        layer[col] = (font.glyphs[usize::from(s.glyph)].ch, s.force);
     }
-    rows.into_iter().flat_map(|(at, ls)| ls.into_iter().map(move |l| (at, l.into_iter().collect()))).collect()
+    rows.into_iter().flat_map(|(at, ls)| ls.into_iter().map(move |l| (at, l))).collect()
 }

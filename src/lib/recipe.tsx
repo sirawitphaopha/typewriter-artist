@@ -1,0 +1,89 @@
+// สูตรของหนึ่งภาพ รูปเดิมกับสูตรเดิมได้ภาพเดิมทุกครั้ง
+import { type Script, lettersOf, LETTERS } from "./letters";
+import { CELL, type Crop, KNOBS, type Knobs, type Paper, PRESETS, type Sheet } from "./paper";
+
+/** split ดูความต่างสีแรงแค่ไหน · สามสี 0.5 คือปกติ มากกว่าคือสว่างขึ้น */
+export type Color = { split: number; red: number; green: number; blue: number };
+/** light คือน้ำหนักมือเบาสุด 1 คือเต็มแรง */
+export type Hand = { mode: "fit" | "random"; light: number };
+/** off คือตัวที่ปิดไว้ · cap คือหนึ่งตัวใช้ได้มากสุดกี่ % */
+export type Letters = { off: string; cap: number; script: Script };
+/** ปรับโทนเอง 0.5 คือไม่แตะ มากกว่าคือสว่างขึ้น · paint คือรอยแปรงที่เก็บเป็นภาพเล็ก ว่างคือไม่ได้ระบาย */
+export type Tone = { dark: number; mid: number; light: number; paint: string };
+export type Recipe = {
+  seed: number;
+  knobs: Knobs;
+  paper: Paper;
+  crop: Crop;
+  color: Color;
+  tone: Tone;
+  hand: Hand;
+  letters: Letters;
+  /** วางเฉพาะตำแหน่งที่คนพิมพ์ตามด้วยเครื่องจริงได้ */
+  real: boolean;
+};
+
+export const PLAIN: Color = { split: 0, red: 0.5, green: 0.5, blue: 0.5 };
+export const FLAT: Tone = { dark: 0.5, mid: 0.5, light: 0.5, paint: "" };
+export const START: Recipe = {
+  seed: 1,
+  knobs: PRESETS[0]!.knobs,
+  paper: { id: "a4", custom: [210, 297], turn: "auto", cpi: 10, long: 297 },
+  crop: { mode: "fit", margin: 10, zoom: 1, x: 0.5, y: 0.5 },
+  color: { ...PLAIN, split: 1 },
+  tone: FLAT,
+  hand: { mode: "fit", light: 0.3 },
+  letters: { off: "", cap: 10, script: "en" },
+  real: false,
+};
+/** seed ที่เก็บไว้ตั้งแต่รุ่นแรกไม่มีค่าพวกนี้ ปิดของใหม่ให้หมดจึงได้ภาพเดิม */
+const OLD: Pick<Recipe, "color" | "tone" | "hand" | "letters" | "real"> = {
+  color: PLAIN,
+  tone: FLAT,
+  hand: { mode: "random", light: 0.3 },
+  letters: { off: "", cap: 100, script: "en" },
+  real: false,
+};
+
+type Saved = Omit<Recipe, keyof typeof OLD> & Partial<Recipe>;
+/** หยิบเฉพาะสูตร เรียงช่องเหมือนกันทุกครั้ง จะได้เทียบกันตรง ๆ ได้ */
+export const recipeOf = (s: Saved): Recipe => ({
+  seed: s.seed,
+  knobs: s.knobs,
+  paper: { ...s.paper, long: s.paper.long ?? START.paper.long },
+  crop: s.crop,
+  color: s.color ?? OLD.color,
+  tone: s.tone ?? OLD.tone,
+  hand: s.hand ?? OLD.hand,
+  letters: { ...OLD.letters, ...s.letters },
+  real: s.real ?? OLD.real,
+});
+export const same = (a: Recipe, b: Recipe) => JSON.stringify(recipeOf(a)) === JSON.stringify(recipeOf(b));
+export const idOf = (photoKey: string, r: Saved) => `${photoKey}|${JSON.stringify(recipeOf(r))}`;
+
+/** ตัวที่เปิดไว้ของภาษาที่เลือก */
+export const openLetters = (l: Letters) => lettersOf(l.script).filter((c) => !l.off.includes(c));
+export const openKeys = (l: Letters) => openLetters(l).map((c) => LETTERS.indexOf(c));
+/** ต้องใช้ฟอนต์ไทยไหม */
+export const hasThai = (l: Letters) => l.script !== "en";
+
+/** ค่าที่ส่งให้ตัววาด ลำดับตรงกับ `KNOBS` ใน engine/src/web.rs */
+export function knobsOf(r: Recipe, sheet: Sheet) {
+  const { split, red, green, blue } = r.color;
+  const hand = r.real ? 2 : r.hand.mode === "fit" ? 1 : 0;
+  return [
+    CELL,
+    ...KNOBS.map((k) => r.knobs[k.id]),
+    split,
+    red,
+    green,
+    blue,
+    hand,
+    r.hand.light,
+    r.letters.cap / 100,
+    r.real ? sheet.lineExact : 0,
+    r.tone.dark,
+    r.tone.mid,
+    r.tone.light,
+  ];
+}

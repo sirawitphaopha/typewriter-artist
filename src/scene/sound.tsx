@@ -1,52 +1,72 @@
-// เสียงเคาะกับเสียงกระดิ่ง สร้างจากโค้ด ไม่ใช้ไฟล์เสียง
-let ctx: AudioContext | null = null;
-let noise: AudioBuffer | null = null;
+// เสียงทุกจังหวะของเครื่อง ตัวสร้างเสียงเป็นของ Platen (MIT) ดู src/vendor/platen/LICENSE.txt
+import { TypewriterAudio } from "../vendor/platen/audio.js";
+import { BEDS_OWN } from "./beds";
+import { CLACK } from "./clack";
+
+TypewriterAudio.use(CLACK);
+TypewriterAudio.beds = BEDS_OWN;
+
+export const BEDS = [
+  { id: "", name: "ไม่มี" },
+  { id: "rain", name: "ฝนตก" },
+  { id: "fire", name: "เตาผิง" },
+  { id: "clock", name: "นาฬิกา" },
+  { id: "night", name: "กลางคืน" },
+] as const;
+export type BedId = (typeof BEDS)[number]["id"];
+/** machine กับ level คือความดังของเครื่องกับเสียงคลอ 0 ถึง 1 */
+export type Noise = { on: boolean; bed: BedId; machine: number; level: number };
+export const QUIET: Noise = { on: false, bed: "", machine: 0.9, level: 0.5 };
+
+let audio: TypewriterAudio | null = null;
+let now = QUIET;
 let last = 0;
 
-function open() {
-  ctx ??= new AudioContext();
-  if (!noise) {
-    noise = ctx.createBuffer(1, ctx.sampleRate / 10, ctx.sampleRate);
-    const d = noise.getChannelData(0);
-    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.012));
-  }
-  void ctx.resume();
-  return { ctx, noise };
+/** ตั้งค่าเสียง ตัวสร้างเสียงเริ่มทำงานตอนเปิดเสียงครั้งแรกเท่านั้น */
+export function tune(n: Noise) {
+  now = n;
+  if (!n.on && !audio) return;
+  audio ??= new TypewriterAudio();
+  void audio.unlock();
+  audio.setMaster(n.on ? 0.9 : 0);
+  audio.setMachine(n.machine);
+  audio.setAmbienceLevel(n.level);
+  audio.setAmbience(n.on && n.bed ? n.bed : null);
 }
 
-export function tick(force: number) {
-  const { ctx, noise } = open();
-  const now = ctx.currentTime;
-  if (now - last < 0.035) return; // ถี่กว่านี้ฟังเป็นเสียงซ่า
-  last = now;
-  const src = ctx.createBufferSource();
-  src.buffer = noise;
-  src.playbackRate.value = 0.8 + Math.random() * 0.4;
-  const tone = ctx.createBiquadFilter();
-  tone.type = "bandpass";
-  tone.frequency.value = 1700 + Math.random() * 900;
-  tone.Q.value = 0.8;
-  const gain = ctx.createGain();
-  gain.gain.value = 0.5 * force;
-  src.connect(tone).connect(gain).connect(ctx.destination);
-  src.start();
-}
+/** เรียกได้เฉพาะตอนเปิดเสียง */
+const play = (f: (a: TypewriterAudio) => void) => {
+  if (now.on && audio) f(audio);
+};
 
-export function bell() {
-  const { ctx } = open();
-  const now = ctx.currentTime;
-  for (const [f, v] of [
-    [2093, 0.12],
-    [4186, 0.05],
-    [5588, 0.03],
-  ] as const) {
-    const o = ctx.createOscillator();
-    const g = ctx.createGain();
-    o.frequency.value = f;
-    g.gain.setValueAtTime(v, now);
-    g.gain.exponentialRampToValueAtTime(0.0001, now + 1.1);
-    o.connect(g).connect(ctx.destination);
-    o.start(now);
-    o.stop(now + 1.2);
-  }
+/** เคาะหนึ่งตัว force 0 ถึง 1 เร็วเกินหูแยกได้ก็เล่นเท่าที่แยกได้ */
+export function strike(char: string, force: number, shift: boolean) {
+  play((a) => {
+    const t = performance.now();
+    if (t - last < 38) return;
+    const slow = t - last > 90;
+    last = t;
+    if (shift && slow) a.shift(true, { intensity: 0.8 });
+    // จังหวะคนไม่เท่ากันเป๊ะ เลื่อนไปนิดหน่อยทุกครั้ง
+    a.key({
+      char,
+      intensity: 0.35 + force * 0.75,
+      at: (shift && slow ? 0.03 : 0) + (slow ? Math.random() * 0.035 : 0),
+    });
+    if (shift && slow) a.shift(false, { intensity: 0.8, at: 0.12 });
+  });
 }
+/** เลื่อนแคร่ไปข้างหน้า ช่องเดียวคือคานเว้นวรรค หลายช่องคือกดปลดแล้วเลื่อน */
+export const skip = (cols: number) => play((a) => (cols <= 3 ? a.space() : a.carriageMove({ cols: Math.round(cols) })));
+export const newline = (cols: number, lines: number, ring: boolean) =>
+  play((a) => {
+    if (ring) a.bell();
+    a.carriageReturn({ cols: Math.round(cols), lines: Math.max(1, Math.round(lines)), at: ring ? 0.22 : 0 });
+  });
+/** ถอยหลังหนึ่งช่องเพื่อพิมพ์ทับ */
+export const backspace = () => play((a) => a.backspace());
+/** หมุนลูกบิดเลื่อนกระดาษทีละนิด */
+export const roll = (lines: number) => play((a) => a.knob({ clicks: Math.max(1, Math.round(lines * 2)) }));
+export const paperIn = () => play((a) => a.paperIn());
+export const paperOut = () => play((a) => a.paperOut());
+export const bell = () => play((a) => a.bell());

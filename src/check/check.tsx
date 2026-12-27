@@ -1,16 +1,48 @@
 // ตัวตรวจหน้าเว็บ เปิด ?check=1 แล้วรอผล กดจริงทุกปุ่ม เก็บของที่ผู้ใช้จำไว้แล้วคืนให้ตอนจบ
+import { craft } from "./craft";
 import { output } from "./output";
 import { paper } from "./paper";
-import { made, names } from "./steps";
+import { fresh, made, names, picks, type Test } from "./steps";
 import { button, dialog, wait } from "./tools";
+import { setLang } from "../lib/lang";
 import { typing } from "./typing";
+import { counted, untried, watch } from "./cover";
+import { fresh as freshest } from "./fresh";
+import { rest } from "./rest";
+import { words } from "./words";
+
+/** ใส่ ?check=1&only=คำ|คำ เลือกเฉพาะข้อที่ชื่อมีคำนั้น */
+function picked() {
+  const only = new URLSearchParams(location.search).get("only");
+  const every = [...typing, ...paper, ...craft, ...freshest, ...output, ...rest, ...words, last];
+  if (!only) return every;
+  // ข้ออื่นต้องมีภาพที่วาดแล้วอยู่ก่อน
+  const ready: Test = ["เตรียมภาพ", () => fresh()];
+  return [every[0]!, ready, ...every.slice(1).filter(([name]) => only.split("|").some((w) => name.includes(w)))];
+}
+
+/** ข้อสุดท้ายเสมอ รู้ได้ว่าตัวตรวจครบทุกปุ่มไหมโดยไม่ต้องนับเอง */
+const last: Test = [
+  "ปุ่ม แถบ และช่องทุกอันที่โผล่บนจอ ถูกลองแล้วอย่างน้อยหนึ่งครั้ง",
+  async () => {
+    const left = untried();
+    if (left.length) throw new Error(`ยังไม่ได้ลอง ${left.length} จาก ${counted()} อัน ${left.join(" · ")}`);
+  },
+];
 
 export async function runChecks() {
   const kept = { ...localStorage };
+  setLang("th");
+  watch();
   const [url, click] = [URL.createObjectURL, HTMLAnchorElement.prototype.click];
   URL.createObjectURL = (b: Blob) => {
     if (!(b instanceof File)) made.push(b);
     return url.call(URL, b);
+  };
+  const pick = HTMLInputElement.prototype.click;
+  HTMLInputElement.prototype.click = function () {
+    if (this.type === "file") picks.push(this.accept);
+    else pick.call(this);
   };
   HTMLAnchorElement.prototype.click = function () {
     if (this.download) names.push(this.download);
@@ -18,7 +50,7 @@ export async function runChecks() {
   };
   const out: { name: string; ok: boolean; why?: string; ms: number }[] = [];
   Object.assign(window, { __check: { out, done: false } });
-  for (const [name, f] of [...typing, ...paper, ...output]) {
+  for (const [name, f] of picked()) {
     const t = performance.now();
     try {
       await f();
@@ -37,6 +69,7 @@ export async function runChecks() {
   localStorage.clear();
   for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
   HTMLAnchorElement.prototype.click = click;
+  HTMLInputElement.prototype.click = pick;
   URL.createObjectURL = url;
   Object.assign(window, { __check: { out, done: true } });
   document.title = `ผ่าน ${out.filter((o) => o.ok).length} จาก ${out.length}`;

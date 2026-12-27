@@ -2,16 +2,39 @@
 
 export const CELL = 10; // หนึ่งช่องพิมพ์กว้าง 10 พิกเซลตอนคำนวณ
 
-export type PaperId = "a5" | "a4" | "a3" | "square" | "custom";
+export type PaperId = "a5" | "a4" | "a3" | "square" | "photo" | "custom";
 export const PAPERS: { id: PaperId; name: string; mm: [number, number] }[] = [
   { id: "a5", name: "A5", mm: [148, 210] },
   { id: "a4", name: "A4", mm: [210, 297] },
   { id: "a3", name: "A3", mm: [297, 420] },
   { id: "square", name: "จัตุรัส", mm: [210, 210] },
+  { id: "photo", name: "ตามสัดส่วนรูป", mm: [210, 297] },
   { id: "custom", name: "กำหนดเอง", mm: [210, 297] },
 ];
 
-export type Paper = { id: PaperId; custom: [number, number]; turn: "auto" | "tall" | "wide"; cpi: 10 | 12 };
+/** cpi คือกี่ตัวต่อนิ้ว · long คือด้านยาวเป็น mm ของกระดาษที่ตามสัดส่วนรูป */
+export type Paper = {
+  id: PaperId;
+  custom: [number, number];
+  turn: "auto" | "tall" | "wide";
+  cpi: number;
+  long: number;
+};
+
+/** real คือขนาดที่มีในพิมพ์ดีดจริง */
+export const SIZES = [
+  { id: 30, name: "จิ๋ว", real: false },
+  { id: 20, name: "เล็กมาก", real: false },
+  { id: 12, name: "เล็ก", real: true },
+  { id: 10, name: "ปกติ", real: true },
+  { id: 5, name: "ใหญ่", real: false },
+  { id: 2.5, name: "ใหญ่มาก", real: false },
+] as const;
+/** พิมพ์ดีดจริงมีแค่ 10 กับ 12 ตัวต่อนิ้ว ขนาดอื่นดูกับส่งออกได้ แต่พิมพ์บนเครื่องไม่ได้ */
+export const onMachine = (p: Paper) => SIZES.some((s) => s.id === p.cpi && s.real);
+/** กระดาษที่คิดไหว เกินนี้หน่วยความจำของเบราว์เซอร์ไม่พอ */
+const MOST = 30e6;
+export const tooBig = (s: Sheet) => s.w * s.h > MOST;
 export type Crop = { mode: "fit" | "fill"; margin: number; zoom: number; x: number; y: number };
 
 export const KNOBS = [
@@ -45,22 +68,30 @@ export const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.ma
 export function paperMm(p: Paper, photo?: { width: number; height: number } | null): [number, number] {
   const [a, b] = p.id === "custom" ? p.custom : (PAPERS.find((x) => x.id === p.id)?.mm ?? [210, 297]);
   if (p.id === "custom") return [a, b];
+  if (p.id === "photo") {
+    if (!photo) return [a, b];
+    const k = p.long / Math.max(photo.width, photo.height);
+    return [Math.max(20, photo.width * k), Math.max(20, photo.height * k)];
+  }
   const wide = p.turn === "wide" || (p.turn === "auto" && !!photo && photo.width > photo.height);
   return wide ? [Math.max(a, b), Math.min(a, b)] : [Math.min(a, b), Math.max(a, b)];
 }
 
-export type Sheet = { mm: [number, number]; w: number; h: number; line: number; perMm: number };
+export type Sheet = { mm: [number, number]; w: number; h: number; line: number; lineExact: number; perMm: number };
 
 /** กระดาษเป็นพิกเซลที่ใช้คำนวณ */
 export function sheetOf(p: Paper, photo?: { width: number; height: number } | null): Sheet {
   const mm = paperMm(p, photo);
   const perMm = (CELL * p.cpi) / 25.4;
+  // เครื่องจริง 6 บรรทัดต่อนิ้ว ขนาดที่ไม่มีเครื่องจริงใช้สัดส่วนเดียวกับตัวปกติ
+  const line = (CELL * (onMachine(p) ? p.cpi : 10)) / 6;
   return {
     mm,
     perMm,
     w: Math.round(mm[0] * perMm),
     h: Math.round(mm[1] * perMm),
-    line: Math.round((CELL * p.cpi) / 6),
+    line: Math.round(line),
+    lineExact: line,
   };
 }
 
@@ -68,7 +99,7 @@ export type Place = { box: [number, number, number, number]; img: [number, numbe
 
 /** กรอบที่รูปอยู่บนกระดาษ กับตำแหน่งรูปเต็มที่วางใต้กรอบนั้น */
 export function place(sheet: Sheet, crop: Crop, photo: { width: number; height: number }): Place {
-  const m = Math.round(clamp(crop.margin, 0, Math.min(...sheet.mm) / 2 - 15) * sheet.perMm);
+  const m = Math.round(clamp(crop.margin, 0, Math.max(0, Math.min(...sheet.mm) / 2 - 15)) * sheet.perMm);
   const [bw, bh] = [sheet.w - m * 2, sheet.h - m * 2];
   if (crop.mode === "fit") {
     const k = Math.min(bw / photo.width, bh / photo.height);

@@ -1,5 +1,6 @@
 // ตรวจเรื่อง พิมพ์ อัปรูป และ seed
-import { fresh, type Test } from "./steps";
+import { LETTERS } from "../lib/letters";
+import { fresh, picks, type Test } from "./steps";
 import {
   alertText,
   all,
@@ -24,6 +25,9 @@ export const typing: Test[] = [
     async () => {
       await until(stage, "เวทีสามมิติ");
       must(button("เลือกรูปก่อนวาด")?.disabled, "ปุ่มวาดต้องกดไม่ได้");
+      const n = picks.length;
+      await press("เลือกรูป");
+      must(picks.length === n + 1, "ปุ่มเลือกรูปไม่เปิดหน้าต่างเลือกไฟล์");
       for (const n of ["ภาพที่พิมพ์", "เทียบคู่กัน", "เทียบแบบเลื่อน", "ส่งออก"])
         must(button(n)?.disabled && button(n)?.title, `${n} ต้องบอกเหตุผล`);
     },
@@ -51,6 +55,13 @@ export const typing: Test[] = [
       again.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true }));
       again.dispatchEvent(new MouseEvent("click", { bubbles: true }));
       await until(() => !dialog(), "กดข้างนอกต้องปิด", 2000);
+      // ปิดหน้าครอปไปแล้วก็ยังสั่งวาดเองได้ กดซ้ำตอนไม่ได้เปลี่ยนอะไรได้ภาพเดิม
+      await press("วาดภาพ");
+      await drawn();
+      const first = strikes().raw.join();
+      await press("ภาพนี้วาดตามค่าปัจจุบันแล้ว");
+      await drawn();
+      must(strikes().raw.join() === first, "วาดซ้ำด้วยค่าเดิมต้องได้ภาพเดิม");
     },
   ],
   [
@@ -61,7 +72,7 @@ export const typing: Test[] = [
       const { raw, order, sheet } = strikes();
       must(raw.length > 2000 && order.length === raw.length / 4, `พิมพ์ ${raw.length / 4} ครั้ง`);
       for (let i = 0; i < raw.length; i += 4)
-        must(raw[i]! < sheet.w && raw[i + 1]! < sheet.h && raw[i + 2]! < 94, "มีตัวอักษรหลุดกระดาษ");
+        must(raw[i]! < sheet.w && raw[i + 1]! < sheet.h && raw[i + 2]! < LETTERS.length, "มีตัวอักษรหลุดกระดาษ");
     },
   ],
   [
@@ -91,21 +102,25 @@ export const typing: Test[] = [
       must(stage().speed === 6000, `ความเร็ว ${stage().speed}`);
       await slide("ความเร็ว", 0);
       must(stage().speed === 4, `ความเร็ว ${stage().speed}`);
-      for (const n of ["ใกล้หัวพิมพ์", "มองจากบน", "ทั้งเครื่อง"]) await press(n);
-      must(!stage().sound, "เสียงต้องปิดไว้ก่อน");
+      for (const n of ["ใกล้หัวพิมพ์", "มองจากบน", "ดูกลไก", "ทั้งเครื่อง"]) await press(n);
+      const loud = () => button("เสียงพิมพ์ดีด")!.getAttribute("aria-pressed") === "true";
+      must(!loud(), "เสียงต้องปิดไว้ก่อน");
       await press("เสียงพิมพ์ดีด");
-      must(stage().sound, "เปิดเสียงไม่ได้");
+      must(loud(), "เปิดเสียงไม่ได้");
       await press("เสียงพิมพ์ดีด");
     },
   ],
   [
     "ลดความเหมือนแล้วพิมพ์น้อยลง เพิ่มกลับได้เท่าเดิม",
     async () => {
+      await press("เหมือนที่สุด");
+      await wait(300);
       const full = strikes().order.length;
       await slide("ความเหมือน", 0.3);
       await until(() => strikes().order.length === Math.round(full * 0.3), "พิมพ์ 30%", 4000);
       await slide("ความเหมือน", 1);
       await until(() => strikes().order.length === full, "กลับมาเต็ม", 4000);
+      await press("เกือบเหมือน");
     },
   ],
   [

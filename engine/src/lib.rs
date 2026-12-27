@@ -3,9 +3,13 @@
 pub mod artist;
 pub mod export;
 pub mod font;
+pub mod grid;
+pub mod keys;
+pub mod like;
 pub mod photo;
 pub mod plan;
 pub mod rng;
+pub mod tint;
 pub mod web;
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 // ผืนภาพเคลื่อนไหว เล่นเฉพาะตอนอยู่บนจอ คนที่ปิดภาพเคลื่อนไหวไว้จะเห็นภาพสุดท้ายนิ่ง ๆ
 import { Pause, Play } from "lucide-react";
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, Fragment, useEffect, useRef, useState } from "react";
+import { t as tr } from "../lib/lang";
 
 export type Draw = (x: CanvasRenderingContext2D, w: number, h: number, t: number) => void;
 export const ease = (v: number) => {
@@ -32,7 +33,8 @@ export function Film({ draw, long, ratio, narrow = ratio, label, still = long * 
       draw(x, w, h, clock.current);
     };
     const tick = (now: number) => {
-      clock.current = (clock.current + Math.min(0.1, (now - last) / 1000)) % long;
+      // เวลาของเฟรมแรกอาจมาก่อนเวลาที่จดไว้นิดเดียว ห้ามเดินถอยหลัง
+      clock.current = (clock.current + Math.min(0.1, Math.max(0, (now - last) / 1000))) % long;
       last = now;
       paint();
       if (on && seen) frame = requestAnimationFrame(tick);
@@ -63,7 +65,7 @@ export function Film({ draw, long, ratio, narrow = ratio, label, still = long * 
         style={{ "--wide": ratio, "--narrow": narrow } as CSSProperties}
         data-film
       />
-      <button type="button" onClick={() => setOn(!on)} aria-label={on ? "หยุดภาพเคลื่อนไหว" : "เล่นภาพเคลื่อนไหว"}>
+      <button type="button" onClick={() => setOn(!on)} aria-label={on ? tr("หยุดภาพเคลื่อนไหว") : tr("เล่นภาพเคลื่อนไหว")}>
         {on ? <Pause size={18} /> : <Play size={18} />}
       </button>
     </div>
@@ -84,5 +86,23 @@ export function say(
   x.fillStyle = color;
   x.textAlign = "center";
   x.textBaseline = "middle";
-  x.fillText(text, cx, y);
+  // ข้อความในภาพแปลที่นี่ที่เดียว ยาวเกินผืนภาพก็บีบให้พอ
+  x.fillText(tr(text), cx, y, x.canvas.clientWidth * 0.98);
+}
+
+/** ข้อความที่มี `ตัวพิมพ์` กับ [ลิงก์](ที่อยู่) อยู่ข้างใน แปลทั้งประโยคได้โดยไม่ต้องหั่น */
+export function Rich({ children }: { children: string }) {
+  const parts = tr(children).split(/(`[^`]+`|\[[^\]]+\]\([^)]+\))/);
+  return parts.map((p, i) => {
+    const link = /^\[(.+)\]\((.+)\)$/.exec(p);
+    const key = `${i}${p}`;
+    if (link)
+      return (
+        <a key={key} href={link[2]}>
+          {link[1]}
+        </a>
+      );
+    if (p.length > 2 && p.startsWith("`")) return <code key={key}>{p.slice(1, -1)}</code>;
+    return <Fragment key={key}>{p}</Fragment>;
+  });
 }

@@ -1,5 +1,6 @@
 // ของที่จำไว้ในเบราว์เซอร์ สีของหน้าจอ และทุก seed ที่เคยวาด
-import type { Crop, Knobs, Paper } from "./paper";
+import type { InkKind } from "./inkmaker";
+import { idOf, type Recipe, recipeOf } from "./recipe";
 
 export const COLORS = [
   { id: "screen", name: "พื้นหลังหน้าจอ", first: "#ffffff" },
@@ -10,10 +11,10 @@ export const COLORS = [
   { id: "ink", name: "หมึก", first: "#17171a" },
   { id: "paper", name: "กระดาษ", first: "#ffffff" },
 ] as const;
-export type Tones = Record<(typeof COLORS)[number]["id"], string>;
-export const FIRST_TONES = Object.fromEntries(COLORS.map((c) => [c.id, c.first])) as Tones;
+export type Tones = Record<(typeof COLORS)[number]["id"], string> & { kind: InkKind };
+export const FIRST_COLORS = Object.fromEntries(COLORS.map((c) => [c.id, c.first])) as Omit<Tones, "kind">;
+export const FIRST_TONES: Tones = { ...FIRST_COLORS, kind: "typewriter" };
 
-export type Recipe = { seed: number; knobs: Knobs; paper: Paper; crop: Crop };
 export type Seed = Recipe & { id: string; at: number; photo: string; photoKey: string; thumb: string; count: number };
 
 const NAME = "typewriter-art:";
@@ -38,6 +39,9 @@ export function write(key: string, v: unknown): boolean {
   }
 }
 
+/** seed ที่เก็บจากรุ่นก่อนไม่มีค่าของใหม่ เติมให้ครบ */
+export const readSeeds = () =>
+  read<Seed[]>("seeds", []).map((s) => ({ ...s, ...recipeOf(s), id: idOf(s.photoKey, s) }));
 export const addSeed = (list: Seed[], s: Seed) => [s, ...list.filter((x) => x.id !== s.id)].slice(0, LIMIT);
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
 

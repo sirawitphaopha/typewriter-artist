@@ -1,0 +1,7 @@
+{
+  "name": "typewriter-art-ear",
+  "private": true,
+  "type": "module",
+  "description": "ตัวฟังเสียงของตัวตรวจ ไม่ติดไปกับเว็บ",
+  "dependencies": { "onnxruntime-node": "^1.31.1" }
+}

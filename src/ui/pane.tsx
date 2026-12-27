@@ -1,16 +1,27 @@
 // วาดหนึ่งช่องของหน้าดูภาพ เป็นรูปต้นฉบับหรือภาพที่พิมพ์ ตามตำแหน่งและการขยาย
 import { type Glyphs, makeStamps, type Stamps, stamp } from "../lib/ink";
+import type { Moulds } from "../lib/inkmaker";
 import type { Tones } from "../lib/keep";
+import type { Sheet } from "../lib/paper";
 import type { Art } from "./useArt";
 
 export type Box = [number, number, number, number];
-export const BASE = 2; // ภาพสำเร็จที่เก็บไว้ ละเอียดเป็นสองเท่าของตอนคำนวณ
-type Job = { art: Art; count: number; glyphs: Glyphs; tones: Tones; base: HTMLCanvasElement; near: Stamps | null };
+/** ภาพสำเร็จที่เก็บไว้ ละเอียดเป็นสองเท่าของตอนคำนวณ แผ่นใหญ่มากลดลงให้หน่วยความจำพอ */
+export const baseOf = (s: Sheet) => Math.min(2, Math.sqrt(50e6 / (s.w * s.h)));
+type Job = {
+  art: Art;
+  count: number;
+  glyphs: Glyphs;
+  tones: Tones;
+  base: HTMLCanvasElement;
+  near: Stamps | null;
+  moulds: Moulds | null;
+};
 
 /** คืนตราปั๊มของขนาดที่ซูมอยู่ ไว้ใช้ซ้ำรอบหน้า */
 export function drawPane(
   ctx: CanvasRenderingContext2D,
-  { art, count, glyphs, tones, base, near }: Job,
+  { art, count, glyphs, tones, base, near, moulds }: Job,
   what: "photo" | "art",
   v: { k: number; x: number; y: number },
   p: Box,
@@ -36,12 +47,12 @@ export function drawPane(
     ctx.rect(...at.box);
     ctx.clip();
     ctx.drawImage(photo.bitmap, ...at.img);
-  } else if (k * r <= BASE * 1.1) {
+  } else if (k * r <= baseOf(sheet) * 1.1) {
     ctx.drawImage(base, 0, 0, sheet.w, sheet.h);
   } else {
     // ซูมใกล้ ปั๊มใหม่เฉพาะตัวที่เห็น ขอบตัวอักษรจึงคมเสมอ
     const s = k * r;
-    if (near?.scale !== s) near = makeStamps(glyphs, s, tones.ink);
+    if (near?.scale !== s) near = makeStamps(glyphs, s, tones.ink, moulds);
     ctx.setTransform(1, 0, 0, 1, Math.round(ox * r), Math.round(oy * r));
     const [x0, y0] = [(clip[0] - ox) / k - glyphs.tileW, (clip[1] - oy) / k - glyphs.tileH];
     const [x1, y1] = [(clip[0] + clip[2] - ox) / k, (clip[1] + clip[3] - oy) / k];

@@ -1,5 +1,7 @@
 // ใครทำหน้าที่อะไรในโปรแกรม ก้อนข้อมูลวิ่งไปกลับระหว่างชิ้นส่วน
 import { useEffect, useState } from "react";
+import { t } from "../lib/lang";
+import { Rich } from "./anim";
 
 const PARTS = [
   { name: "หน้าจอ", by: "React", text: "รับรูป แถบปรับ และปุ่มทั้งหมด" },
@@ -21,22 +23,25 @@ export function Parts() {
   const at = ROUTE[step]!;
   return (
     <section className="band dark parts">
-      <h2>ข้างในโปรแกรมใครทำอะไร</h2>
+      <h2>{t("ข้างในโปรแกรมใครทำอะไร")}</h2>
       <p>
-        <code>typist.js</code> คือล่าม หน้าเว็บพูดภาษา JavaScript ส่วนตัววาดเขียนด้วย Rust สองฝั่งคุยกันตรง ๆ ไม่ได้ เครื่องมือชื่อ
-        wasm-bindgen สร้างไฟล์นี้ให้ใหม่ทุกครั้งที่แปลง Rust จึงไม่ต้องแก้เอง
+        <Rich>
+          {
+            "`typist.js` คือล่าม หน้าเว็บพูดภาษา JavaScript ส่วนตัววาดเขียนด้วย Rust สองฝั่งคุยกันตรง ๆ ไม่ได้ เครื่องมือชื่อ wasm-bindgen สร้างไฟล์นี้ให้ใหม่ทุกครั้งที่แปลง Rust จึงไม่ต้องแก้เอง"
+          }
+        </Rich>
       </p>
       <ol>
         {PARTS.map((p, i) => (
           <li key={p.name} className={i === at ? "now" : ""}>
-            <b>{p.name}</b>
-            <i>{p.by}</i>
-            <span>{p.text}</span>
+            <b>{t(p.name)}</b>
+            <i>{t(p.by)}</i>
+            <span>{t(p.text)}</span>
           </li>
         ))}
       </ol>
       <p className="say" aria-hidden="true">
-        {step < 4 ? GO[step] : BACK[at]}
+        {t((step < 4 ? GO[step] : BACK[at]) ?? "")}
       </p>
     </section>
   );

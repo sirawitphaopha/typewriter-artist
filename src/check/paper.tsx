@@ -125,14 +125,14 @@ export const paper: Test[] = [
     "เปลี่ยนสีทุกช่อง แล้วคืนสีตั้งต้น",
     async () => {
       const boxes = all<HTMLInputElement>("input[type=color]");
-      must(boxes.length === 7, `มี ${boxes.length} ช่องสี`);
+      must(boxes.length === 8, `มี ${boxes.length} ช่องสี`);
       const first = boxes.map((b) => b.value).join();
       for (const b of boxes) await slide(b.getAttribute("aria-label")!, "#3355aa");
       await press("คืนสีตั้งต้น");
       must(
         all<HTMLInputElement>("input[type=color]")
           .map((b) => b.value)
-          .join() === "#ffffff,#ffffff,#23262b,#9c2f2f,#17181b,#17171a,#ffffff",
+          .join() === "#17171a,#ffffff,#ffffff,#23262b,#9c2f2f,#17181b,#17171a,#ffffff",
         `คืนสีไม่ครบ เดิม ${first}`,
       );
     },

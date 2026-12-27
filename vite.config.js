@@ -30,13 +30,18 @@ function devshot() {
 export default defineConfig({
   base: "./",
   // โค้ดทุกไฟล์ใช้นามสกุล .tsx เพราะ IDM ดัก .ts ไปโหลดเป็นวิดีโอ จึงต้องบอกว่าไฟล์ไหนเป็นหน้าจอจริง
-  plugins: [react({ include: /\/src\/(ui\/.+|explain\/[A-Z].+|App|main)\.tsx$/ }), tailwindcss(), devshot()],
+  plugins: [react({ include: /\/src\/(ui\/.+|(explain|slides)\/[A-Z].+|App|main)\.tsx$/ }), tailwindcss(), devshot()],
   server: {
     port: 3920,
     strictPort: true,
     host: "127.0.0.1",
-    watch: { ignored: ["**/engine/target/**", "**/reference/**"] },
+    // ของที่คอมไพล์ออกมาใน pkg ต้องเฝ้า ไม่งั้นคอมไพล์ตัววาดใหม่แล้วหน้าเว็บยังได้ของเก่าปนของใหม่
+    watch: { ignored: [/engine[\\/]target[\\/](?!pkg)/, "**/reference/**"] },
   },
   worker: { format: "es" },
-  build: { target: "es2023", chunkSizeWarningLimit: 1200 },
+  build: {
+    target: "es2023",
+    chunkSizeWarningLimit: 1200,
+    rollupOptions: { input: ["index.html", "explain.html", "slides.html"] },
+  },
 });

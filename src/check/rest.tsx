@@ -1,0 +1,260 @@
+// กวาดปุ่มกับแถบที่ข้ออื่นไม่ได้แตะ ทุกแถบต้องขยับแล้วตัวเลขเปลี่ยน ทุกตัวเลือกกดแล้วต้องติด
+import type { Machine } from "../scene/machine";
+import { close, fresh, open, picks, type Test } from "./steps";
+import { all, button, dialog, must, press, slide, stage, strikes, until, wait } from "./tools";
+
+const shown = (e: Element) => !e.closest("[hidden]");
+const openAll = async () => {
+  for (const b of all<HTMLButtonElement>("aside section > button[aria-expanded=false]")) b.click();
+  await wait(80);
+};
+/** ลากจริงด้วยเมาส์จำลอง */
+function drag(el: HTMLElement, dx: number, dy: number, from = 0.5) {
+  const b = el.getBoundingClientRect();
+  const [x, y] = [b.left + b.width * from, b.top + b.height * 0.5];
+  Object.assign(el, { setPointerCapture: () => undefined, releasePointerCapture: () => undefined });
+  const send = (type: string, x: number, y: number) =>
+    el.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 1, buttons: 1, clientX: x, clientY: y }));
+  send("pointerdown", x, y);
+  for (let i = 1; i <= 5; i++) send("pointermove", x + (dx * i) / 5, y + (dy * i) / 5);
+  send("pointerup", x + dx, y + dy);
+}
+/** ภาพย่อของผืนวาด ไว้ดูว่าเปลี่ยนไหม */
+function look(c: HTMLCanvasElement) {
+  const s = new OffscreenCanvas(48, 36).getContext("2d")!;
+  s.drawImage(c, 0, 0, 48, 36);
+  return s.getImageData(0, 0, 48, 36).data;
+}
+const far = (a: Uint8ClampedArray, b: Uint8ClampedArray) =>
+  a.reduce((s, v, i) => s + Math.abs(v - b[i]!), 0) / a.length;
+
+export const rest: Test[] = [
+  [
+    "แถบปรับทุกแถบในแผงซ้าย ขยับแล้วตัวเลขเปลี่ยน คืนค่าได้",
+    async () => {
+      await fresh();
+      await openAll();
+      await press("วางอิสระ");
+      await press("เข้ากับภาพ");
+      await press("เปิด", document.querySelector("[aria-label='เปิดปิดเสียง']")!);
+      let count = 0;
+      const move = async (only?: string) => {
+        const names = all<HTMLInputElement>("aside input[type=range]").filter((e) => shown(e) && !e.disabled);
+        for (const { ariaLabel } of names) {
+          if (only && ariaLabel !== only) continue;
+          count++;
+          const at = () => document.querySelector<HTMLInputElement>(`aside input[aria-label="${ariaLabel}"]`)!;
+          const say = () => at().closest("label")!.innerText;
+          const was = at().value;
+          await slide(ariaLabel!, was); // แถบปัดเข้าขั้นของมันก่อน ค่าที่คืนจึงเทียบกันได้
+          const before = say();
+          const to = Number(was) > (Number(at().min) + Number(at().max)) / 2 ? at().min : at().max;
+          await slide(ariaLabel!, to);
+          must(say() !== before, `${ariaLabel} ขยับแล้วตัวเลขไม่เปลี่ยน`);
+          await slide(ariaLabel!, was);
+          must(say() === before, `${ariaLabel} คืนค่าแล้วไม่เหมือนเดิม`);
+        }
+      };
+      await move();
+      await press("พิมพ์ตามได้จริง");
+      await move("มือเบาเข้มแค่ไหน");
+      await press("วางอิสระ");
+      must(count >= 15, `เจอแถบแค่ ${count}`);
+      await press("ปิด", document.querySelector("[aria-label='เปิดปิดเสียง']")!);
+      for (const head of all<HTMLButtonElement>("aside section > button[aria-expanded]")) {
+        const name = head.innerText.split("\n")[0];
+        head.click();
+        await wait(40);
+        must(
+          head.getAttribute("aria-expanded") === "false" && head.nextElementSibling!.hasAttribute("hidden"),
+          `${name} พับไม่ได้`,
+        );
+        head.click();
+        await wait(40);
+        must(
+          head.getAttribute("aria-expanded") === "true" && !head.nextElementSibling!.hasAttribute("hidden"),
+          `${name} กางไม่ได้`,
+        );
+      }
+    },
+  ],
+  [
+    "ตัวเลือกทุกปุ่มในแผงซ้าย กดแล้วติดปุ่มเดียว",
+    async () => {
+      await openAll();
+      const groups = all("aside [role=group]").filter(
+        (g) => shown(g) && g.querySelector("button[aria-pressed]:not(.key)"),
+      );
+      const labels = groups.map((g) => g.getAttribute("aria-label")!).filter((l) => l !== "ภาษาของหน้าเว็บ");
+      must(labels.length >= 8, `เจอกลุ่มแค่ ${labels.join()}`);
+      for (const label of labels) {
+        const group = () => document.querySelector(`aside [role=group][aria-label="${label}"]`)!;
+        const now = () => all<HTMLButtonElement>("button[aria-pressed]:not(.key)", group());
+        const first = now().findIndex((b) => b.ariaPressed === "true");
+        for (let i = 0; i < now().length; i++) {
+          const b = now()[i]!;
+          if (b.disabled) continue;
+          const name = b.ariaLabel || b.innerText;
+          b.click();
+          await wait(60);
+          const on = now().filter((x) => x.ariaPressed === "true");
+          must(on.length === 1 && (on[0]!.ariaLabel || on[0]!.innerText) === name, `${label} กด ${name} แล้วไม่ติดปุ่มเดียว`);
+        }
+        if (first >= 0) now()[first]!.click();
+        await wait(40);
+      }
+      for (const [set, count] of [
+        ["ตัวใหญ่", 26],
+        ["ตัวเลข", 10],
+        ["เครื่องหมาย", 32],
+        ["ตัวหนังสือ", 52],
+        ["ทั้งหมด", 94],
+      ] as const) {
+        const box = document.querySelector("[aria-label='เปิดเป็นชุด']")!;
+        if (!button(set, box)) continue;
+        await press(set, box);
+        const on = all("[aria-label='แป้นตัวอักษร'] button[aria-pressed=true]").length;
+        must(on === count, `ชุด ${set} เปิด ${on} ตัว ต้องเป็น ${count}`);
+      }
+      await slide("สีหมึกอื่น", "#336699");
+      must(document.querySelector<HTMLInputElement>("[aria-label='สีหมึกอื่น']")!.value === "#336699", "สีหมึกอื่นไม่เปลี่ยน");
+      await press("คืนสีตั้งต้น");
+      await slide("เลข seed", "4242");
+      must(document.querySelector<HTMLInputElement>("[aria-label='เลข seed']")!.value === "4242", "พิมพ์เลข seed ไม่ได้");
+    },
+  ],
+  [
+    "ปุ่มเปลี่ยนรูปเปิดหน้าต่างเลือกไฟล์ ลากหมุนเครื่อง ลากดูภาพ ลากเส้นแบ่ง ล้อเมาส์ขยาย",
+    async () => {
+      const n = picks.length;
+      await press("เปลี่ยนรูป");
+      must(picks.length === n + 1 && picks[n] === "image/*", "ปุ่มเปลี่ยนรูปไม่เปิดหน้าต่างเลือกไฟล์");
+      await press("เครื่องพิมพ์ดีด");
+      const view = document.querySelector<HTMLCanvasElement>("[data-stage] canvas")!;
+      const cam = () =>
+        JSON.stringify((stage() as unknown as { view: { camera: { matrixWorld: unknown } } }).view.camera.matrixWorld);
+      await wait(900);
+      const seat = cam();
+      drag(view, 160, 30);
+      await wait(400);
+      must(cam() !== seat, "ลากแล้วกล้องไม่หมุน");
+      await press("ทั้งเครื่อง");
+      for (const [tab, kind] of [
+        ["ภาพที่พิมพ์", "art"],
+        ["เทียบคู่กัน", "pair"],
+        ["เทียบแบบเลื่อน", "wipe"],
+      ] as const) {
+        await press(tab);
+        await wait(700);
+        const c = document.querySelector<HTMLCanvasElement>(`[data-compare=${kind}]`)!;
+        const a = look(c);
+        drag(c, 150, 0);
+        await wait(300);
+        must(far(look(c), a) > 1, `${tab} ลากแล้วภาพไม่ขยับ`);
+        const b = look(c);
+        const r = c.getBoundingClientRect();
+        c.dispatchEvent(
+          new WheelEvent("wheel", {
+            deltaY: -400,
+            bubbles: true,
+            cancelable: true,
+            clientX: r.left + 200,
+            clientY: r.top + 200,
+          }),
+        );
+        await wait(300);
+        must(far(look(c), b) > 1, `${tab} หมุนล้อแล้วไม่ขยาย`);
+        await press("เห็นทั้งแผ่น");
+      }
+      await press("เครื่องพิมพ์ดีด");
+    },
+  ],
+  [
+    "ครอปรูปทุกปุ่ม ลากรูป และเลือกความละเอียดสำเร็จรูป",
+    async () => {
+      await press("ครอป");
+      const d = dialog()!;
+      await press("ครอปให้เต็มกรอบ", d);
+      await slide("ขยายรูป", 2, d);
+      const c = d.querySelector<HTMLElement>("[data-crop]")!;
+      const spot = () => c.innerHTML + (c.getAttribute("style") ?? "");
+      const pic = () => (c instanceof HTMLCanvasElement ? [...look(c)].join() : spot());
+      const a = pic();
+      drag(c, 40, 40);
+      await wait(200);
+      must(pic() !== a, "ลากรูปในหน้าครอปแล้วไม่ขยับ");
+      await press("เห็นรูปครบ เว้นขอบขาว", d);
+      await slide("ขอบขาวรอบภาพ", 0, d);
+      await close();
+      await open();
+      const e = dialog()!;
+      await press("PNG", e);
+      for (const m of ["8", "16", "50", "สูงสุด 100"]) {
+        await press(m, e);
+        must(e.innerText.includes(`${m.replace("สูงสุด ", "")} ล้านพิกเซล`), `กด ${m} แล้วความละเอียดไม่เปลี่ยน`);
+      }
+      await close();
+    },
+  ],
+  [
+    "เฟืองทุกชุดหมุนตามกัน ฟันนับได้ทีละซี่",
+    async () => {
+      must(stage().pieces > 2500, `เครื่องมี ${stage().pieces} ชิ้น`);
+      const { machine } = stage() as unknown as { machine: Machine };
+      const turn = (n: string) => {
+        const m = machine.at(n);
+        must(m, `ไม่มีชิ้นชื่อ ${n}`);
+        // เอาเฉพาะการหมุน แคร่เลื่อนพาไปที่อื่นไม่นับ
+        return m.elements
+          .slice(0, 11)
+          .map((v) => v.toFixed(4))
+          .join();
+      };
+      const gears = [
+        "spool_l",
+        "spool_r",
+        "drive_v_l",
+        "drive_v_r",
+        "drive_a_l",
+        "drive_a_r",
+        "drive_c",
+        "feed_0",
+        "feed_1",
+      ];
+      await press("เริ่มพิมพ์ใหม่ตั้งแต่ต้น");
+      const a = gears.map(turn);
+      await press("ข้ามไปดูภาพเสร็จ");
+      await until(() => turn("spool_l") !== a[0], "ผ้าหมึกหมุน", 5000);
+      await wait(300);
+      const still = gears.filter((g, i) => turn(g) === a[i]);
+      must(still.length === 0, `เฟืองที่ไม่หมุน ${still.join()}`);
+      must(strikes().order.length > 0, "ไม่มีงาน");
+    },
+  ],
+  [
+    "จอ 2K แถบซ้ายกว้างสองเท่า ไม่มีอะไรล้นหรือถูกตัด",
+    async () => {
+      const frame = document.createElement("iframe");
+      frame.src = "/?check=view";
+      frame.style.cssText = "position:fixed;left:0;top:0;width:2560px;height:1300px;opacity:0.01;pointer-events:none";
+      document.body.append(frame);
+      try {
+        const page = () => frame.contentDocument!;
+        const side = await until(() => page()?.querySelector<HTMLElement>("aside"), "หน้าในจอ 2K", 15_000);
+        await until(() => page().querySelectorAll("aside section").length > 5, "แผงซ้าย", 8000);
+        await wait(500);
+        must(Math.round(side.getBoundingClientRect().width) === 660, `แถบกว้าง ${side.getBoundingClientRect().width}`);
+        const wide = all<HTMLElement>("aside *, header *", page()).filter(
+          (e) =>
+            e.clientWidth > 0 &&
+            e.scrollWidth > e.clientWidth + 2 &&
+            getComputedStyle(e).overflowX !== "visible" &&
+            !e.classList.contains("truncate"),
+        );
+        must(wide.length === 0, `ล้น ${wide.map((e) => e.innerText.slice(0, 30)).join(" · ")}`);
+      } finally {
+        frame.remove();
+      }
+    },
+  ],
+];
