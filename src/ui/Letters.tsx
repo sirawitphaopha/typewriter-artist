@@ -6,6 +6,7 @@ import { alone, lettersOf, type Script, SCRIPTS, still } from "../lib/letters";
 import { type Letters as Choice, openLetters, START } from "../lib/recipe";
 import { KEYS, ROWS } from "../scene/keys";
 import { Pick, Slide } from "./bits";
+import { Faces } from "./Faces";
 
 type Set = { name: string; has: (c: string) => boolean; only?: Script };
 const THAI = /[\u0e00-\u0e7f]/;
@@ -63,6 +64,7 @@ export function Letters({ letters, set, most }: Props) {
           set({ script, off: "" });
         }}
       />
+      {letters.script !== "en" && <Faces face={letters.face} set={(face) => set({ face })} />}
       <Pick
         label={t("วิธีเลือกตัวอักษร")}
         value={way}

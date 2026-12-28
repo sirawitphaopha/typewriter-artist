@@ -104,7 +104,7 @@ export function Typeable({ art, count, tones, countOf, onUse, onClose }: Props) 
             ) : next ? (
               <Compare art={next} count={countOf(next)} {...{ tones, link }} look="art" />
             ) : (
-              <Making {...{ photo, recipe, tones, looked }} count={done} />
+              <Making key={cpi} {...{ photo, recipe, tones, looked }} count={done} />
             )}
           </div>
         </section>

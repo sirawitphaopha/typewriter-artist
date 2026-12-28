@@ -8,6 +8,7 @@ import type { Sheet } from "../lib/paper";
 import type { Act } from "../scene/hands";
 import type { Move } from "../scene/pick";
 import type { Stage } from "../scene/stage";
+import { FIRST_FACE } from "../lib/faces";
 import { loadGlyphs } from "./glyphs";
 
 export type Free = { desk: Desk; glyphs: Glyphs };
@@ -41,7 +42,7 @@ export function useFree(stage: { current: Stage | null }, able: boolean, sheet: 
       if (!able || opening.current) return;
       opening.current = true;
       try {
-        const glyphs = await loadGlyphs(true);
+        const glyphs = await loadGlyphs(FIRST_FACE);
         first.current = then ?? null;
         const old = read<Page | null>("desk", null);
         kept.current ??= { glyphs, desk: old ? Desk.open(old, glyphs.tileH) : new Desk(sheet, glyphs.tileH) };

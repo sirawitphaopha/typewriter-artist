@@ -3,7 +3,7 @@ use crate::{
 };
 
 const DATA: &[u8] = include_bytes!("../../src/fonts/CourierPrime.ttf");
-const THAI_DATA: &[u8] = include_bytes!("../../src/fonts/TlwgTypist.ttf");
+const THAI_DATA: &[u8] = include_bytes!("../../src/fonts/thai/typist.ttf");
 const LOOK: Look =
     Look { bright: 0.5, contrast: 0.5, edges: 0.5, local: 0.5, depth: 0.8, tones: [0.5; 3], develop: Develop::NONE };
 
@@ -688,6 +688,52 @@ mod thai {
         assert!(f.still('้') && f.still('ุ') && !f.still('ำ') && !f.still('ก') && !f.still('A'));
     }
 
+    /// ฟอนต์พิมพ์ดีดไทยทุกตัวที่เว็บให้เลือก อ่านจากโฟลเดอร์จริง เพิ่มฟอนต์แล้วโดนตรวจเอง
+    fn faces() -> Vec<(String, Vec<u8>)> {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../src/fonts/thai");
+        let files = std::fs::read_dir(dir).unwrap().map(|f| f.unwrap().path());
+        let fonts = files.filter(|p| p.extension().is_some_and(|e| e == "ttf"));
+        fonts.map(|p| (p.file_name().unwrap().to_string_lossy().into_owned(), std::fs::read(&p).unwrap())).collect()
+    }
+
+    #[test]
+    fn ฟอนต์ไทยทุกตัวอยู่กลางช่อง_ไม่โดนตัด_สระบนอยู่เหนือตัวฐาน() {
+        let all = faces();
+        let marks =
+            "\u{e31}\u{e34}\u{e35}\u{e36}\u{e37}\u{e38}\u{e39}\u{e3a}\u{e47}\u{e48}\u{e49}\u{e4a}\u{e4b}\u{e4c}\u{e4d}";
+        assert!(all.len() >= 14, "มี {} ฟอนต์", all.len());
+        for (name, data) in &all {
+            let [f, big] = [10.0, 40.0].map(|cell| Font::load(DATA, Some(data), cell).unwrap());
+            assert!(f.row * f.tile_h <= 128, "{name} ช่องสูง {}", f.tile_h);
+            for g in &f.glyphs[LATIN..] {
+                let whole = find(&big, g.ch).mass / 16.0;
+                assert!((g.mass - whole).abs() < whole * 0.1 + 0.4, "{name} {} โดนตัด {} จาก {whole}", g.ch, g.mass);
+                assert_eq!(g.still, marks.contains(g.ch), "{name} {}", g.ch);
+            }
+            // หมึกต้องอยู่ในช่องทั้งตัว ดูจากเส้นขอบ เพราะตราปั๊มที่โดนตัดไปแล้วบอกไม่ได้ว่าเคยมีอะไรเกิน
+            for g in &f.glyphs[LATIN..] {
+                let spots = g.path.split(|c: char| c.is_ascii_uppercase()).flat_map(|s| {
+                    let nums: Vec<f32> = s.split_whitespace().map(|n| n.parse().unwrap()).collect();
+                    nums.into_iter().step_by(2).collect::<Vec<_>>()
+                });
+                for x in spots {
+                    assert!((-0.3..=10.3).contains(&x), "{name} {} ล้นช่องที่ {x}", g.ch);
+                }
+                assert!(name != "typist.ttf" || g.shift == 0.0, "ฟอนต์เดิมห้ามขยับ {}", g.ch);
+            }
+            let middle = |ch| {
+                let [x0, x1, ..] = spread(find(&big, ch));
+                (f32::from(x0) + f32::from(x1)) / 2.0
+            };
+            for ch in ['ก', 'ท', 'น', 'ม'] {
+                assert!((middle(ch) - 19.5).abs() < 5.0, "{name} {ch} ไม่อยู่กลางช่อง {}", middle(ch));
+            }
+            // วรรณยุกต์อยู่ครึ่งขวาของตัวฐาน ไม่หลุดออกไปนอกตัว
+            let [left, right, ..] = spread(find(&big, 'ก'));
+            assert!(middle('้') > f32::from(left) && middle('้') <= f32::from(right) + 2.0, "{name} ไม้โทหลุดจากตัวฐาน");
+        }
+    }
+
     #[test]
     fn ตัวอังกฤษหน้าตาเท่าเดิม_แค่ช่องสูงขึ้น() {
         let (old, new) = (font(), both());
@@ -725,6 +771,26 @@ mod thai {
         assert!(Artist::new(font(), half(100, 100), (100, 100), TASTE, keys).is_err());
         assert!(Font::load(DATA, Some(&THAI_DATA[..90]), 10.0).is_err());
         assert!(Font::load(DATA, Some(DATA), 10.0).is_err(), "ฟอนต์ที่ไม่มีตัวไทยต้องใช้ไม่ได้");
+    }
+
+    #[test]
+    fn html_ฟอนต์ไทยที่กว้างไม่เท่ากันจัดทีละตัวให้ตรงกับภาพ() {
+        let wide = include_bytes!("../../src/fonts/thai/pimpdeed-2-new.ttf");
+        let f = Font::load(DATA, Some(wide), 10.0).unwrap();
+        assert!(f.inset > 0.5 && both().inset.abs() < 1e-4);
+        let id = |ch| f.glyphs.iter().position(|g| g.ch == ch).unwrap() as u8;
+        let s = [('ก', 3), ('ี', 13), ('M', 23)].map(|(ch, x)| Strike { x, y: 5, glyph: id(ch), force: 200 });
+        let urls = ["a.ttf".to_string(), "b.ttf".to_string()];
+        let out = html(&s, &f, pitch(), &sheet(None), &urls).unwrap();
+        assert!(out.contains("<b class=f50><s>ก</s> <u>\u{200c}\u{e35}</u>M</b>"), "{out}");
+        assert!(out.contains("#p s{display:inline-block;width:10px"));
+        assert!(out.contains(&format!("#p .g{}{{left:", id('ั'))), "ไม้หันอากาศที่ถูกเลื่อนต้องเลื่อนในไฟล์ด้วย");
+        // Tlwg Mono ให้สระบนกว้างเต็มช่อง จึงไม่ต้องเว้นช่องให้มันทับ
+        let full = include_bytes!("../../src/fonts/thai/mono.ttf");
+        let f = Font::load(DATA, Some(full), 10.0).unwrap();
+        assert!(f.wide_marks && !both().wide_marks);
+        let out = html(&s, &f, pitch(), &sheet(None), &urls).unwrap();
+        assert!(out.contains("<b class=f50>ก<u>\u{200c}\u{e35}</u>M</b>"), "{out}");
     }
 
     #[test]

@@ -3,7 +3,6 @@ import { Check, Download, FileCode, FileImage, LoaderCircle, Minus, PenTool, Tri
 import { useState } from "react";
 import { engine } from "../engine/client";
 import latinUrl from "../fonts/CourierPrime.ttf?url";
-import thaiUrl from "../fonts/TlwgTypist.ttf?url";
 import { INK_KINDS } from "../lib/ink";
 import type { Tones } from "../lib/keep";
 import { attach, fileDate, type Label } from "../lib/label";
@@ -11,7 +10,7 @@ import { lang, t } from "../lib/lang";
 import { SCRIPTS } from "../lib/letters";
 import { likeAt } from "../lib/level";
 import { CELL, PAPERS, SIZES, wideOf } from "../lib/paper";
-import { hasThai } from "../lib/recipe";
+import { faceOf, FACES, faceUrl } from "../lib/faces";
 import { Pick, Sheet, Slide } from "./bits";
 import { save } from "./save";
 import type { Art } from "./useArt";
@@ -104,12 +103,14 @@ function labelOf(art: Art, count: number, tones: Tones): Label & { items: string
   const paint = r.tone.paint ? t("ระบายโทนเอง") : "";
   const date = new Date();
   const sized = SIZES.find((x) => x.id === r.paper.cpi);
+  const face = FACES.find((f) => f.id === faceOf(r.letters));
   const items = [
     `${t("รูป")} ${photo.name}`,
     `seed ${r.seed}`,
     `${t("วันที่")} ${sayDate(date)}`,
     `${t("กระดาษ")} ${t(PAPERS.find((p) => p.id === r.paper.id)!.name)} ${w} × ${h} mm`,
     `${t("ตัวอักษร")} ${t(SCRIPTS.find((x) => x.id === r.letters.script)!.name)} ${sized ? t(sized.name) : `${wideOf(r.paper.cpi).toFixed(2)} mm`}`,
+    r.letters.face && face ? `${t("ฟอนต์ไทย")} ${t(face.name)}` : "",
     t("พิมพ์ {n} ครั้ง", { n: count.toLocaleString() }),
     t("เหมือน {n}%", { n: Math.round(likeAt(art.curve, count) * 100) }),
     t(`หมึก${INK_KINDS.find((k) => k.id === tones.kind)!.name}`),
@@ -141,8 +142,8 @@ export function Export({ art, count, tones, onClose }: Props) {
     setS({ at: "busy", done: 0 });
     try {
       const label = labelOf(art, count, tones);
-      const thai = hasThai(art.recipe.letters);
-      const urls = thai ? [latinUrl, thaiUrl] : [latinUrl];
+      const thai = faceOf(art.recipe.letters);
+      const urls = thai ? [latinUrl, faceUrl(thai)] : [latinUrl];
       const job = {
         kind,
         raw: art.raw.slice(0, count * 4),

@@ -1,7 +1,7 @@
 // สไลด์เรื่องรูปกับกระดาษ ตั้งแต่เปิดรูปจนได้แผนที่ความเข้ม
 import { t as tr } from "../lib/lang";
 import { engine } from "../engine/client";
-import { paperMm, PAPERS, place, sheetOf } from "../lib/paper";
+import { paperMm, PAPERS, place, sheetOf, WHOLE } from "../lib/paper";
 import { blank, dab } from "../lib/brush";
 import { seen } from "../lib/eye";
 import { type Recipe, START } from "../lib/recipe";
@@ -61,7 +61,7 @@ const toneFilm = async () => {
 /** ลากแปรงจริงบนท้องฟ้าทีละแถว ฟ้าจางลง ประภาคารไม่โดน */
 async function spotFilm(): Promise<Made> {
   const rgba = sheetData(photo);
-  const p = { rgba, see: seen(rgba), w: W, h: H };
+  const p = { rgba, see: seen(rgba), w: W, h: H, part: WHOLE };
   const paint = blank(p);
   const frames = [{ pic: await painted(new Uint8Array(paint)), label: "ก่อนระบาย" }];
   const r = W * 0.09;

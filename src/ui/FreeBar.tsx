@@ -1,5 +1,6 @@
 // แถบควบคุมตอนพิมพ์เอง กระดาษใหม่ ระยะบรรทัด ภาษาของแป้นที่กดด้วยเมาส์ และเก็บเป็นรูป
 import { Download, FilePlus, LoaderCircle, Undo2, Volume2, VolumeX } from "lucide-react";
+import { FIRST_FACE } from "../lib/faces";
 import { useState } from "react";
 import { engine } from "../engine/client";
 import type { Tones } from "../lib/keep";
@@ -50,7 +51,7 @@ export function FreeBar(p: Props) {
       const scale = Math.sqrt(PIXELS / (w * h));
       const raw = desk.raw.slice(0, desk.count * 4);
       const { ink, kind: inkKind, paper } = p.tones;
-      const look = { ink, inkKind, paper, fonts: [], thai: true, caption: "", scale };
+      const look = { ink, inkKind, paper, fonts: [], thai: FIRST_FACE, caption: "", scale };
       const blob = await engine.file({ kind: "png", raw, cell: CELL, line, w, h, mm, ...look }, () => {});
       save(blob, `typed-${fileDate(new Date())}.png`);
     } catch (e) {

@@ -110,7 +110,7 @@ export const free: Test[] = [
   [
     "เคาะแป้นคอมพิวเตอร์แล้วเครื่องพิมพ์ตามทันที ไม่ต้องกดปุ่มก่อน",
     async () => {
-      await press("ข้ามไปดูภาพเสร็จ");
+      await press("เสร็จเลย");
       await until(() => !stage().playing, "หยุดพิมพ์ภาพ", 3000);
       artAt = stage().at;
       drawn = strikes().raw.join();

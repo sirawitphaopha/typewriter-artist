@@ -37,7 +37,9 @@ import { InkPick } from "./InkPick";
 import { Letters } from "./Letters";
 import { Num, namedBy } from "./parts";
 import { PaperPart } from "./PaperPart";
+import { PhotoView } from "./PhotoView";
 import { Presets } from "./Presets";
+import { Themes } from "./Themes";
 import { Seeds } from "./Seeds";
 import { Tint } from "./Tint";
 import type { Photo } from "./useArt";
@@ -93,11 +95,7 @@ export function Panel(p: Props) {
   return (
     <>
       <Section icon={Image} title={t("รูป")}>
-        {photo && (
-          <div className="grid h-36 place-items-center overflow-hidden bg-[color-mix(in_oklab,var(--text)_8%,var(--panel))]">
-            <img src={photo.url} alt={photo.name} className="max-h-36 max-w-full" />
-          </div>
-        )}
+        {photo && <PhotoView key={photo.key} photo={photo} />}
         {photo && (
           <p className="truncate text-soft" title={photo.name}>
             {photo.name} {photo.bitmap.width.toLocaleString()} × {photo.bitmap.height.toLocaleString()}
@@ -222,10 +220,19 @@ export function Panel(p: Props) {
       </Fold>
 
       <Fold icon={Droplet} title="หมึก" now={t(INK_KINDS.find((k) => k.id === tones.kind)!.name)}>
-        <InkPick glyphs={p.glyphs} tones={tones} set={(t) => p.setTones({ ...tones, ...t })} />
+        <InkPick letters={recipe.letters} tones={tones} set={(t) => p.setTones({ ...tones, ...t })} />
       </Fold>
 
       <Fold icon={Volume2} title="เสียง" now={noise.on ? t("เปิดอยู่") : t("ปิดอยู่")}>
+        <Slide
+          name={t("เสียงปุ่มบนเว็บ")}
+          hint={t("เสียงแป้นแมคคานิคอลตอนกดปุ่ม เลื่อนซ้ายสุดคือปิด")}
+          value={noise.clicks}
+          home={QUIET.clicks}
+          show={noise.clicks > 0 ? undefined : t("ปิดอยู่")}
+          onChange={(clicks) => p.setNoise({ ...noise, clicks })}
+        />
+        <span>{t("เสียงเครื่องพิมพ์ดีด")}</span>
         <Pick
           label={t("เปิดปิดเสียง")}
           value={noise.on ? 1 : 0}
@@ -279,6 +286,8 @@ export function Panel(p: Props) {
       </Section>
 
       <Section icon={Palette} title={t("สี")}>
+        <Themes tones={tones} set={p.setTones} />
+        <h3 className="pt-1 font-semibold">{t("แต่งสีเอง")}</h3>
         <div className="grid gap-1">
           {COLORS.map((c) => (
             <label
@@ -291,7 +300,7 @@ export function Panel(p: Props) {
                 aria-label={t(c.name)}
                 className="h-8 w-14 cursor-pointer"
                 value={tones[c.id]}
-                onChange={(e) => p.setTones({ ...tones, [c.id]: e.target.value })}
+                onChange={(e) => p.setTones({ ...tones, [c.id]: e.target.value, own: tones.own || c.id === "body" })}
               />
             </label>
           ))}

@@ -5,6 +5,7 @@ import { engine } from "../engine/client";
 import { shrink } from "../lib/brush";
 import { EVEN, HUES } from "../lib/develop";
 import { t } from "../lib/lang";
+import { WHOLE } from "../lib/paper";
 import { type Color, type Recipe, START } from "../lib/recipe";
 import { Slide } from "./bits";
 import type { Photo } from "./useArt";
@@ -29,7 +30,7 @@ const WIDE = 280;
 export function Tint({ photo, value, set }: { photo: Photo | null; value: Part; set: (v: Part) => void }) {
   const el = useRef<HTMLCanvasElement>(null);
   const bitmap = photo?.bitmap;
-  const small = useMemo(() => bitmap && shrink(bitmap, WIDE), [bitmap]);
+  const small = useMemo(() => bitmap && shrink(bitmap, WHOLE, WIDE), [bitmap]);
 
   const { split, red, green, blue } = value.color;
   const mix = value.fine?.mix ?? EVEN.mix;

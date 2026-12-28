@@ -80,8 +80,9 @@ export const typing: Test[] = [
     async () => {
       await press("หยุด");
       must(!stage().playing, "ต้องหยุด");
-      await press("ข้ามไปดูภาพเสร็จ");
+      await press("เสร็จเลย");
       must(stage().at === strikes().order.length && text().includes("พิมพ์เสร็จแล้ว"), "ต้องไปครั้งสุดท้าย");
+      must(button("เสร็จเลย")!.disabled && button("เสร็จเลย")!.title === "พิมพ์ครบแล้ว", "เสร็จแล้วปุ่มต้องกดไม่ได้และบอกเหตุผล");
       await press("พิมพ์");
       must(stage().playing && stage().at < 500, "จบแล้วกดพิมพ์ต้องเริ่มต้นใหม่");
       await press("เริ่มพิมพ์ใหม่ตั้งแต่ต้น");

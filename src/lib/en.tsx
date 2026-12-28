@@ -1,5 +1,7 @@
 // ฉบับอังกฤษของหน้าหลัก กุญแจคือข้อความไทยในโค้ด เขียนให้คนอ่านอังกฤษอ่านลื่น ไม่ได้แปลคำต่อคำ
 // ข้อความใหม่ในโค้ดต้องมีคู่ในนี้ ตัวตรวจภาษาอังกฤษฟ้องถ้าเจอภาษาไทยค้างบนจอ
+import { CLICKS_EN, FACES_EN, THEMES_EN } from "./en.themes";
+import { VIEWER_EN } from "./en.viewer";
 import { EXPLAIN } from "./en.explain";
 import { TIPS_EN } from "./en.tips";
 import { SLIDES } from "./en.slides";
@@ -372,7 +374,10 @@ export const EN: Record<string, string> = {
   ส่วนมืดและเงา: "Shadows",
   ส่วนกลาง: "Midtones",
   ส่วนสว่าง: "Highlights",
-  ขาวดำที่จะวาด: "What gets drawn",
+  หลังปรับ: "After",
+  เห็นทั้งรูป: "Fit photo",
+  "หมุนล้อเมาส์เพื่อขยาย ลากเพื่อเลื่อน": "Scroll to zoom, drag to move",
+  "ระหว่างใช้แปรง กดล้อเมาส์ค้างแล้วลาก รูปจะเลื่อน": "While brushing, hold the mouse wheel and drag to move the photo",
   สว่างขึ้น: "Lighten",
   เข้มขึ้น: "Darken",
   ลบรอยแปรง: "Erase",
@@ -391,6 +396,7 @@ export const EN: Record<string, string> = {
   มองจากบน: "From above",
   ดูกลไก: "Mechanism",
   "{m} นาที {s} วินาที": "{m} min {s} sec",
+  "ผ่านไป {time}": "{time} elapsed",
   "{s} วินาที": "{s} sec",
   "เครื่องนี้แสดงภาพสามมิติไม่ได้ ดูภาพที่วาดได้ที่แท็บภาพที่พิมพ์":
     "This device can’t show 3D. You can still see your drawing under Typed picture",
@@ -402,6 +408,11 @@ export const EN: Record<string, string> = {
   เริ่มพิมพ์ใหม่ตั้งแต่ต้น: "Start again from the beginning",
   เริ่มใหม่ตั้งแต่ต้น: "Start over",
   ข้ามไปดูภาพเสร็จ: "Skip to the finished picture",
+  เสร็จเลย: "Finish now",
+  ตัวอย่างหมึกเป็นภาษา: "Language of the ink samples",
+  "ภาพนี้ยังไม่ใช้ตัวไทย เลือกได้ที่หัวข้อตัวอักษร": "This picture has no Thai letters yet. Choose them under Letters",
+  "ภาพนี้ยังไม่ใช้ตัวอังกฤษ เลือกได้ที่หัวข้อตัวอักษร": "This picture has no English letters yet. Choose them under Letters",
+  พิมพ์ครบแล้ว: "Already finished",
   เสียงพิมพ์ดีด: "Typewriter sound",
   ปิดเสียง: "Turn sound off",
   เปิดเสียง: "Turn sound on",
@@ -576,4 +587,8 @@ export const EN: Record<string, string> = {
     "This page was closed while drawing, most likely because memory ran out. Close other apps before drawing again, or pick larger letters",
   "ขนาดนี้ใช้แรมราว {gb} GB เครื่องนี้อาจไม่พอ ปิดโปรแกรมอื่นก่อน แล้วเปิดหน้านี้ค้างไว้จนวาดเสร็จ":
     "This size takes about {gb} GB of memory, which may be too much for this computer. Close other apps first and keep this page in front until it’s done",
+  ...VIEWER_EN,
+  ...CLICKS_EN,
+  ...FACES_EN,
+  ...THEMES_EN,
 };

@@ -26,6 +26,7 @@ const WANT = {
   shift: /Typewriter|Tap|Knock|Thump|Click|Door|Mechanisms|Typing|Wood|Clang|Clatter/i,
   space: /Typewriter|Typing|Tap|Click|Tick|Mechanisms|Wood|Knock/i,
   backspace: /Typewriter|Typing|Tap|Click|Tick|Mechanisms|Wood|Knock/i,
+  buttons: /Computer keyboard|^Typing$/i,
   rain: /Rain|Raindrop/i,
   fire: /Fire|Crackle/i,
   clock: /Tick|Clock/i,

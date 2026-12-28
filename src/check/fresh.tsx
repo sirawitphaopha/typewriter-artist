@@ -34,7 +34,12 @@ function lightAt(x: number, y: number) {
   for (let i = 0; i < d.length; i += 4) sum += d[i]!;
   return sum / (n * n);
 }
-const settle = () => wait(500);
+/** รอจนได้ภาพคมของค่าล่าสุด */
+const settle = async () => {
+  await wait(80);
+  await until(() => canvas().ariaBusy === "false", "ภาพตัวอย่าง", 15_000);
+  await wait(40);
+};
 /** ฉากหลังเข้มสีเดียว มีวงกลมสว่างตรงกลาง */
 async function portrait() {
   const ctx = new OffscreenCanvas(300, 300).getContext("2d")!;
@@ -95,7 +100,7 @@ export const fresh: Test[] = [
       for (const n of ["ดูความต่างสี", "สีแดง", "สีเขียว", "สีน้ำเงิน"]) await slide(n, 0.3, dialog()!);
       await press("คืนค่าการแปลงสี", dialog()!);
       await press("รูปสี", dialog()!);
-      await press("ขาวดำที่จะวาด", dialog()!);
+      await press("หลังปรับ", dialog()!);
       await press("คืนค่าตั้งต้นทั้งหมด", dialog()!);
       await settle();
       must(Math.abs(lightAt(0.1, 0.1) - back) < 2 && Math.abs(lightAt(0.5, 0.57) - face) < 2, "คืนค่าแล้วต้องเหมือนตอนเปิด");
@@ -289,8 +294,12 @@ export const fresh: Test[] = [
         all<HTMLElement>("[data-line]")
           .map((e) => e.innerText.replace(/\s/g, ""))
           .join(" ");
-      const [after, before] = [/\u25cc.→(?!\u25cc)/, /[^\u0e31\u0e34-\u0e3a\u0e47-\u0e4d]→\u25cc/];
-      must(before.test(lines()) && !after.test(lines()), "ตั้งต้นต้องเป็นแบบลงบนตัวที่เพิ่งพิมพ์");
+      // คำว่า เบา คั่นหลังลูกศรได้ เมื่อสระที่เคาะเบาอยู่ต่อจากสระอีกตัว
+      const [after, before] = [/\u25cc.→(?!\u25cc|‹|เบา)/, /[^\u0e31\u0e34-\u0e3a\u0e47-\u0e4d]→\u25cc/];
+      must(
+        before.test(lines()) && !after.test(lines()),
+        `ตั้งต้นต้องเป็นแบบลงบนตัวที่เพิ่งพิมพ์ เจอ ${lines().match(/.{0,12}\u25cc.→(?!\u25cc|‹|เบา).{0,8}/)?.[0]}`,
+      );
       await press("ลงช่องถัดไป", dialog()!);
       must(after.test(lines()) && !before.test(lines()), "เลือกอีกแบบแล้วใบต้องเปลี่ยน");
       must(dialog()!.innerText.includes("ต้องลงช่องถัดไป"), "ข้อเตรียมเครื่องต้องตรงกับแบบที่เลือก");

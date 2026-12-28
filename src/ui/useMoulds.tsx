@@ -3,7 +3,9 @@ import { useEffect, useState } from "react";
 import type { Glyphs } from "../lib/ink";
 import type { InkKind, Moulds } from "../lib/inkmaker";
 
-const jobs = new Map<string, Promise<Moulds>>();
+/** แยกตามชุดเส้นตัวอักษร ฟอนต์ไทยทุกแบบมีจำนวนตัวเท่ากัน จึงดูจากจำนวนไม่ได้ */
+const jobs = new WeakMap<Glyphs, Map<string, Promise<Moulds>>>();
+let asked = 0;
 const waits = new Map<number, { ok: (m: Moulds) => void; fail: (e: Error) => void }>();
 let worker: Worker | undefined;
 
@@ -19,13 +21,15 @@ function open() {
 }
 
 export function cast(glyphs: Glyphs, kind: InkKind, m: number) {
-  const key = `${kind}|${m}|${glyphs.paths.length}`;
-  let job = jobs.get(key);
+  const key = `${kind}|${m}`;
+  let mine = jobs.get(glyphs);
+  if (!mine) jobs.set(glyphs, (mine = new Map()));
+  let job = mine.get(key);
   if (!job) {
     worker ??= open();
-    const id = jobs.size + 1;
+    const id = ++asked;
     job = new Promise<Moulds>((ok, fail) => waits.set(id, { ok, fail }));
-    jobs.set(key, job);
+    mine.set(key, job);
     worker.postMessage({ id, glyphs, kind, m });
   }
   return job;

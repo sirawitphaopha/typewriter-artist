@@ -31,6 +31,7 @@ import { LEVELS, likeAt } from "./lib/level";
 import { onMachine, sheetOf } from "./lib/paper";
 import { recipeOf } from "./lib/recipe";
 import { VERSION } from "./lib/version";
+import { listenClicks } from "./scene/keyclick";
 import { type Noise, QUIET, tune } from "./scene/sound";
 import { Pick, Slide } from "./ui/bits";
 import { Compare, type Look } from "./ui/Compare";
@@ -38,6 +39,7 @@ import { CropBox } from "./ui/CropBox";
 import { Export } from "./ui/Export";
 import { GuideView, type Progress, readProgress } from "./ui/GuideView";
 import { Making } from "./ui/Making";
+import { Since } from "./ui/Since";
 import { Panel } from "./ui/Panel";
 import { ToneBox } from "./ui/ToneBox";
 import { Typeable } from "./ui/Typeable";
@@ -88,6 +90,8 @@ export function App() {
     write("noise", noise);
   }, [noise]);
 
+  useEffect(listenClicks, []);
+
   // ตัวเล็กจิ๋วหรือใหญ่มากไม่มีเครื่องจริง ดูเป็นภาพอย่างเดียว
   const flat = !!art && !onMachine(art.recipe.paper);
   const own = useMemo(
@@ -109,6 +113,7 @@ export function App() {
 
   return (
     <div
+      data-app
       data-dark={isDark(tones) || undefined}
       className="grid h-full grid-cols-[330px_minmax(0,1fr)] min-[2000px]:grid-cols-[660px_minmax(0,1fr)] bg-screen text-ink"
       style={vars}
@@ -127,21 +132,21 @@ export function App() {
         <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
           <div>
             <div className="flex items-baseline gap-1.5 whitespace-nowrap">
-              <h1 className="text-lg font-semibold">{t("วาดภาพด้วยพิมพ์ดีด")}</h1>
+              <h1 className="text-[17px] font-semibold">{t("วาดภาพด้วยพิมพ์ดีด")}</h1>
               <span className="text-[13px] text-soft tabular-nums" data-version>
                 {VERSION}
               </span>
             </div>
             <p className="text-[13px] text-soft">{t("พัฒนาโดย สิรวิชญ์ เผ่าผา")}</p>
           </div>
-          <div className="flex flex-col items-end gap-2">
+          <div className="grid grid-cols-[auto_auto] items-center gap-x-1.5 gap-y-2">
+            <Languages size={15} className="text-soft" />
             <div role="group" aria-label={t("ภาษาของหน้าเว็บ")} className="flex items-center gap-1.5">
-              <Languages size={15} className="text-soft" />
               {LANGS.map((l) => (
                 <button
                   key={l.id}
                   type="button"
-                  className="btn min-h-7 px-1.5 py-0 text-[13px]"
+                  className="btn min-h-7 grow px-1.5 py-0 text-[13px]"
                   aria-pressed={speak === l.id}
                   onClick={() => setLang(l.id)}
                 >
@@ -151,7 +156,7 @@ export function App() {
             </div>
             <button
               type="button"
-              className="btn min-h-7 px-2 py-0 text-[13px]"
+              className="btn col-start-2 min-h-7 px-2 py-0 text-[13px]"
               aria-pressed={!!tones.night}
               onClick={() => setTones(flipNight(tones))}
             >
@@ -216,6 +221,11 @@ export function App() {
               {t("ขนาดนี้ใช้แรมราว {gb} GB เครื่องนี้อาจไม่พอ ปิดโปรแกรมอื่นก่อน แล้วเปิดหน้านี้ค้างไว้จนวาดเสร็จ", {
                 gb: gigs(blank.w, blank.h).toFixed(1),
               })}
+            </p>
+          )}
+          {busy && (
+            <p className="mb-1.5 text-center text-soft">
+              <Since from={busy.since} />
             </p>
           )}
           <button
@@ -353,6 +363,7 @@ export function App() {
               {...{ art, count, blank, own, tones, noise, setNoise }}
               glyphs={art?.glyphs ?? glyphs}
               hidden={view !== "type"}
+              rest={!!busy}
             />
           )}
           {art && view !== "type" && <Compare {...{ art, count, tones }} look={view} />}

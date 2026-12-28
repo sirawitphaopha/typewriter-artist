@@ -1,4 +1,5 @@
 // ฝั่งหน้าจอของเธรดคำนวณ ถามแล้วรอคำตอบเป็นข้อ ๆ
+import type { Thai } from "../lib/faces";
 import { isHuge } from "../lib/room";
 import type { Ask, DrawJob, Drawn, FileJob, Reply, Way } from "./worker";
 
@@ -68,7 +69,7 @@ function ask<T>(a: Open, step?: Step): Promise<T> {
 }
 
 export const engine = {
-  glyphs: (cell: number, thai = false) => ask<string>({ do: "glyphs", cell, thai }),
+  glyphs: (cell: number, thai: Thai) => ask<string>({ do: "glyphs", cell, thai }),
   /** ได้ null เมื่อมีการสั่งวาดใหม่แทรกเข้ามา ภาพใหญ่ยก `rgba` กับ `paint` ไปเลย ใช้ต่อไม่ได้ */
   draw: (job: DrawJob, step: Step) => {
     if (isHuge(job.sheet[0]!, job.sheet[1]!)) return drawHuge(job, step);

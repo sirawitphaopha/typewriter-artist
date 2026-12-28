@@ -2,6 +2,7 @@
 import { TypewriterAudio } from "../vendor/platen/audio.js";
 import { BEDS_OWN } from "./beds";
 import { CLACK } from "./clack";
+import { setClicks } from "./keyclick";
 
 TypewriterAudio.use(CLACK);
 TypewriterAudio.beds = BEDS_OWN;
@@ -14,9 +15,9 @@ export const BEDS = [
   { id: "night", name: "กลางคืน" },
 ] as const;
 export type BedId = (typeof BEDS)[number]["id"];
-/** machine กับ level คือความดังของเครื่องกับเสียงคลอ 0 ถึง 1 */
-export type Noise = { on: boolean; bed: BedId; machine: number; level: number };
-export const QUIET: Noise = { on: false, bed: "", machine: 0.9, level: 0.5 };
+/** machine กับ level คือความดังของเครื่องกับเสียงคลอ clicks คือเสียงปุ่มบนเว็บ 0 ถึง 1 เปิดแยกจากเสียงเครื่อง */
+export type Noise = { on: boolean; bed: BedId; machine: number; level: number; clicks: number };
+export const QUIET: Noise = { on: false, bed: "", machine: 0.9, level: 0.5, clicks: 0.5 };
 
 let audio: TypewriterAudio | null = null;
 let now = QUIET;
@@ -25,6 +26,7 @@ let last = 0;
 /** ตั้งค่าเสียง ตัวสร้างเสียงเริ่มทำงานตอนเปิดเสียงครั้งแรกเท่านั้น */
 export function tune(n: Noise) {
   now = n;
+  setClicks(n.clicks);
   if (!n.on && !audio) return;
   audio ??= new TypewriterAudio();
   void audio.unlock();

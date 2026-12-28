@@ -6,15 +6,18 @@ import type { Tones } from "../lib/keep";
 import { t } from "../lib/lang";
 import { charOf, still } from "../lib/letters";
 import { CELL, clamp, place, sheetOf } from "../lib/paper";
-import { hasThai, openKeys, type Recipe } from "../lib/recipe";
+import { faceOf } from "../lib/faces";
+import { openKeys, type Recipe } from "../lib/recipe";
 import { loadGlyphs } from "./glyphs";
+import { Since } from "./Since";
 import type { Photo } from "./useArt";
 
 const LATER = 250; // วาดเสร็จเร็วกว่านี้ไม่ต้องขึ้นฉาก จะได้ไม่วาบ
 const ACROSS = 92; // กว้างกี่ตัวอักษร
 const DOWN = 0.62; // บรรทัดซ้อนกันได้ ส่วนมืดจึงแน่น
-const LOOP = 10; // วินาทีต่อหนึ่งรอบ
-const HOLD = 2; // ค้างตอนเต็มแผ่น แล้วจางไปเริ่มใหม่
+const FILL = 8; // กี่วินาทีจึงเต็มแผ่น
+const HEAD = 0.05; // เปิดมาก็มีตัวอักษรแล้วส่วนหนึ่ง กระดาษจะได้ไม่ว่าง
+const AFTER = 40; // เต็มแผ่นแล้วยังตกลงมาซ้ำที่เดิมวินาทีละกี่ตัว รูปอยู่ครบจนวาดเสร็จ
 const HOT = 46; // ตัวที่กำลังตกลงมามีกี่ตัว
 
 /** เรียงตัวอักษรจากโปร่งไปทึบ ใช้เลือกตัวให้เข้ากับความมืดของรูป */
@@ -76,14 +79,22 @@ function strikesOf(photo: Photo, recipe: Recipe, glyphs: Glyphs, s: Stamps, rows
   return Uint16Array.from(list.flat());
 }
 
-/** เดินฉาก คืนตัวหยุด */
-function film(
+/** ย้ายตราปั๊มมาไว้ในแรมของซีพียู ระหว่างวาดภาพใหญ่ การ์ดจออาจทิ้งแผ่นที่เก็บไว้ แล้วฉากจะว่าง */
+function safe(s: Stamps): Stamps {
+  const sheet = new OffscreenCanvas(s.sheet.width, s.sheet.height);
+  sheet.getContext("2d", { willReadFrequently: true })?.drawImage(s.sheet, 0, 0);
+  return { ...s, sheet };
+}
+
+/** เดินฉาก คืนตัวหยุด · clock คือนาฬิกาเป็นมิลลิวินาที */
+export function film(
   c: HTMLCanvasElement,
   box: HTMLElement,
-  { photo, recipe, tones }: Omit<Props, "count" | "looked">,
+  { photo, recipe, tones }: Pick<Props, "photo" | "recipe" | "tones">,
   glyphs: Glyphs,
+  clock = () => performance.now(),
 ) {
-  const ctx = c.getContext("2d")!;
+  const ctx = c.getContext("2d", { willReadFrequently: true })!;
   const sheet = sheetOf(recipe.paper, photo.bitmap);
   const ratio = sheet.w / sheet.h;
   const dpr = Math.min(devicePixelRatio, 2);
@@ -93,36 +104,30 @@ function film(
   c.style.height = `${high}px`;
   const scale = c.width / (ACROSS * CELL);
   const rows = Math.ceil(c.height / (glyphs.tileH * DOWN * scale));
-  const ink = makeStamps(glyphs, scale, tones.ink);
-  const red = makeStamps(glyphs, scale * 2, tones.accent);
+  const ink = safe(makeStamps(glyphs, scale, tones.ink));
+  const red = safe(makeStamps(glyphs, scale * 2, tones.accent));
   const raw = strikesOf(photo, recipe, glyphs, ink, rows);
   const total = raw.length / 4;
   // ตัวที่ลงแล้วเก็บไว้ในแผ่นเดียว แต่ละเฟรมวาดใหม่เฉพาะตัวที่กำลังตกลงมา
   const done = new OffscreenCanvas(c.width, c.height);
-  const under = done.getContext("2d")!;
+  const under = done.getContext("2d", { willReadFrequently: true })!;
   let laid = 0;
-  const reset = () => {
-    under.globalAlpha = 1;
-    under.fillStyle = tones.paper;
-    under.fillRect(0, 0, c.width, c.height);
-    laid = 0;
-  };
-  reset();
+  under.fillStyle = tones.paper;
+  under.fillRect(0, 0, c.width, c.height);
   const plain = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const start = performance.now();
+  const start = clock();
   let frame = 0;
-  const draw = (now: number) => {
-    // เวลาของเฟรมแรกอาจมาก่อนเวลาเริ่ม ห้ามติดลบ
-    const s = plain ? LOOP - HOLD : (Math.max(0, now - start) / 1000) % LOOP;
-    const share = Math.min(1, s / (LOOP - HOLD));
-    const to = Math.floor((total + HOT) * share ** 1.5);
-    if (to - HOT < laid && laid > 0 && to < HOT) reset();
+  const draw = () => {
+    const s = plain ? FILL : (clock() - start) / 1000;
+    const share = HEAD + (1 - HEAD) * Math.min(1, s / FILL) ** 1.5;
+    const to = Math.floor((total + HOT) * share + Math.max(0, s - FILL) * AFTER);
     for (; laid < Math.min(total, to - HOT); laid++) stamp(under, ink, raw, laid);
     ctx.globalAlpha = 1;
     ctx.drawImage(done, 0, 0);
     // ตัวที่กำลังตกลงมา ใหญ่และเป็นสีเด่น แล้วหดลงพอดีช่อง เหมือนก้านพิมพ์ตีลงกระดาษ
-    for (let i = laid; i < Math.min(total, to); i++) {
-      const fall = 1 - (to - i) / HOT;
+    for (let n = Math.max(0, to - HOT); total && !plain && n < to; n++) {
+      const fall = 1 - (to - n) / HOT;
+      const i = n % total;
       const big = (1 + fall ** 2 * 2.4) / 2;
       const [x, y] = [(raw[i * 4]! + CELL / 2) * scale, (raw[i * 4 + 1]! + glyphs.tileH / 2) * scale];
       const one = Uint16Array.of(0, 0, raw[i * 4 + 2]!, 255 * (1 - fall * 0.75));
@@ -130,21 +135,18 @@ function film(
       stamp(ctx, red, one, 0);
     }
     ctx.setTransform(1, 0, 0, 1, 0, 0);
-    if (!plain && s > LOOP - 0.6) {
-      ctx.globalAlpha = (s - (LOOP - 0.6)) / 0.6;
-      ctx.fillStyle = tones.paper;
-      ctx.fillRect(0, 0, c.width, c.height);
-    }
     if (!plain) frame = requestAnimationFrame(draw);
   };
   frame = requestAnimationFrame(draw);
   return () => cancelAnimationFrame(frame);
 }
 
-type Props = { photo: Photo; recipe: Recipe; tones: Tones; count: number; looked: number };
-export function Making({ photo, recipe, tones, count, looked }: Props) {
+/** since คือเริ่มวาดเมื่อไหร่ ไม่บอกคือนับตั้งแต่ฉากขึ้น */
+type Props = { photo: Photo; recipe: Recipe; tones: Tones; count: number; looked: number; since?: number };
+export function Making({ photo, recipe, tones, count, looked, since }: Props) {
   const el = useRef<HTMLCanvasElement>(null);
   const [on, setOn] = useState(false);
+  const [born] = useState(() => performance.now());
   useEffect(() => {
     const id = setTimeout(() => setOn(true), LATER);
     return () => clearTimeout(id);
@@ -156,7 +158,7 @@ export function Making({ photo, recipe, tones, count, looked }: Props) {
     if (!on || !c || !box) return;
     let stop: (() => void) | null = null;
     let live = true;
-    loadGlyphs(hasThai(recipe.letters)).then(
+    loadGlyphs(faceOf(recipe.letters)).then(
       (glyphs) => live && (stop = film(c, box, { photo, recipe, tones }, glyphs)),
       () => undefined, // โหลดฟอนต์ไม่ได้ ตัววาดบอกข้อผิดพลาดเองอยู่แล้ว
     );
@@ -171,7 +173,7 @@ export function Making({ photo, recipe, tones, count, looked }: Props) {
     <div
       role="status"
       data-making
-      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 bg-screen/85 backdrop-blur-sm"
+      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 bg-screen"
     >
       <canvas ref={el} aria-hidden className="rounded-sm shadow-xl ring-1 ring-line" />
       <div className="text-center">
@@ -182,6 +184,9 @@ export function Making({ photo, recipe, tones, count, looked }: Props) {
             : looked
               ? t("กำลังดูแสงเงาของรูป {n}%", { n: Math.floor(looked * 100) })
               : t("กำลังเตรียมรูป")}
+        </p>
+        <p className="text-soft">
+          <Since from={since ?? born} />
         </p>
       </div>
     </div>

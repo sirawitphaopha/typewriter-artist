@@ -4,7 +4,7 @@
 
 **[ลองเล่นในเบราว์เซอร์](https://sirawitphaopha.github.io/typewriter-artist/)** ใส่รูปแล้วดูเครื่องพิมพ์ดีด 3 มิติพิมพ์รูปนั้นออกมา รูปไม่ถูกส่งออกจากเครื่อง
 
-พัฒนาโดย **สิรวิชญ์ เผ่าผา** | รุ่น 0.2.3
+พัฒนาโดย **สิรวิชญ์ เผ่าผา** | รุ่น 0.2.4
 
 ใส่รูปหนึ่งรูป แล้วเว็บวาดรูปนั้นใหม่ด้วยตัวอักษรพิมพ์ดีดล้วน ๆ จากนั้นเครื่องพิมพ์ดีด 3 มิติจะพิมพ์ให้ดูทีละตัว ตัวอักษรไม่ได้เรียงเป็นบรรทัดแบบ ASCII art แต่วางตรงจุดที่ภาพต้องการ ทุกตัวตั้งตรงและขนาดเท่ากัน ส่วนมืดได้จากการพิมพ์ทับซ้ำที่เดิม เหมือนที่คนใช้พิมพ์ดีดวาดรูปจริง
 
@@ -25,11 +25,13 @@
 ![หน้าเว็บ ซ้ายเป็นค่าที่ตั้ง ขวาเป็นเครื่องพิมพ์ดีดที่พิมพ์ประภาคารไปแล้วครึ่งทาง](images/app.th.png)
 
 - **อังกฤษ ไทย หรือปนกัน** อังกฤษ 94 ตัว ไทย 83 ตัวตามแป้นเกษมณี ปิดตัวที่ไม่อยากใช้ได้
+- **ฟอนต์พิมพ์ดีดไทย 15 แบบ** ตั้งแต่ตัวพิมพ์ราชการเส้นบาง ถึงผ้าหมึกใกล้หมด ทุกแบบมีตัวอย่างที่วาดจริงให้ดูก่อนเลือก
 - **เลือกได้ว่าจะให้เหมือนแค่ไหน** ตั้งแต่ภาพร่างไปจนถึงเหมือนที่สุดเท่าที่ทำได้
 - **ปรับรูปก่อนวาด** ครอป แล้วปรับได้ละเอียดแบบโปรแกรมแต่งรูป จุดขาว จุดดำ เส้นโค้งแสง แปดสี ลายผิว มิติ หมอก ขอบภาพ หรือใช้แปรงระบายเฉพาะจุด ภาพใหม่เริ่มแบบนุ่มเหมือนรูปขาวดำ กดปุ่มเดียวเปลี่ยนเป็นลายเส้นคมได้
 - **กระดาษขนาดไหนก็ได้** A5 A4 A3 จัตุรัส ตามสัดส่วนรูป หรือกำหนดเอง ตัวอักษรมีเจ็ดขนาด หรือเลือกความกว้างเอง
 - **หมึกสี่แบบ** ผ้าหมึกพิมพ์ดีด เลเซอร์ ปากกา และดิจิทัล
 - **เครื่องพิมพ์ดีดที่ขยับเหมือนเครื่องจริง** ปั้นด้วย Blender 2,730 ชิ้น ก้านพิมพ์ แคร่ ผ้าหมึก และเฟืองขยับได้ มีเสียงครบ
+- **ธีมสี 21 แบบ** เลือกสีเครื่องพิมพ์ดีดแยกได้ และปุ่มบนเว็บมีเสียงแป้นแมคคานิคอล
 - **พิมพ์เล่นเองได้** เคาะแป้นคอมพิวเตอร์แล้วเครื่องพิมพ์ตามทันที หรือใช้เมาส์สั่งทั้งเครื่อง คลิกซ้ายที่แป้นได้ตัวล่าง คลิกขวาได้ตัวบน โยกคันปัดแคร่ หมุนลูกบิด ลากแคร่ กดปุ่ม *วิธีใช้* ในเว็บดูได้ครบทุกชิ้น
 - **ส่งออก** เป็น PNG JPEG WebP SVG หรือ HTML ใหญ่ได้ถึง 100 ล้านพิกเซล
 - **ปิดเว็บแล้วเปิดกลับมาทำต่อได้** งานยังอยู่
@@ -224,7 +226,10 @@ blender -b --factory-startup -P blender/machine.py
 | ชื่อ | รุ่น | ของใคร | ใช้ตรงไหน | สัญญา |
 | --- | --- | --- | --- | --- |
 | [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) | 3.018 | Alan Dague-Greene, Quote-Unquote Apps | ตัวอักษรอังกฤษที่ใช้วาด | [OFL 1.1](src/fonts/CourierPrime-LICENSE.txt) |
-| [Tlwg Typist](https://github.com/tlwg/fonts-tlwg) | 0.7.4 | Theppitak Karoonboonyanan, Poonlap Veerathanabutr, TLWG | ตัวอักษรไทยที่ใช้วาด | [GPL 2 ขึ้นไป มีข้อยกเว้นให้ฝังในเอกสารได้](src/fonts/TlwgTypist-LICENSE.txt) |
+| [Tlwg Typist, Typo, Typewriter, Mono](https://github.com/tlwg/fonts-tlwg) | 0.7.4 | Theppitak Karoonboonyanan, Poonlap Veerathanabutr, TLWG | ตัวอักษรไทยที่ใช้วาด แบบปกติและแบบหนา | [GPL 2 ขึ้นไป มีข้อยกเว้นให้ฝังในเอกสารได้](src/fonts/thai/TLWG-LICENSE.txt) |
+| [PS Pimpdeed, II, II กลาง, III](https://www.f0nt.com/release/ps-pimpdeed-family/) | | ทัชชี่ (Pongsathorn Sraouthai) | ตัวอักษรไทยที่ใช้วาด | [สัญญาของฟอนต์.คอม](https://www.f0nt.com/about/license/) |
+| [PS Pimpdeed II ใหม่](https://www.f0nt.com/release/ps_pimpdeed-ii-new/) | | ทัชชี่ (Pongsathorn Sraouthai) | ตัวอักษรไทยที่ใช้วาด | [LGPL 2.1](src/fonts/thai/LGPL-2.1.txt) |
+| [หมึกหมด (SOV MuekMod)](https://www.f0nt.com/release/sov-muekmod/) | | uvSOV (Worawut Thanawatanawanich) | ตัวอักษรไทยที่ใช้วาด แบบปกติและแบบหนา | [OFL 1.1](src/fonts/thai/MUEKMOD-LICENSE.txt) |
 | [TH Sarabun New](https://www.f0nt.com/release/th-sarabun-new/) | 1.35 | Suppakit Chalermlarp, SIPA | ใบคำสั่งบนกระดาษ | [GPL 2 ขึ้นไป มีข้อยกเว้นให้ฝังในเอกสารได้](src/fonts/THSarabunNew-LICENSE.txt) |
 | [Sarabun](https://github.com/cadsondemak/Sarabun) | Fontsource 6.0.0 | Cadson Demak | ตัวหนังสือบนเว็บ | [OFL 1.1](https://openfontlicense.org) |
 | [Lucide](https://lucide.dev) | 1.96.0 | Lucide | ไอคอน | [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE) |
@@ -240,4 +245,4 @@ blender -b --factory-startup -P blender/machine.py
 
 ## สัญญาอนุญาต
 
-โค้ดของโปรเจกต์นี้ใช้สัญญา [Apache License 2.0](LICENSE-APACHE) หรือ [MIT](LICENSE-MIT) เลือกอันไหนก็ได้ ของในหัวข้อเครดิตกับเทคโนโลยีใช้สัญญาของตัวเอง รวมฟอนต์ GPL สองตัวซึ่งแยกเป็นไฟล์อยู่ใน `src/fonts/`
+โค้ดของโปรเจกต์นี้ใช้สัญญา [Apache License 2.0](LICENSE-APACHE) หรือ [MIT](LICENSE-MIT) เลือกอันไหนก็ได้ ของในหัวข้อเครดิตกับเทคโนโลยีใช้สัญญาของตัวเอง รวมฟอนต์ GPL กับ LGPL ซึ่งแยกเป็นไฟล์อยู่ใน `src/fonts/`

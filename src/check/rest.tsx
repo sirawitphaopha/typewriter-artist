@@ -219,12 +219,85 @@ export const rest: Test[] = [
       ];
       await press("เริ่มพิมพ์ใหม่ตั้งแต่ต้น");
       const a = gears.map(turn);
-      await press("ข้ามไปดูภาพเสร็จ");
+      await press("เสร็จเลย");
       await until(() => turn("spool_l") !== a[0], "ผ้าหมึกหมุน", 5000);
       await wait(300);
       const still = gears.filter((g, i) => turn(g) === a[i]);
       must(still.length === 0, `เฟืองที่ไม่หมุน ${still.join()}`);
       must(strikes().order.length > 0, "ไม่มีงาน");
+    },
+  ],
+  [
+    "กดรูปในแผงซ้ายแล้วดูเต็มจอ ซูมที่เมาส์ ลาก หมุน แป้นพิมพ์ไม่ไปโดนเครื่องข้างหลัง Esc ปิด",
+    async () => {
+      const seen = () => document.querySelector<HTMLElement>("[data-viewer]");
+      const pic = () => seen()!.querySelector("img")!;
+      const box = () => pic().getBoundingClientRect();
+      const key = (k: string) =>
+        document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      await press("ดูรูปเต็มจอ", document.querySelector("aside")!);
+      await until(() => seen() && pic().complete, "ตัวดูรูป", 4000);
+      await wait(700);
+      must(getComputedStyle(seen()!).position === "fixed" && seen()!.offsetWidth === innerWidth, "ต้องเต็มจอ");
+      const first = box();
+      must(first.top >= 0 && first.bottom <= innerHeight, "เปิดมาต้องเห็นทั้งรูป");
+      const [clientX, clientY] = [first.left + first.width * 0.3, first.top + first.height * 0.3];
+      const wheel = async (times: number) => {
+        for (let i = 0; i < times; i++) {
+          pic().dispatchEvent(new WheelEvent("wheel", { bubbles: true, deltaY: -100, clientX, clientY }));
+          await wait(20);
+        }
+        await wait(300);
+        return box();
+      };
+      const big = await wheel(24); // ใหญ่กว่าจอแล้วรูปจึงเลื่อนได้
+      const near = await wheel(4);
+      const spot = (b: DOMRect) => (clientX - b.left) / b.width;
+      must(near.width > first.width * 3, "หมุนล้อแล้วต้องขยาย");
+      must(big.width > innerWidth && Math.abs(spot(near) - spot(big)) < 0.01, "จุดใต้เมาส์ต้องอยู่ที่เดิม");
+      const mouse = (kind: string, x: number) =>
+        pic().dispatchEvent(new MouseEvent(kind, { bubbles: true, cancelable: true, button: 0, clientX: x, clientY }));
+      mouse("mousedown", clientX);
+      await wait(40);
+      mouse("mousemove", clientX + 30);
+      mouse("mouseup", clientX + 30);
+      await wait(300);
+      must(Math.abs(box().left - near.left - 30) < 2, `ลากแล้วรูปต้องตามมือ ${box().left - near.left}`);
+      key("0");
+      await wait(300);
+      must(Math.abs(box().width - first.width) < 2, "กด 0 แล้วต้องพอดีจอ");
+      await press("หมุนขวา", seen()!);
+      await wait(300);
+      must(Math.abs(box().width - first.height) < 3, "หมุนแล้วรูปต้องนอน");
+      const typing = stage().hands;
+      key("h");
+      await wait(300);
+      must(stage().hands === typing, "กดแป้นตอนดูรูป เครื่องพิมพ์ดีดต้องไม่พิมพ์");
+      await press("ข้อมูลรูป", seen()!);
+      await wait(400);
+      must(seen()!.innerText.includes("ทดสอบ.png"), "แผงข้อมูลต้องมีชื่อไฟล์");
+      key("Escape");
+      await until(() => !seen(), "ปิดด้วย Esc", 2000);
+    },
+  ],
+  [
+    "ตัวอย่างหมึกเลือกดูไทยหรืออังกฤษได้ ตัวไทยเป็นฟอนต์พิมพ์ดีด",
+    async () => {
+      await openAll();
+      const group = await until(() => document.querySelector("[aria-label='ตัวอย่างหมึกเป็นภาษา']"), "ปุ่มภาษา", 4000);
+      const looks = () =>
+        [...document.querySelectorAll<HTMLCanvasElement>("[aria-label='แบบหมึก'] canvas")].map((c) => c.toDataURL());
+      const [th, en] = [button("ไทย", group)!, button("อังกฤษ", group)!];
+      en.click();
+      await wait(900);
+      const english = looks();
+      must(english.length === 4 && new Set(english).size === 4, "หมึกสี่แบบต้องไม่เหมือนกัน");
+      th.click();
+      const other = () => looks().every((v, i) => v !== english[i]) && new Set(looks()).size === 4;
+      await until(other, "ตัวอย่างหมึกไทยครบสี่แบบ", 8000);
+      must(document.querySelector("aside")!.innerText.includes("ภาพนี้ยังไม่ใช้ตัวไทย"), "ต้องบอกว่าภาพนี้ยังไม่ใช้ตัวไทย");
+      en.click();
+      await wait(300);
     },
   ],
   [
@@ -253,45 +326,6 @@ export const rest: Test[] = [
       const rest = up.getBoundingClientRect().left - from;
       must(far > rest + 0.2 && rest > 1, `ปุ่มไม่เด้ง ไปไกลสุด ${far.toFixed(2)} หยุดที่ ${rest.toFixed(2)}`);
       was?.click();
-    },
-  ],
-  [
-    "โหมดมืด ตัวหนังสืออ่านออกทุกปุ่ม สลับกลับแล้วได้สีที่แต่งไว้คืน",
-    async () => {
-      const seen = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
-      /** ความสว่างตามสูตร WCAG ให้ผืนผ้าใบแปลงสีเป็นตัวเลข */
-      const bright = (...layers: string[]) => {
-        for (const c of layers) {
-          seen.fillStyle = c;
-          seen.fillRect(0, 0, 1, 1);
-        }
-        const [r, g, b] = [...seen.getImageData(0, 0, 1, 1).data].map((v) =>
-          v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
-        );
-        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
-      };
-      const accent = document.querySelector<HTMLInputElement>('input[type=color][aria-label="ปุ่มและแถบเลื่อน"]')!;
-      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
-      const was = accent.value;
-      set.call(accent, "#1f5f8b");
-      accent.dispatchEvent(new Event("input", { bubbles: true }));
-      await wait(100);
-      await press("โหมดมืด");
-      await wait(400);
-      must(document.querySelector("[data-dark]"), "กดแล้วไม่มืด");
-      for (const e of all("aside h1, aside .btn:enabled, .btn-main:enabled, header .btn:enabled")) {
-        const { color, backgroundColor } = getComputedStyle(e);
-        const [a, b] = [bright("#222328", backgroundColor, color), bright("#222328", backgroundColor)].sort(
-          (x, y) => y - x,
-        );
-        const ratio = (a! + 0.05) / (b! + 0.05);
-        must(ratio >= 4.5, `${(e as HTMLElement).innerText} ตัวหนังสือจางไป ${ratio.toFixed(2)}`);
-      }
-      await press("โหมดมืด");
-      await wait(100);
-      must(!document.querySelector("[data-dark]") && accent.value === "#1f5f8b", `สีที่แต่งไว้หาย ได้ ${accent.value}`);
-      set.call(accent, was);
-      accent.dispatchEvent(new Event("input", { bubbles: true }));
     },
   ],
   [

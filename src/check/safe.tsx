@@ -211,7 +211,7 @@ export const safe: Test[] = [
         paint: new Uint8Array(),
         keys: openKeys(START.letters),
         seed: 1,
-        thai: false,
+        thai: null,
       });
       const big = job(w, h);
       let seen = 0;

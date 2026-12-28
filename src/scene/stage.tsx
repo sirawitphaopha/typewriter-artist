@@ -38,6 +38,8 @@ const SLOW = 60;
 export class Stage {
   speed = 500;
   playing = false;
+  /** มีของทับอยู่ พักทั้งเครื่อง ไม่พิมพ์ ไม่ส่งเสียง ไม่กินแรงเครื่อง */
+  asleep = false;
   /** ให้คนอื่นเดินเวลาเอง ใช้ในสไลด์ */
   manual = false;
   /** พิมพ์ไปแล้วกี่ครั้ง */
@@ -344,7 +346,7 @@ export class Stage {
     const now = performance.now();
     const dt = Math.min(0.1, (now - this.last) / 1000);
     this.last = now;
-    if (!this.manual) this.advance(dt);
+    if (!this.manual && !this.asleep) this.advance(dt);
   };
 
   /** เดินเวลาไป `dt` วินาทีแล้ววาดทันที */

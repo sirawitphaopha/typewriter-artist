@@ -9,7 +9,7 @@ import init, {
   sequence,
   want_photo,
 } from "../../engine/target/pkg/typist.js";
-import thaiUrl from "../fonts/TlwgTypist.ttf?url";
+import { type Face, faceUrl, type Thai } from "../lib/faces";
 import { FINE, type Glyphs, makeStamps, parseGlyphs, SHARP, stamp } from "../lib/ink";
 import { castMoulds, type InkKind } from "../lib/inkmaker";
 import { type Curve, marksOf } from "../lib/level";
@@ -25,8 +25,8 @@ export type DrawJob = {
   /** เลขตัวอักษรที่เปิดไว้ */
   keys: number[];
   seed: number;
-  /** ใช้ตัวอักษรไทยด้วย */
-  thai: boolean;
+  /** ฟอนต์ไทยที่ใช้ null คืออังกฤษล้วน */
+  thai: Thai;
 };
 export type Drawn = { raw: Uint16Array; curve: Curve };
 export type FileJob = {
@@ -42,13 +42,13 @@ export type FileJob = {
   paper: string | null;
   /** ฟอนต์ที่ฝังในไฟล์ HTML อังกฤษ แล้วตามด้วยไทยถ้าใช้ */
   fonts: string[];
-  thai: boolean;
+  thai: Thai;
   /** บรรทัดข้อมูลใต้ภาพ ว่างคือไม่พิมพ์ */
   caption: string;
   scale: number;
 };
 export type Ask =
-  | { id: number; do: "glyphs"; cell: number; thai: boolean }
+  | { id: number; do: "glyphs"; cell: number; thai: Thai }
   | { id: number; do: "draw"; job: DrawJob }
   | { id: number; do: "order"; raw: Uint16Array; cell: number; line: number; way: Way }
   | { id: number; do: "want"; rgba: Uint8ClampedArray; sheet: number[]; knobs: number[]; paint: Uint8Array }
@@ -62,20 +62,21 @@ export type Way = "main" | "down" | "real";
 export type Reply = { id: number; ok?: unknown; error?: string; progress?: number; looked?: number };
 
 const ready = init();
-let thaiFont: Promise<Uint8Array> | undefined;
+const thaiFonts = new Map<Face, Promise<Uint8Array>>();
 /** ไฟล์ฟอนต์ไทย โหลดครั้งแรกที่ใช้ */
-const thaiOf = (on: boolean) =>
-  on
-    ? (thaiFont ??= fetch(thaiUrl)
-        .then(async (r) => {
-          if (!r.ok) throw new Error("โหลดฟอนต์ไทยไม่ได้ ลองอีกครั้ง");
-          return new Uint8Array(await r.arrayBuffer());
-        })
-        .catch((e: unknown) => {
-          thaiFont = undefined;
-          throw e;
-        }))
-    : undefined;
+const thaiOf = (face: Thai) => {
+  if (!face) return undefined;
+  let font = thaiFonts.get(face);
+  if (!font) {
+    font = fetch(faceUrl(face)).then(async (r) => {
+      if (!r.ok) throw new Error("โหลดฟอนต์ไทยไม่ได้ ลองอีกครั้ง");
+      return new Uint8Array(await r.arrayBuffer());
+    });
+    font.catch(() => thaiFonts.delete(face));
+    thaiFonts.set(face, font);
+  }
+  return font;
+};
 let latestDraw = 0;
 const SHORT = "แรมไม่พอวาดภาพขนาดนี้ ปิดโปรแกรมหรือแท็บอื่นก่อน หรือเลือกตัวอักษรใหญ่ขึ้น ภาพเดิมยังอยู่";
 const say = (r: Reply, move: Transferable[] = []) => postMessage(r, { transfer: move });

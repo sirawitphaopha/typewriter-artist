@@ -2,12 +2,9 @@
 import {
   Ban,
   Brush,
-  Contrast,
   Eraser,
-  Image,
   Moon,
   Palette,
-  History,
   ScanLine,
   Sparkles,
   Spline,
@@ -19,29 +16,24 @@ import {
   Trash2,
   Undo2,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { engine } from "../engine/client";
-import { blank, clean, dab, type Dab, pack, type Paint, type Pixels, reopen, shrink } from "../lib/brush";
+import { useEffect, useMemo, useState } from "react";
+import { blank, clean, dab, type Dab, pack, type Paint, reopen, shrink } from "../lib/brush";
 import { EVEN, FINES, isEven } from "../lib/develop";
 import { t } from "../lib/lang";
-import { type KnobId, KNOBS, sheetOf } from "../lib/paper";
-import { FLAT, knobsOf, type Recipe, START } from "../lib/recipe";
+import { type KnobId, KNOBS, partOf, place, sheetOf } from "../lib/paper";
+import { FLAT, type Recipe, START } from "../lib/recipe";
 import { Head, Pick, Sheet, Slide } from "./bits";
 import { CurveBox } from "./CurveBox";
 import { Info } from "./Info";
 import { Presets } from "./Presets";
 import { sayTone, TintSlides } from "./Tint";
+import { ToneView } from "./ToneView";
 import type { Photo } from "./useArt";
 
 const RANGES = [
   { id: "dark", name: "ส่วนมืดและเงา", icon: Moon },
   { id: "mid", name: "ส่วนกลาง", icon: SunMedium },
   { id: "light", name: "ส่วนสว่าง", icon: Sun },
-] as const;
-const VIEWS = [
-  { id: "grey", name: "ขาวดำที่จะวาด", icon: Contrast },
-  { id: "before", name: "ก่อนปรับ", icon: History },
-  { id: "photo", name: "รูปสี", icon: Image },
 ] as const;
 const WAYS = [
   { id: "none", name: "ไม่ใช้แปรง", icon: Ban },
@@ -51,8 +43,9 @@ const WAYS = [
 ] as const;
 const BRUSH = { r: 26, force: 0.35, edge: true };
 type Way = Dab["way"] | "none";
-type View = (typeof VIEWS)[number]["id"];
-type Draft = Pick<Recipe, "color" | "tone" | "knobs" | "fine">;
+/** old คือรอยแปรงที่เก็บไว้ของทั้งรูป ล้างแล้วว่าง */
+type Layer = { paint: Paint; old: string };
+export type Draft = Pick<Recipe, "color" | "tone" | "knobs" | "fine">;
 /** แถบของหน้าตาภาพที่อยู่ในหน้านี้ด้วย ที่เหลือเป็นเรื่องเลือกตัวอักษร อยู่แผงซ้ายที่เดียว */
 const LIGHT: KnobId[] = ["bright", "contrast"];
 const DETAIL: KnobId[] = ["edges", "local", "depth"];
@@ -61,33 +54,48 @@ type Props = { photo: Photo; recipe: Recipe; onDone: (d: Draft) => void; onClose
 
 export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
   const [d, setD] = useState<Draft>({ color: recipe.color, tone: recipe.tone, knobs: recipe.knobs, fine: recipe.fine });
-  const small = useMemo(() => shrink(photo.bitmap), [photo]);
-  const [paint, setPaint] = useState<Paint>(() => blank(small));
-  const [past, setPast] = useState<Paint[]>([]);
+  // เห็นเฉพาะส่วนที่ครอปไว้ กรอบเดียวกับตอนวาด
+  const small = useMemo(() => {
+    const at = place(sheetOf(recipe.paper, photo.bitmap), recipe.crop, photo.bitmap);
+    return shrink(photo.bitmap, partOf(at));
+  }, [photo, recipe.paper, recipe.crop]);
+  const saved = recipe.tone.paint;
+  const [layer, setLayer] = useState<Layer>(() => ({ paint: blank(small), old: saved }));
+  const { paint } = layer;
+  const [first, setFirst] = useState<Layer>(layer);
+  const [past, setPast] = useState<Layer[]>([]);
   const [way, setWay] = useState<Way>("none");
   const [brush, setBrush] = useState(BRUSH);
-  const [view, setView] = useState<View>("grey");
   const [bins, setBins] = useState<number[]>([]);
 
-  const saved = recipe.tone.paint;
   useEffect(() => {
     let live = true;
-    void reopen(saved, small).then((p) => live && setPaint(p));
+    void reopen(saved, small).then((p) => {
+      if (!live) return;
+      const l = { paint: p, old: saved };
+      setLayer(l);
+      setFirst(l);
+    });
     return () => {
       live = false;
     };
   }, [saved, small]);
 
-  const mark = () => setPast((old) => [...old.slice(-19), paint]);
+  const mark = () => setPast((old) => [...old.slice(-19), layer]);
   const undo = () => {
     const last = past.at(-1);
     if (!last) return;
-    setPaint(last);
+    setLayer(last);
     setPast(past.slice(0, -1));
   };
   const wipe = () => {
     mark();
-    setPaint(blank(small));
+    setLayer({ paint: blank(small), old: "" });
+  };
+  /** ไม่ได้แตะแปรงเลยก็ใช้ของเดิม ภาพจะได้ไม่ถูกนับว่าเปลี่ยน */
+  const done = async () => {
+    const painted = layer === first ? saved : await pack(paint, small, layer.old);
+    onDone({ ...d, tone: { ...tone, paint: painted } });
   };
   const { tone, knobs, fine = EVEN } = d;
   const nudge = (v: Partial<typeof fine>) => setD((o) => ({ ...o, fine: { ...(o.fine ?? EVEN), ...v } }));
@@ -116,6 +124,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
       />
     ));
   const plain =
+    !layer.old &&
     clean(paint) &&
     isEven(fine) &&
     KNOBS.every((k) => knobs[k.id] === START.knobs[k.id]) &&
@@ -124,28 +133,22 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
   return (
     <Sheet title={t("ปรับสีและแสงเงา")} wide="full" onClose={onClose}>
       <div className="grid h-[86dvh] min-h-0 grid-cols-[minmax(0,1fr)_400px] max-md:grid-cols-1 min-[2000px]:grid-cols-[minmax(0,1fr)_560px]">
-        <Canvas
-          {...{ small, photo, recipe, d, paint, view }}
+        <ToneView
+          {...{ small, photo, recipe, d, paint }}
           onBins={setBins}
           ring={way === "none" ? 0 : brush.r}
           onStart={() => way !== "none" && mark()}
           onDrag={(a, b, from) => {
             if (way === "none") return;
-            setPaint((old) => {
-              const next = old.slice();
+            setLayer((l) => {
+              const next = l.paint.slice();
               dab(small, next, a, b, from, { ...brush, way });
-              return next;
+              return { ...l, paint: next };
             });
           }}
         />
         <div className="flex min-h-0 flex-col border-l border-line min-[2000px]:[zoom:1.4]">
           <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">
-            <Pick
-              label={t("ดูรูปแบบไหน")}
-              value={view}
-              items={VIEWS.map((x) => ({ ...x, name: t(x.name) }))}
-              onChange={setView}
-            />
             <Presets value={d} set={(v) => setD((o) => ({ ...o, ...v, color: { ...o.color, ...v.color } }))} />
             <p className="text-soft">{t("ดับเบิลคลิกที่แถบไหน แถบนั้นกลับไปค่าตั้งต้น")}</p>
             <section className="space-y-2.5">
@@ -213,6 +216,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
               {way !== "none" && (
                 <>
                   <p className="text-soft">{t("ลากบนรูปเพื่อระบาย ลากซ้ำที่เดิมแล้วแรงขึ้น")}</p>
+                  <p className="text-soft">{t("ระหว่างใช้แปรง กดล้อเมาส์ค้างแล้วลาก รูปจะเลื่อน")}</p>
                   <Slide
                     name={t("ขนาดแปรง")}
                     value={brush.r}
@@ -264,11 +268,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
             </section>
           </div>
           <div className="space-y-1.5 border-t border-line p-4">
-            <button
-              type="button"
-              className="btn-main w-full"
-              onClick={() => onDone({ ...d, tone: { ...tone, paint: pack(paint, small.w, small.h) } })}
-            >
+            <button type="button" className="btn-main w-full" onClick={() => void done()}>
               <PenLine size={18} /> {t("วาดตามที่ปรับ")}
             </button>
             <button
@@ -292,135 +292,5 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
         </div>
       </div>
     </Sheet>
-  );
-}
-
-/** แบ่งความสว่างเป็น 64 ช่อง */
-const countLight = (rgba: Uint8Array) => {
-  const n = Array<number>(64).fill(0);
-  for (let i = 0; i < rgba.length; i += 4) n[rgba[i]! >> 2]!++;
-  return n;
-};
-
-type CanvasProps = {
-  small: Pixels;
-  photo: Photo;
-  recipe: Recipe;
-  d: Draft;
-  paint: Paint;
-  view: View;
-  /** นับว่าแต่ละความสว่างมีกี่จุดในภาพ */
-  onBins: (n: number[]) => void;
-  /** รัศมีแปรง 0 คือไม่ได้ใช้แปรง */
-  ring: number;
-  onStart: () => void;
-  onDrag: (a: [number, number], b: [number, number], from: number) => void;
-};
-function Canvas({ small, photo, recipe, d, paint, view, onBins, ring, onStart, onDrag }: CanvasProps) {
-  const room = useRef<HTMLDivElement>(null);
-  const el = useRef<HTMLCanvasElement>(null);
-  const [k, setK] = useState(1);
-  const [grey, setGrey] = useState<ImageData | null>(null);
-  const [mouse, setMouse] = useState<[number, number] | null>(null);
-  const drag = useRef<{ at: [number, number]; from: number } | null>(null);
-
-  useEffect(() => {
-    const box = room.current;
-    if (!box) return;
-    const o = new ResizeObserver(() =>
-      setK(Math.min((box.clientWidth - 32) / small.w, (box.clientHeight - 32) / small.h)),
-    );
-    o.observe(box);
-    return () => o.disconnect();
-  }, [small]);
-
-  // คิดทีละรูป ระหว่างคิดอยู่มีค่าใหม่มากี่ครั้งก็คิดแค่ค่าล่าสุด
-  const job = useRef({ busy: false, next: null as (() => Promise<void>) | null });
-  useEffect(() => {
-    const before = view === "before";
-    const run = async () => {
-      const now = before ? { color: START.color, tone: FLAT, knobs: START.knobs, fine: undefined } : d;
-      const knobs = knobsOf({ ...recipe, ...now }, sheetOf(recipe.paper, photo.bitmap));
-      const out = await engine.want(
-        small.rgba,
-        [small.w, small.h, 0, 0, small.w, small.h],
-        knobs,
-        before ? new Uint8Array() : new Uint8Array(paint),
-      );
-      onBins(countLight(out));
-      setGrey(new ImageData(new Uint8ClampedArray(out), small.w));
-    };
-    const j = job.current;
-    j.next = run;
-    const go = async () => {
-      if (j.busy) return;
-      j.busy = true;
-      while (j.next) {
-        const f = j.next;
-        j.next = null;
-        await f().catch(() => undefined);
-      }
-      j.busy = false;
-    };
-    void go();
-  }, [small, photo, recipe, d, paint, view, onBins]);
-
-  useEffect(() => {
-    const c = el.current;
-    const ctx = c?.getContext("2d");
-    if (!c || !ctx || !grey) return;
-    [c.width, c.height] = [small.w, small.h];
-    const img =
-      view === "photo" ? new ImageData(small.rgba.slice(), small.w) : new ImageData(grey.data.slice(), small.w);
-    ctx.putImageData(img, 0, 0);
-  }, [grey, view, small]);
-
-  const at = (e: React.PointerEvent): [number, number] => {
-    const b = el.current!.getBoundingClientRect();
-    return [((e.clientX - b.left) / b.width) * small.w, ((e.clientY - b.top) / b.height) * small.h];
-  };
-  return (
-    <div
-      ref={room}
-      className="relative grid h-full min-h-60 place-items-center overflow-hidden bg-[color-mix(in_oklab,var(--text)_12%,var(--panel))]"
-    >
-      <canvas
-        ref={el}
-        data-tone
-        aria-label={t("รูปที่กำลังปรับ")}
-        className={`touch-none shadow-lg ${ring ? "cursor-none" : ""}`}
-        style={{ width: small.w * k, height: small.h * k }}
-        onPointerDown={(e) => {
-          e.currentTarget.setPointerCapture(e.pointerId);
-          const p = at(e);
-          const [x, y] = p.map(Math.floor) as [number, number];
-          const from = Math.min(small.h - 1, Math.max(0, y)) * small.w + Math.min(small.w - 1, Math.max(0, x));
-          drag.current = { at: p, from };
-          onStart();
-          onDrag(p, p, from);
-        }}
-        onPointerMove={(e) => {
-          const p = at(e);
-          setMouse(p);
-          if (!drag.current) return;
-          onDrag(drag.current.at, p, drag.current.from);
-          drag.current.at = p;
-        }}
-        onPointerUp={() => (drag.current = null)}
-        onPointerCancel={() => (drag.current = null)}
-        onPointerLeave={() => setMouse(null)}
-      />
-      {ring > 0 && mouse && (
-        <span
-          className="pointer-events-none absolute rounded-full border-2 border-white shadow-[0_0_0_1.5px_#000]"
-          style={{
-            width: ring * 2 * k,
-            height: ring * 2 * k,
-            left: `calc(50% + ${(mouse[0] - small.w / 2 - ring) * k}px)`,
-            top: `calc(50% + ${(mouse[1] - small.h / 2 - ring) * k}px)`,
-          }}
-        />
-      )}
-    </div>
   );
 }

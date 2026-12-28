@@ -4,7 +4,7 @@
 
 **[Try it in your browser](https://sirawitphaopha.github.io/typewriter-artist/)**: drop in a photo and watch a 3D typewriter type it. Your photo stays on your computer.
 
-Made by **Sirawit Phaopha** | Version 0.2.3
+Made by **Sirawit Phaopha** | Version 0.2.4
 
 Give it one picture. It redraws that picture using nothing but typewriter characters, then a 3D typewriter types the whole thing in front of you, one strike at a time. There is no line-by-line ASCII grid here: each letter goes exactly where the picture needs it, upright, all the same size, and dark areas are built the way a typist builds them, by striking over the same spot again.
 
@@ -25,11 +25,13 @@ The lighthouse was drawn in code for this project, so no one else's picture is u
 ![The app: settings on the left, the typewriter halfway through the lighthouse on the right](images/app.png)
 
 - **English, Thai, or both.** 94 English characters, 83 Thai ones from the Kedmanee keyboard, or a mix. Switch off any you do not want
+- **15 Thai typewriter faces**, from thin office type to a ribbon running dry, each shown as it will really be typed
 - **You choose how close it gets**, from a loose sketch to the best match it can reach
 - **Fix the photo first.** Crop it, then develop it the way you would in a photo editor: whites and blacks, a tone curve, eight color sliders, texture, clarity, dehaze, vignette, or a brush for a single spot. New pictures start soft like a black-and-white photo, and the crisp line-art look is one click away
 - **Any paper.** A5, A4, A3, square, the shape of your photo, or your own size, with seven letter sizes or your own
 - **Four inks.** Typewriter ribbon, laser toner, pen, or flat digital
 - **A typewriter that works like one.** 2,730 parts modeled in Blender, with the typebars, carriage, ribbon and gears moving, and the sound to go with them
+- **21 color themes**, with the typewriter color picked separately, and buttons that sound like a mechanical keyboard
 - **Type on it yourself.** Press a key on your keyboard and the machine types it. Or work it with the mouse: left click a key for the lower character, right click for the upper one, pull the return lever, turn the knobs, slide the carriage. *How to use* in the app shows every part
 - **Export** as PNG, JPEG, WebP, SVG or HTML, up to 100 million pixels
 - **Close the page and come back later.** Your work is still there
@@ -174,7 +176,10 @@ Before building this, 23 similar projects were read one by one. No code was take
 | Name | Version | By | Where | License |
 | --- | --- | --- | --- | --- |
 | [Courier Prime](https://github.com/quoteunquoteapps/CourierPrime) | 3.018 | Alan Dague-Greene, Quote-Unquote Apps | The English letters | [OFL 1.1](src/fonts/CourierPrime-LICENSE.txt) |
-| [Tlwg Typist](https://github.com/tlwg/fonts-tlwg) | 0.7.4 | Theppitak Karoonboonyanan, Poonlap Veerathanabutr, TLWG | The Thai letters | [GPL 2 or later, with a font exception](src/fonts/TlwgTypist-LICENSE.txt) |
+| [Tlwg Typist, Typo, Typewriter, Mono](https://github.com/tlwg/fonts-tlwg) | 0.7.4 | Theppitak Karoonboonyanan, Poonlap Veerathanabutr, TLWG | The Thai letters, regular and bold | [GPL 2 or later, with a font exception](src/fonts/thai/TLWG-LICENSE.txt) |
+| [PS Pimpdeed, II, II Medium, III](https://www.f0nt.com/release/ps-pimpdeed-family/) | | Touchie (Pongsathorn Sraouthai) | The Thai letters | [f0nt.com license](https://www.f0nt.com/about/license/) |
+| [PS Pimpdeed II New](https://www.f0nt.com/release/ps_pimpdeed-ii-new/) | | Touchie (Pongsathorn Sraouthai) | The Thai letters | [LGPL 2.1](src/fonts/thai/LGPL-2.1.txt) |
+| [SOV MuekMod](https://www.f0nt.com/release/sov-muekmod/) | | uvSOV (Worawut Thanawatanawanich) | The Thai letters, regular and bold | [OFL 1.1](src/fonts/thai/MUEKMOD-LICENSE.txt) |
 | [TH Sarabun New](https://www.f0nt.com/release/th-sarabun-new/) | 1.35 | Suppakit Chalermlarp, SIPA | The printed typing sheet | [GPL 2 or later, with a font exception](src/fonts/THSarabunNew-LICENSE.txt) |
 | [Sarabun](https://github.com/cadsondemak/Sarabun) | Fontsource 6.0.0 | Cadson Demak | Text on the site | [OFL 1.1](https://openfontlicense.org) |
 | [Lucide](https://lucide.dev) | 1.96.0 | Lucide | Icons | [ISC](https://github.com/lucide-icons/lucide/blob/main/LICENSE) |
@@ -190,4 +195,4 @@ Questions, bug reports and ideas are welcome: open an issue on [GitHub](https://
 
 ## License
 
-The code of this project is licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option. The parts listed under Credits and Built with keep their own licenses, including the two GPL fonts, which are separate files in `src/fonts/`.
+The code of this project is licensed under either of [Apache License, Version 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option. The parts listed under Credits and Built with keep their own licenses, including the GPL and LGPL fonts, which are separate files in `src/fonts/`.

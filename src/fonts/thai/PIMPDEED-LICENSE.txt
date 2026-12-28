@@ -1,0 +1,13 @@
+PS Pimpdeed, PS Pimpdeed II, PS Pimpdeed II Medium, PS Pimpdeed III
+Copyright (c) 2001-2002 Pongsathorn Sraouthai (touchie), P-chanSoft
+https://www.f0nt.com/release/ps-pimpdeed-family/
+Free to use under the f0nt.com font license: https://www.f0nt.com/about/license/
+Files: pimpdeed.ttf, pimpdeed-2.ttf, pimpdeed-2-medium.ttf, pimpdeed-3.ttf
+
+PS Pimpdeed II New
+Copyright (c) Pongsathorn Sraouthai (touchie)
+https://www.f0nt.com/release/ps_pimpdeed-ii-new/
+GNU Lesser General Public License, version 2.1. The full text is in LGPL-2.1.txt.
+File: pimpdeed-2-new.ttf
+
+The files are the ones the author released, only renamed.

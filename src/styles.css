@@ -9,7 +9,7 @@
 }
 @font-face {
   font-family: "Typed Thai";
-  src: url("./fonts/TlwgTypist.ttf");
+  src: url("./fonts/thai/typist.ttf");
   /* ตัวไทยในฟอนต์นี้เล็กกว่า Courier Prime มาก ขยายให้อ่านออกบนใบคำสั่ง */
   size-adjust: 128%;
 }
@@ -144,6 +144,28 @@
     .btn-main {
       transition: none;
     }
+  }
+  /* ตัวดูรูปเต็มจอ แถบระหว่างรอรูปกับปุ่มตอนชี้ */
+  .ivw-bar {
+    width: 35%;
+    animation: ivw-bar 1.05s ease-in-out infinite;
+  }
+  @keyframes ivw-bar {
+    0% {
+      transform: translateX(-120%);
+    }
+    100% {
+      transform: translateX(420%);
+    }
+  }
+  .ivw-btn {
+    transition:
+      background-color 0.15s ease,
+      color 0.15s ease;
+  }
+  .ivw-btn:hover {
+    background: var(--accent) !important;
+    color: var(--onaccent) !important;
   }
   .key {
     @apply grid h-6 w-[21px] cursor-pointer place-items-center rounded border border-line bg-panel font-mono text-[13px] leading-none transition-colors;

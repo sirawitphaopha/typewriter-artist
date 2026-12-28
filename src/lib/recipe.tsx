@@ -1,5 +1,6 @@
 // สูตรของหนึ่งภาพ รูปเดิมกับสูตรเดิมได้ภาพเดิมทุกครั้ง
 import { type Fine, fineKnobs, tidy } from "./develop";
+import type { Face } from "./faces";
 import { type Script, lettersOf, LETTERS } from "./letters";
 import { CELL, type Crop, KNOBS, type Knobs, type Paper, PRESETS, type Sheet } from "./paper";
 
@@ -7,8 +8,8 @@ import { CELL, type Crop, KNOBS, type Knobs, type Paper, PRESETS, type Sheet } f
 export type Color = { split: number; red: number; green: number; blue: number };
 /** light คือน้ำหนักมือเบาสุด 1 คือเต็มแรง */
 export type Hand = { mode: "fit" | "random"; light: number };
-/** off คือตัวที่ปิดไว้ · cap คือหนึ่งตัวใช้ได้มากสุดกี่ % */
-export type Letters = { off: string; cap: number; script: Script };
+/** off คือตัวที่ปิดไว้ · cap คือหนึ่งตัวใช้ได้มากสุดกี่ % · face คือฟอนต์ไทย ไม่มีคือแบบแรก */
+export type Letters = { off: string; cap: number; script: Script; face?: Face };
 /** ปรับโทนเอง 0.5 คือไม่แตะ มากกว่าคือสว่างขึ้น · paint คือรอยแปรงที่เก็บเป็นภาพเล็ก ว่างคือไม่ได้ระบาย */
 export type Tone = { dark: number; mid: number; light: number; paint: string };
 export type Recipe = {
@@ -52,6 +53,11 @@ const OLD: Pick<Recipe, "color" | "tone" | "hand" | "letters" | "real"> = {
 };
 
 type Saved = Omit<Recipe, keyof typeof OLD> & Partial<Recipe>;
+/** ภาพอังกฤษล้วนไม่เก็บฟอนต์ไทย ภาพเหมือนกันจึงได้ชื่อเดียวกัน */
+const lettersPart = (l: Letters | undefined): Letters => {
+  const { face, ...rest } = { ...OLD.letters, ...l };
+  return face && rest.script !== "en" ? { ...rest, face } : rest;
+};
 /** หยิบเฉพาะสูตร เรียงช่องเหมือนกันทุกครั้ง จะได้เทียบกันตรง ๆ ได้ */
 export const recipeOf = (s: Saved): Recipe => ({
   seed: s.seed,
@@ -61,7 +67,7 @@ export const recipeOf = (s: Saved): Recipe => ({
   color: s.color ?? OLD.color,
   tone: s.tone ?? OLD.tone,
   hand: s.hand ?? OLD.hand,
-  letters: { ...OLD.letters, ...s.letters },
+  letters: lettersPart(s.letters),
   real: s.real ?? OLD.real,
   // ช่องที่ไม่มีค่าไม่ถูกเก็บ ชื่อของภาพที่วาดไว้ก่อนมีช่องนี้จึงเหมือนเดิม
   fine: tidy(s.fine),
@@ -72,8 +78,6 @@ export const idOf = (photoKey: string, r: Saved) => `${photoKey}|${JSON.stringif
 /** ตัวที่เปิดไว้ของภาษาที่เลือก */
 export const openLetters = (l: Letters) => lettersOf(l.script).filter((c) => !l.off.includes(c));
 export const openKeys = (l: Letters) => openLetters(l).map((c) => LETTERS.indexOf(c));
-/** ต้องใช้ฟอนต์ไทยไหม */
-export const hasThai = (l: Letters) => l.script !== "en";
 
 /** ค่าที่ส่งให้ตัววาด ลำดับตรงกับ `KNOBS` ใน engine/src/web.rs */
 export function knobsOf(r: Recipe, sheet: Sheet) {

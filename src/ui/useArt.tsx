@@ -5,7 +5,8 @@ import { unpack } from "../lib/brush";
 import { type Glyphs, makeStamps, stamp } from "../lib/ink";
 import { t } from "../lib/lang";
 import type { Curve } from "../lib/level";
-import { hasThai, knobsOf, openKeys, type Recipe } from "../lib/recipe";
+import { faceOf } from "../lib/faces";
+import { knobsOf, openKeys, type Recipe } from "../lib/recipe";
 import { noteDrawing } from "../lib/cut";
 import { isHuge } from "../lib/room";
 import { loadGlyphs } from "./glyphs";
@@ -24,8 +25,8 @@ export type Art = {
   photo: Photo;
   recipe: Recipe;
 };
-/** looked คือดูแสงเงาของรูปไปแล้วกี่ส่วน ครบแล้วค่อยเริ่มเลือกตัวอักษร */
-export type Busy = { count: number; looked: number } | null;
+/** looked คือดูแสงเงาของรูปไปแล้วกี่ส่วน ครบแล้วค่อยเริ่มเลือกตัวอักษร · since คือเริ่มเมื่อไหร่ ตาม performance.now */
+export type Busy = { count: number; looked: number; since: number } | null;
 
 export async function openPhoto(file: File): Promise<Photo> {
   if (!file.type.startsWith("image/")) throw new Error(t("{name} ไม่ใช่ไฟล์รูป", { name: file.name }));
@@ -84,7 +85,7 @@ export async function makeArt(photo: Photo, recipe: Recipe, step: Step): Promise
   const sheet = sheetOf(recipe.paper, photo.bitmap);
   if (tooBig(sheet)) throw new Error("กระดาษใหญ่ขนาดนี้กับตัวอักษรเล็กขนาดนี้ เบราว์เซอร์คิดไม่ไหว ลดกระดาษหรือเพิ่มขนาดตัว");
   const at = place(sheet, recipe.crop, photo.bitmap);
-  const thai = hasThai(recipe.letters);
+  const thai = faceOf(recipe.letters);
   const glyphs = await loadGlyphs(thai);
   const job = {
     rgba: compose(photo.bitmap, sheet, at),
@@ -112,10 +113,11 @@ export function useArt() {
   const draw = useCallback(async (photo: Photo, recipe: Recipe): Promise<Art | null> => {
     const mine = ++turn.current;
     setError("");
-    setBusy({ count: 0, looked: 0 });
+    const since = performance.now();
+    setBusy({ count: 0, looked: 0, since });
     try {
       const done = await makeArt(photo, recipe, (count, looked) => {
-        if (turn.current === mine) setBusy({ count, looked });
+        if (turn.current === mine) setBusy({ count, looked, since });
       });
       if (!done || turn.current !== mine) return null;
       setArt(done);

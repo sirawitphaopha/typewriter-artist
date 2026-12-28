@@ -9,6 +9,10 @@ import { setLang } from "../lib/lang";
 import { typing } from "./typing";
 import { view } from "./view";
 import { counted, untried, watch } from "./cover";
+import { clicks } from "./clicks";
+import { colors } from "./colors";
+import { faces } from "./faces";
+import { giveBack, keepSafe } from "./guard";
 import { fresh as freshest } from "./fresh";
 import { rest } from "./rest";
 import { safe } from "./safe";
@@ -26,9 +30,12 @@ function picked() {
     ...view,
     ...safe,
     ...freshest,
+    ...faces,
+    ...clicks,
     ...tone,
     ...output,
     ...rest,
+    ...colors,
     ...words,
     last,
   ];
@@ -48,7 +55,7 @@ const last: Test = [
 ];
 
 export async function runChecks() {
-  const kept = { ...localStorage };
+  keepSafe();
   setLang("th");
   await openAll(); // หัวข้อที่คนใช้พับไว้ ปุ่มข้างในจะไม่ถูกนับว่าลองแล้ว
   if (button("โหมดมืด")?.ariaPressed === "true") button("โหมดมืด")!.click(); // ทุกข้อเริ่มจากโหมดสว่าง ของเดิมคืนให้ตอนจบ
@@ -86,8 +93,7 @@ export async function runChecks() {
       await wait(100);
     }
   }
-  localStorage.clear();
-  for (const [k, v] of Object.entries(kept)) localStorage.setItem(k, v);
+  giveBack();
   HTMLAnchorElement.prototype.click = click;
   HTMLInputElement.prototype.click = pick;
   URL.createObjectURL = url;

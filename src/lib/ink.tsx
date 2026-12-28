@@ -1,5 +1,5 @@
 // ปั๊มตัวอักษรลงภาพ ใช้ทั้งบนกระดาษของเครื่องพิมพ์ดีด หน้าดูภาพ และตอนส่งออก
-import { glyphOf } from "./letters";
+import { glyphOf, still } from "./letters";
 import { BLEED, COLS, hash, type InkKind, type Moulds, VARIANTS } from "./inkmaker";
 
 export const INK_KINDS: { id: InkKind; name: string; hint: string }[] = [
@@ -93,7 +93,11 @@ export function stamp(ctx: Ctx, s: Stamps, raw: Uint16Array, i: number) {
 
 /** เขียนข้อความสั้น ๆ ด้วยหมึกจริง ใช้ทำปุ่มตัวอย่าง */
 export function write(ctx: Ctx, s: Stamps, text: string, at: [number, number] = [0, 0]) {
-  const raw = Uint16Array.from([...text].flatMap((ch, i) => [at[0] + i * 10, at[1], Math.max(0, glyphOf(ch)), 245]));
+  let col = -1;
+  // สระบนล่างกับวรรณยุกต์ลงช่องเดียวกับตัวหน้า เหมือนแคร่ที่ไม่เลื่อน
+  const raw = Uint16Array.from(
+    [...text].flatMap((ch) => [at[0] + (still(ch) ? col : ++col) * 10, at[1], Math.max(0, glyphOf(ch)), 245]),
+  );
   for (let i = 0; i < text.length; i++) if (text[i] !== " ") stamp(ctx, s, raw, i);
   ctx.globalAlpha = 1;
 }

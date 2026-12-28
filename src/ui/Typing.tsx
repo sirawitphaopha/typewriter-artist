@@ -27,6 +27,7 @@ import { CELL, type Sheet } from "../lib/paper";
 import type { Note } from "../scene/hands";
 import { loadModel, type Model } from "../scene/model";
 import type { Hover } from "../scene/pick";
+import { span } from "../lib/span";
 import type { Noise } from "../scene/sound";
 import { Stage } from "../scene/stage";
 import type { Eye, Shot } from "../scene/view";
@@ -50,14 +51,7 @@ const SHOTS: { id: Shot; name: string; icon: LucideIcon }[] = [
 const speedOf = (v: number) => Math.round(4 * 1500 ** v); // 4 ถึง 6,000 ครั้งต่อวินาที
 const vOf = (speed: number) => Math.log(speed / 4) / Math.log(1500);
 
-function left(n: number, speed: number) {
-  const s = Math.ceil(n / speed);
-  return s >= 3600
-    ? t("{h} ชั่วโมง {m} นาที", { h: Math.floor(s / 3600), m: Math.floor((s % 3600) / 60) })
-    : s >= 60
-      ? t("{m} นาที {s} วินาที", { m: Math.floor(s / 60), s: s % 60 })
-      : t("{s} วินาที", { s });
-}
+const left = (n: number, speed: number) => span(Math.ceil(n / speed));
 
 const NO_3D = "เครื่องนี้แสดงภาพสามมิติไม่ได้ ดูภาพที่วาดได้ที่แท็บภาพที่พิมพ์";
 let able: boolean | undefined;
@@ -80,8 +74,10 @@ type Props = {
   noise: Noise;
   setNoise: (n: Noise) => void;
   hidden: boolean;
+  /** กำลังวาดภาพใหม่ ฉากวาดทับอยู่ เครื่องพักไว้ก่อน */
+  rest: boolean;
 };
-export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, setNoise, hidden }: Props) {
+export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, setNoise, hidden, rest }: Props) {
   const host = useRef<HTMLDivElement>(null);
   const stage = useRef<Stage | null>(null);
   const shown = useRef<Art | null>(null);
@@ -99,7 +95,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
   const [trouble, setTrouble] = useState("");
   /** กล้องกับภาพที่พิมพ์ค้าง ก่อนสร้างเวทีใหม่ */
   const kept = useRef<Kept>({ eye: null, art: null, at: 0 });
-  const { free, open, close, renew, sit } = useFree(stage, !!model && !error && !hidden, own, setTrouble);
+  const { free, open, close, renew, sit } = useFree(stage, !!model && !error && !hidden && !rest, own, setTrouble);
   const glyphs = free?.glyphs ?? drawn;
   const sound = noise.on;
   const usual = Math.max(4, Math.round(count / 120)); // จบในราวสองนาที
@@ -172,6 +168,9 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
   useEffect(() => {
     if (stage.current) stage.current.speed = speed;
   }, [speed, glyphs, model]);
+  useEffect(() => {
+    if (stage.current) stage.current.asleep = rest;
+  }, [rest, glyphs, model]);
 
   const real = !!art?.recipe.real;
   const size = blank.mm.join();
@@ -299,13 +298,12 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
             </button>
             <button
               type="button"
-              className="btn px-2"
-              aria-label={t("ข้ามไปดูภาพเสร็จ")}
-              title={t("ข้ามไปดูภาพเสร็จ")}
-              disabled={off}
+              className="btn"
+              title={off ? t("วาดภาพก่อน") : at >= count ? t("พิมพ์ครบแล้ว") : t("ข้ามไปดูภาพเสร็จ")}
+              disabled={off || at >= count}
               onClick={() => stage.current?.seek(count)}
             >
-              <SkipForward size={18} />
+              <SkipForward size={18} /> {t("เสร็จเลย")}
             </button>
             <button
               type="button"

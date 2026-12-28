@@ -1,4 +1,5 @@
 // สไลด์เรื่องพิมพ์ หมึก เครื่อง เสียง และส่งออก
+import { FIRST_FACE } from "../lib/faces";
 import { t as tr } from "../lib/lang";
 import { engine } from "../engine/client";
 import { FINE, type Glyphs, INK_COLORS, INK_KINDS, makeStamps, stamp, write } from "../lib/ink";
@@ -163,7 +164,7 @@ async function gearFilm(shot: "gear" | "near", words: string): Promise<Made> {
 
 /** พิมพ์เอง เคาะทีละแป้นด้วยเครื่องจริง */
 async function handFilm(): Promise<Made> {
-  const [{ glyphs }, model] = await Promise.all([tools(true), loadModel()]);
+  const [{ glyphs }, model] = await Promise.all([tools(FIRST_FACE), loadModel()]);
   const { s, gl } = backstage(model, glyphs);
   const keys: Act[] = [..."Hello!"].map((c) => ({ do: "type", c }));
   keys.push({ do: "enter" }, ...[..."สวัสดี"].map((c): Act => ({ do: "type", c })));

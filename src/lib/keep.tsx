@@ -11,14 +11,22 @@ export const COLORS = [
   { id: "ink", name: "หมึก", first: "#17171a" },
   { id: "paper", name: "กระดาษ", first: "#ffffff" },
 ] as const;
-export type Tones = Record<(typeof COLORS)[number]["id"], string> & { kind: InkKind; night?: boolean };
-export const FIRST_COLORS = Object.fromEntries(COLORS.map((c) => [c.id, c.first])) as Omit<Tones, "kind" | "night">;
+export type Tones = Record<(typeof COLORS)[number]["id"], string> & {
+  kind: InkKind;
+  night?: boolean;
+  /** เลือกสีเครื่องพิมพ์ดีดเอง เปลี่ยนธีมแล้วสีเครื่องอยู่เดิม */
+  own?: boolean;
+};
+export const FIRST_COLORS = Object.fromEntries(COLORS.map((c) => [c.id, c.first])) as Omit<
+  Tones,
+  "kind" | "night" | "own"
+>;
 export const FIRST_TONES: Tones = { ...FIRST_COLORS, kind: "typewriter" };
 
 /** สีที่โหมดมืดเปลี่ยน ตัวเครื่อง หมึก และกระดาษคงเดิม เพราะเป็นของจริงบนโต๊ะ */
 type Shade = Pick<Tones, "screen" | "panel" | "text" | "accent">;
 const NIGHT: Shade = { screen: "#3a3b41", panel: "#222328", text: "#ecebe6", accent: "#d9736d" };
-const shadeOf = ({ screen, panel, text, accent }: Shade): Shade => ({ screen, panel, text, accent });
+export const shadeOf = ({ screen, panel, text, accent }: Shade): Shade => ({ screen, panel, text, accent });
 /** แผงมืดจริงไหม รวมที่เลือกสีเองตอนอยู่โหมดสว่าง ใช้เลือกสีข้อความเตือน */
 export const isDark = (t: Tones) => light(t.panel) < 0.4;
 /** สลับสว่างกับมืด จำสีที่แต่งไว้ของแต่ละฝั่ง สลับกลับมาแล้วยังอยู่ */
@@ -30,7 +38,7 @@ export function flipNight(t: Tones): Tones {
   return { ...t, ...first, ...read<Partial<Shade>>(to, {}), night: !t.night };
 }
 /** สีตั้งต้นของโหมดที่ใช้อยู่ */
-export const resetTones = (t: Tones): Tones => ({ ...t, ...FIRST_COLORS, ...(t.night ? NIGHT : {}) });
+export const resetTones = (t: Tones): Tones => ({ ...t, ...FIRST_COLORS, ...(t.night ? NIGHT : {}), own: false });
 
 export type Seed = Recipe & { id: string; at: number; photo: string; photoKey: string; thumb: string; count: number };
 

@@ -1,4 +1,5 @@
 // บันทึกเสียงทุกจังหวะเป็นไฟล์ให้ตัวฟัง (ear/listen.mjs) ฟังว่าเป็นเสียงอะไร เปิด ?ear=1 เสียงไม่ออกลำโพง
+import { press } from "../scene/keyclick";
 import "../scene/sound";
 import { TypewriterAudio } from "../vendor/platen/audio.js";
 
@@ -51,6 +52,19 @@ export async function record() {
   await a.ctx.close();
   Object.assign(window, { __ear: done });
   return done;
+}
+
+/** พิมพ์แป้นแมคคานิคอลต่อเนื่อง ไว้ให้ตัวฟังบอกว่าเป็นเสียงคีย์บอร์ดไหม */
+export async function recordClicks(seconds = 5, rate = 48_000) {
+  const b = new AudioBuffer({ length: seconds * rate, sampleRate: rate });
+  const out = b.getChannelData(0);
+  const put = (d: Float32Array, at: number) => d.forEach((v, i) => (out[Math.floor(at * rate) + i]! += v * 0.8));
+  for (let i = 0, t = 0.1; t < seconds - 0.4; i++, t += 0.12 + ((i * 7919) % 13) / 130) {
+    const size = i % 9 === 8 ? "big" : "small";
+    put(press(rate, (i % 6) * 613 + 7, "down", size), t);
+    put(press(rate, (i % 6) * 613 + 7, "up", size), t + 0.075 + ((i * 31) % 10) / 400);
+  }
+  await fetch("/api/devshot?name=ear-buttons.wav", { method: "POST", body: wav(b) });
 }
 
 /** ไฟล์เสียงช่องเดียว เลขทศนิยม ไม่บีบ */

@@ -105,6 +105,23 @@ pub fn html(strikes: &[Strike], font: &Font, pitch: Pitch, sheet: &Sheet, fonts:
         let size = size * 100.0;
         write!(out, "@font-face{{font-family:Typist;src:url(\"{url}\"){only};size-adjust:{size:.3}%}}").map_err(bad)?;
     }
+    let loose = font.inset > 0.01;
+    if loose || font.wide_marks {
+        // ฟอนต์ไทยที่กว้างไม่เท่ากัน จัดทีละตัวให้อยู่กลางช่องเหมือนที่ตัววาดวาง เบราว์เซอร์ให้สระบนกว้างศูนย์เสมอ จึงวางชิดซ้ายของช่องตัวเอง
+        let mark = if font.wide_marks { format!("display:inline-block;width:{}px", pitch.cell) } else { String::new() };
+        write!(
+            out,
+            "#p s,#p u{{position:relative;text-decoration:none}}\
+             #p s{{display:inline-block;width:{}px;text-align:center}}#p u{{left:-{:.3}px;{mark}}}",
+            pitch.cell, font.inset
+        )
+        .map_err(bad)?;
+        // ำ ไม่ต้องเลื่อน เบราว์เซอร์แยกวงกลมไปวางบนตัวหน้าให้เอง
+        for (id, g) in font.glyphs.iter().enumerate().filter(|(_, g)| g.shift.abs() > 0.05 && g.ch != 'ำ') {
+            let home = if g.still { -font.inset } else { 0.0 };
+            write!(out, "#p .g{id}{{left:{:.3}px}}", home + g.shift).map_err(bad)?;
+        }
+    }
     shades(&mut out, "#p ").map_err(bad)?;
     out.push_str("</style></head><body><div id=\"p\">");
     for ((top, left), text) in lines(strikes, font, pitch) {
@@ -117,15 +134,33 @@ pub fn html(strikes: &[Strike], font: &Font, pitch: Pitch, sheet: &Sheet, fonts:
                 write!(out, "<b class=f{}>", level(force)).map_err(bad)?;
                 now = Some(level(force));
             }
-            if font.still(c) {
+            let mark = font.still(c);
+            let wrap = match mark {
+                true if loose || font.wide_marks => Some("u"),
+                false if loose && c >= '\u{e00}' => Some("s"),
+                _ => None,
+            };
+            if mark && !font.wide_marks {
                 // สระบนกับวรรณยุกต์ทับช่องก่อนหน้าเสมอ เว้นหนึ่งช่องให้มันทับ จึงตรงที่ของมัน
                 // ตัวคั่นที่มองไม่เห็น (ZWNJ) กันเบราว์เซอร์จับวรรณยุกต์ไปวางใหม่ตามตัวหน้า
-                out.push_str(" \u{200c}");
+                out.push(' ');
+            }
+            if let Some(tag) = wrap {
+                match font.shifted(c).filter(|_| c != 'ำ') {
+                    Some(id) => write!(out, "<{tag} class=g{id}>").map_err(bad)?,
+                    None => write!(out, "<{tag}>").map_err(bad)?,
+                }
+            }
+            if mark {
+                out.push('\u{200c}');
             }
             match c {
                 '&' => out.push_str("&amp;"),
                 '<' => out.push_str("&lt;"),
                 c => out.push(c),
+            }
+            if let Some(tag) = wrap {
+                write!(out, "</{tag}>").map_err(bad)?;
             }
         }
         out.push_str("</b></i>");

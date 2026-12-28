@@ -6,7 +6,8 @@ import { addSeed, newest, newSeed, onOther, putBack, read, readSeeds, type Seed,
 import { t } from "../lib/lang";
 import { countFor, type LevelId } from "../lib/level";
 import { place, sheetOf } from "../lib/paper";
-import { hasThai, idOf, type Recipe, recipeOf, same, START } from "../lib/recipe";
+import { faceOf } from "../lib/faces";
+import { idOf, type Recipe, recipeOf, same, START } from "../lib/recipe";
 import { guidedWork, keepGuided, keepWork, lastWork, takeWorks, type Work } from "../lib/vault";
 import { loadGlyphs } from "./glyphs";
 import { type Art, openPhoto, type Photo, thumbOf, useArt } from "./useArt";
@@ -33,7 +34,7 @@ export function useStudio() {
   const [epoch, setEpoch] = useState(0);
 
   useEffect(() => {
-    loadGlyphs(false).then(setGlyphs, (e: Error) => setError(`${t("เปิดตัววาดไม่ได้")} ${t(e.message)}`));
+    loadGlyphs(null).then(setGlyphs, (e: Error) => setError(`${t("เปิดตัววาดไม่ได้")} ${t(e.message)}`));
   }, [setError]);
 
   // อีกแท็บวาดหรือล้าง รายการ seed ในแท็บนี้ตามไปด้วย
@@ -44,7 +45,7 @@ export function useStudio() {
   const show = useCallback(
     async (w: Work) => {
       const [ph, r] = [await openPhoto(w.file), recipeOf(w.recipe)];
-      const set = await loadGlyphs(hasThai(r.letters));
+      const set = await loadGlyphs(faceOf(r.letters));
       const sheet = sheetOf(r.paper, ph.bitmap);
       setPhoto(ph);
       setRecipe(r);

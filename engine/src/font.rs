@@ -7,6 +7,10 @@ pub const KEYS: std::ops::RangeInclusive<char> = '!'..='~';
 /// ตัวอักษรไทยทุกตัวบนแป้นเกษมณี ต่อท้ายตัวอังกฤษ เลขของตัวอังกฤษจึงเท่าเดิมเสมอ
 pub const THAI: [std::ops::RangeInclusive<char>; 4] =
     ['\u{e01}'..='\u{e3a}', '\u{e3f}'..='\u{e3f}', '\u{e40}'..='\u{e4d}', '\u{e50}'..='\u{e59}'];
+/// สระบน สระล่าง และวรรณยุกต์ แป้นที่เคาะแล้วแคร่ไม่เลื่อน ดูจากตัวอักษร เพราะบางฟอนต์ให้พวกนี้กว้างเต็มช่อง
+const fn is_mark(ch: char) -> bool {
+    matches!(ch, '\u{e31}' | '\u{e34}'..='\u{e3a}' | '\u{e47}'..='\u{e4d}')
+}
 /// ซอยหนึ่งพิกเซลเป็นกี่เส้น ใช้คำนวณขอบตัวอักษรให้เรียบ
 const SUB: usize = 8;
 
@@ -23,6 +27,8 @@ pub struct Glyph {
     pub ch: char,
     /// แป้นที่เคาะแล้วแคร่ไม่เลื่อน สระบน สระล่าง และวรรณยุกต์
     pub still: bool,
+    /// ตัวที่ล้นช่องถูกเลื่อนเข้ามากี่พิกเซล ศูนย์คือไม่ได้เลื่อน
+    pub shift: f32,
     /// เส้นขอบแบบ SVG หน่วยเดียวกับพิกเซลที่ใช้วาด จุดเริ่มอยู่มุมซ้ายบนของช่อง
     pub path: String,
     pub dots: Vec<Dot>,
@@ -41,6 +47,10 @@ pub struct Font {
     pub em: f32,
     /// ฟอนต์ไทยต้องใหญ่กว่าฟอนต์อังกฤษกี่เท่าถึงกว้างหนึ่งช่องเท่ากัน ไม่มีคือไม่ได้เปิดฟอนต์ไทย
     pub thai: Option<f32>,
+    /// ตัวไทยกว้างไม่เท่ากัน ตัวแคบอยู่กลางช่อง สระบนกับวรรณยุกต์จึงถอยจากขอบช่องเข้ามาเท่านี้พิกเซล ศูนย์คือกว้างเต็มช่องทุกตัว
+    pub inset: f32,
+    /// ฟอนต์นี้ให้สระบนกับวรรณยุกต์กว้างเต็มช่องในตัวเอง ไม่ได้วาดไว้หลังเส้นเริ่มให้ทับตัวก่อนหน้า
+    pub wide_marks: bool,
     /// เบราว์เซอร์วางเส้นฐานห่างกลางบรรทัดเท่านี้
     pub middle: f32,
     /// ระยะจากขอบบนของช่องถึงเส้นฐาน
@@ -53,6 +63,8 @@ pub struct Font {
 
 struct Pen {
     scale: f32,
+    /// บีบแนวนอนเท่านี้ ใช้กับตัวที่กว้างกว่าช่อง ปกติคือ 1
+    thin: f32,
     base: f32,
     /// เลื่อนไปทางขวาเท่านี้ ฟอนต์วาดสระบนไว้หลังเส้นเริ่ม เพราะตั้งใจให้ทับตัวก่อนหน้า
     left: f32,
@@ -64,7 +76,7 @@ struct Pen {
 
 impl Pen {
     fn map(&self, x: f32, y: f32) -> (f32, f32) {
-        (self.left + x * self.scale, self.base - y * self.scale)
+        (self.left + x * self.scale * self.thin, self.base - y * self.scale)
     }
     fn line(&mut self, to: (f32, f32)) {
         self.lines.push([self.at.0, self.at.1, to.0, to.1]);
@@ -160,17 +172,25 @@ fn span(row: &mut [f32], from: f32, to: f32, weight: f32) {
 struct Source<'a> {
     face: Face<'a>,
     scale: f32,
+    /// ความกว้างของช่องที่ตัวนี้จะไปอยู่ เป็นพิกเซล
+    cell: f32,
+    /// ตัวฐานทั่วไปกว้างเท่านี้พิกเซล สระบนกับวรรณยุกต์เกาะขอบขวาของมัน
+    usual: f32,
 }
 
 impl<'a> Source<'a> {
-    fn open(data: &'a [u8], cell: f32) -> Result<Self, String> {
+    /// `letters` คือตัวที่จะใช้จากฟอนต์นี้ ตัวกว้างสุดพอดีช่อง ฟอนต์ที่กว้างเท่ากันทุกตัวจึงเต็มช่องทุกตัว
+    /// `usual` คือตัวฐานที่กว้างแบบทั่วไปของฟอนต์
+    fn open(data: &'a [u8], cell: f32, letters: impl Iterator<Item = char>, usual: char) -> Result<Self, String> {
         let face = Face::parse(data, 0).map_err(|e| format!("อ่านไฟล์ฟอนต์ไม่ได้ {e}"))?;
-        let id = face.glyph_index('M').ok_or("ฟอนต์ไม่มีตัว M")?;
-        let advance = f32::from(face.glyph_hor_advance(id).ok_or("ฟอนต์ไม่บอกความกว้างตัวอักษร")?);
-        if advance <= 0.0 || !cell.is_finite() || cell <= 0.0 {
+        let wide = |ch| face.glyph_hor_advance(face.glyph_index(ch)?).map(f32::from);
+        let widest = letters.filter_map(wide).fold(0.0, f32::max);
+        if widest <= 0.0 || !cell.is_finite() || cell <= 0.0 {
             return Err("ความกว้างตัวอักษรต้องมากกว่าศูนย์".into());
         }
-        Ok(Self { face, scale: cell / advance })
+        let scale = cell / widest;
+        let usual = wide(usual).ok_or_else(|| format!("ฟอนต์ไม่มีตัว {usual}"))? * scale;
+        Ok(Self { face, scale, cell, usual })
     }
     fn em(&self) -> f32 {
         self.scale * f32::from(self.face.units_per_em())
@@ -178,9 +198,25 @@ impl<'a> Source<'a> {
     fn find(&self, ch: char) -> Result<Found<'_, 'a>, String> {
         let id = self.face.glyph_index(ch).ok_or_else(|| format!("ฟอนต์ไม่มีตัว {ch}"))?;
         let bb = self.face.glyph_bounding_box(id).ok_or_else(|| format!("ตัว {ch} ไม่มีเส้น"))?;
-        let still = self.face.glyph_hor_advance(id) == Some(0);
+        let wide = f32::from(self.face.glyph_hor_advance(id).unwrap_or(0)) * self.scale;
+        let still = is_mark(ch);
+        // บางฟอนต์ให้สระบนกว้างหนึ่งหน่วยแทนศูนย์
+        let narrow = still && wide < self.cell * 0.05;
+        // ตัวแคบอยู่กลางช่อง สระบนกับวรรณยุกต์อยู่ตรงขอบขวาของตัวฐานที่อยู่กลางช่องเหมือนกัน
+        let left = if narrow { f32::midpoint(self.cell, self.usual) } else { (self.cell - wide) / 2.0 };
+        let (thin, left, shift) = self.keep_in(ch, left, [bb.x_min, bb.x_max].map(|x| f32::from(x) * self.scale));
         let [top, bottom] = [bb.y_max, bb.y_min].map(|y| f32::from(y) * self.scale);
-        Ok(Found { from: self, ch, id, still, top, bottom })
+        Ok(Found { from: self, ch, id, still, narrow, thin, shift, left, top, bottom })
+    }
+    /// ตัวไทยที่หมึกล้นช่องต้องเลื่อนเข้ามา กว้างกว่าช่องต้องบีบ ไม่งั้นโดนตัดตอนทำตราปั๊ม ได้ค่าบีบ จุดเริ่ม และระยะที่เลื่อน
+    fn keep_in(&self, ch: char, left: f32, [from, to]: [f32; 2]) -> (f32, f32, f32) {
+        let (wide, slack) = (to - from, self.cell * 0.002);
+        if ch < '\u{e00}' || (left + from >= -slack && left + to <= self.cell + slack) {
+            return (1.0, left, 0.0);
+        }
+        let thin = (self.cell / wide).min(1.0);
+        let new = left.clamp(-from * thin, (self.cell - to * thin).max(-from * thin));
+        (thin, new, new - left)
     }
 }
 
@@ -189,6 +225,12 @@ struct Found<'s, 'a> {
     ch: char,
     id: GlyphId,
     still: bool,
+    /// สระบนหรือวรรณยุกต์ที่กว้างศูนย์ วาดไว้หลังเส้นเริ่ม
+    narrow: bool,
+    thin: f32,
+    shift: f32,
+    /// จุดเริ่มของตัวนี้ห่างจากขอบซ้ายของช่องกี่พิกเซล
+    left: f32,
     top: f32,
     bottom: f32,
 }
@@ -198,16 +240,21 @@ impl Font {
     pub fn still(&self, ch: char) -> bool {
         self.glyphs.iter().any(|g| g.still && g.ch == ch)
     }
+    /// เลขของตัวที่ถูกเลื่อนเข้าช่อง
+    pub fn shifted(&self, ch: char) -> Option<usize> {
+        self.glyphs.iter().position(|g| g.ch == ch && g.shift.abs() > 0.05)
+    }
     /// `cell` คือความกว้างหนึ่งช่องพิมพ์เป็นพิกเซล มี `thai` แล้วได้ตัวไทยต่อท้าย ช่องพิมพ์สูงขึ้นให้พอดีวรรณยุกต์
     pub fn load(data: &[u8], thai: Option<&[u8]>, cell: f32) -> Result<Self, String> {
-        let main = Source::open(data, cell)?;
-        let thai = thai.map(|d| Source::open(d, cell)).transpose()?;
+        let main = Source::open(data, cell, KEYS, 'M')?;
+        let thai = thai.map(|d| Source::open(d, cell, THAI.into_iter().flatten(), 'ก')).transpose()?;
         let mut raw = KEYS.map(|ch| main.find(ch)).collect::<Result<Vec<_>, _>>()?;
         if let Some(thai) = &thai {
             for ch in THAI.into_iter().flatten() {
                 raw.push(thai.find(ch)?);
             }
         }
+        let wide_marks = raw.iter().any(|g| g.still && !g.narrow);
         let base = raw.iter().map(|g| g.top).fold(0.0, f32::max).ceil();
         let bottom = raw.iter().map(|g| g.bottom).fold(0.0, f32::min);
         let tile_w = cell.ceil() as usize;
@@ -216,11 +263,11 @@ impl Font {
         let glyphs = raw
             .into_iter()
             .map(|g| {
-                let left = if g.still { cell } else { 0.0 };
                 let mut pen = Pen {
                     scale: g.from.scale,
+                    thin: g.thin,
                     base,
-                    left,
+                    left: g.left,
                     path: String::new(),
                     lines: Vec::new(),
                     start: (0.0, 0.0),
@@ -240,11 +287,12 @@ impl Font {
                     let (x, y) = (usize::from(d.dx), usize::from(d.dy));
                     tile[y * row + x / 4][x % 4] = d.ink;
                 }
-                Glyph { ch: g.ch, still: g.still, path: pen.path, dots, tile, mass }
+                Glyph { ch: g.ch, still: g.still, shift: g.shift, path: pen.path, dots, tile, mass }
             })
             .collect();
         let middle = (f32::from(main.face.ascender()) + f32::from(main.face.descender())) * main.scale / 2.0;
+        let inset = thai.as_ref().map_or(0.0, |t| (cell - t.usual) / 2.0);
         let thai = thai.map(|t| t.em() / main.em());
-        Ok(Self { glyphs, cell, em: main.em(), thai, middle, base, tile_w, tile_h, row })
+        Ok(Self { glyphs, cell, em: main.em(), thai, inset, wide_marks, middle, base, tile_w, tile_h, row })
     }
 }

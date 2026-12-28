@@ -121,6 +121,16 @@ export function sheetOf(p: Paper, photo?: { width: number; height: number } | nu
 
 export type Place = { box: [number, number, number, number]; img: [number, number, number, number] };
 
+/** ส่วนของรูปที่อยู่ในกรอบ ซ้าย บน กว้าง สูง คิดเป็นสัดส่วนของรูปเต็ม */
+export type Part = [number, number, number, number];
+export const WHOLE: Part = [0, 0, 1, 1];
+export const partOf = ({ box, img }: Place): Part => [
+  (box[0] - img[0]) / img[2],
+  (box[1] - img[1]) / img[3],
+  box[2] / img[2],
+  box[3] / img[3],
+];
+
 /** กรอบที่รูปอยู่บนกระดาษ กับตำแหน่งรูปเต็มที่วางใต้กรอบนั้น */
 export function place(sheet: Sheet, crop: Crop, photo: { width: number; height: number }): Place {
   const m = Math.round(clamp(crop.margin, 0, Math.max(0, Math.min(...sheet.mm) / 2 - 15)) * sheet.perMm);

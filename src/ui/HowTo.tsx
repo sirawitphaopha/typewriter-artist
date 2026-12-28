@@ -135,7 +135,7 @@ export function Tip({ hover, thai }: { hover: NonNullable<Hover>; thai: boolean 
   return (
     <p
       data-tip
-      className="pointer-events-none absolute z-10 flex items-center gap-3 rounded-lg border border-line bg-panel/95 px-2.5 py-1 whitespace-nowrap shadow-md"
+      className="pointer-events-none absolute z-10 flex items-center gap-3 rounded-lg border border-line bg-panel px-2.5 py-1 whitespace-nowrap shadow-md"
       style={{
         left: x,
         top: y,

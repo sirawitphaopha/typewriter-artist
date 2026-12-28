@@ -1,46 +1,47 @@
 // เลือกหมึก ทุกปุ่มเป็นหมึกจริงที่วาดด้วยตัวเดียวกับบนกระดาษ
-import { useEffect, useRef } from "react";
-import { FINE, type Glyphs, INK_COLORS, INK_KINDS, makeStamps, write } from "../lib/ink";
-import type { InkKind } from "../lib/inkmaker";
+import { useEffect, useState } from "react";
+import { faceOf, FIRST_FACE } from "../lib/faces";
+import { type Glyphs, INK_COLORS, INK_KINDS } from "../lib/ink";
 import type { Tones } from "../lib/keep";
 import { t } from "../lib/lang";
-import { useMoulds } from "./useMoulds";
+import type { Letters } from "../lib/recipe";
+import { Pick } from "./bits";
+import { loadGlyphs } from "./glyphs";
+import { Sample } from "./Sample";
 
-/** ตัวอย่างหมึกบนกระดาษสีที่ใช้อยู่ */
-function Sample({ glyphs, kind, color, paper, text, w, h, scale }: SampleProps) {
-  const el = useRef<HTMLCanvasElement>(null);
-  const moulds = useMoulds(glyphs, kind, FINE);
+/** คำตัวอย่างของแต่ละภาษา คำยาวใช้กับแบบหมึก คำสั้นใช้กับสี */
+const WORDS = [
+  { id: "th", name: "ไทย", long: "ที่นี่", short: "กข", none: "ภาพนี้ยังไม่ใช้ตัวไทย เลือกได้ที่หัวข้อตัวอักษร" },
+  { id: "en", name: "อังกฤษ", long: "Rag&", short: "Mg", none: "ภาพนี้ยังไม่ใช้ตัวอังกฤษ เลือกได้ที่หัวข้อตัวอักษร" },
+] as const;
+
+type Props = { letters: Letters; tones: Tones; set: (t: Partial<Tones>) => void };
+export function InkPick({ letters, tones, set }: Props) {
+  const { script } = letters;
+  const [lang, setLang] = useState<"th" | "en">(script === "en" ? "en" : "th");
+  const [glyphs, setGlyphs] = useState<Glyphs | null>(null);
+  const face = lang === "th" ? (faceOf(letters) ?? FIRST_FACE) : null;
   useEffect(() => {
-    const c = el.current;
-    const ctx = c?.getContext("2d");
-    if (!c || !ctx) return;
-    const r = devicePixelRatio;
-    [c.width, c.height] = [Math.round(w * r), Math.round(h * r)];
-    ctx.fillStyle = paper;
-    ctx.fillRect(0, 0, c.width, c.height);
-    const k = scale * r;
-    // เลื่อนทั้งผืนไปกึ่งกลาง ไม่ใช้เลขตำแหน่งติดลบ
-    ctx.translate((c.width - text.length * 10 * k) / 2, (c.height - glyphs.tileH * k) / 2);
-    if (moulds || kind === "digital") write(ctx, makeStamps(glyphs, k, color, moulds), text);
-  }, [glyphs, kind, color, moulds, paper, text, w, h, scale]);
-  return <canvas ref={el} style={{ width: w, height: h }} className="max-w-full" aria-hidden />;
-}
-type SampleProps = {
-  glyphs: Glyphs;
-  kind: InkKind;
-  color: string;
-  paper: string;
-  text: string;
-  w: number;
-  h: number;
-  scale: number;
-};
-
-type Props = { glyphs: Glyphs | null; tones: Tones; set: (t: Partial<Tones>) => void };
-export function InkPick({ glyphs, tones, set }: Props) {
+    let live = true;
+    loadGlyphs(face).then(
+      (g) => live && setGlyphs(g),
+      () => undefined, // โหลดฟอนต์ไม่ได้ ตัววาดบอกข้อผิดพลาดเองอยู่แล้ว
+    );
+    return () => {
+      live = false;
+    };
+  }, [face]);
   if (!glyphs) return null;
+  const word = WORDS.find((w) => w.id === lang)!;
   return (
     <>
+      <Pick
+        label={t("ตัวอย่างหมึกเป็นภาษา")}
+        value={lang}
+        items={WORDS.map((w) => ({ ...w, name: t(w.name) }))}
+        onChange={setLang}
+      />
+      {script !== "mix" && script !== lang && <p className="text-soft">{t(word.none)}</p>}
       <div role="group" aria-label={t("แบบหมึก")} className="grid grid-cols-2 gap-2">
         {INK_KINDS.map((k) => (
           <button
@@ -57,7 +58,7 @@ export function InkPick({ glyphs, tones, set }: Props) {
               kind={k.id}
               color={tones.ink}
               paper={tones.paper}
-              text="Rag&"
+              text={word.long}
               w={128}
               h={52}
               scale={3}
@@ -81,7 +82,7 @@ export function InkPick({ glyphs, tones, set }: Props) {
               kind={tones.kind}
               color={c.hex}
               paper={tones.paper}
-              text="Mg"
+              text={word.short}
               w={58}
               h={36}
               scale={2.4}

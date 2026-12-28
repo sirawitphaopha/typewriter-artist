@@ -82,3 +82,6 @@ export async function drawn() {
 }
 export const strikes = () =>
   (stage() as unknown as { work: { raw: Uint16Array; order: Uint32Array; sheet: { w: number; h: number } } }).work;
+/** พื้นทึบ มองไม่เห็นของข้างหลัง */
+export const solid = (e: Element) =>
+  /^rgb\(|^#|^oklab\([^/]*\)$|^color\([^/]*\)$/.test(getComputedStyle(e).backgroundColor);

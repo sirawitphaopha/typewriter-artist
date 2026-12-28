@@ -7,7 +7,8 @@ import { H, lighthouse, W } from "../explain/lighthouse";
 import { type Glyphs, makeStamps, parseGlyphs, type Stamps, stamp } from "../lib/ink";
 import type { Curve } from "../lib/level";
 import { CELL, type Sheet } from "../lib/paper";
-import { hasThai, knobsOf, openKeys, type Recipe, START, CRISP } from "../lib/recipe";
+import { faceOf, type Thai } from "../lib/faces";
+import { knobsOf, openKeys, type Recipe, START, CRISP } from "../lib/recipe";
 
 export { ease, H, INK, part, RED, say, sheet, W };
 export const PALE = "#e6e6ea";
@@ -33,9 +34,9 @@ export const photo = (() => {
 const rgba = () => sheetData(photo);
 export const sheetData = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
 
-const sets = new Map<boolean, Promise<{ glyphs: Glyphs; stamps: Stamps }>>();
+const sets = new Map<Thai, Promise<{ glyphs: Glyphs; stamps: Stamps }>>();
 /** ตราปั๊มพร้อมใช้ `thai` คือชุดที่มีตัวไทยด้วย */
-export function tools(thai = false) {
+export function tools(thai: Thai = null) {
   let set = sets.get(thai);
   if (!set) {
     set = engine.glyphs(CELL, thai).then((text) => {
@@ -70,7 +71,7 @@ export function draw(c: Change = {}): Promise<Drawn> {
   const r = recipe(c);
   const key = JSON.stringify(r);
   const run = async () => {
-    const thai = hasThai(r.letters);
+    const thai = faceOf(r.letters);
     const { stamps } = await tools(thai);
     const job = {
       rgba: rgba(),
@@ -200,7 +201,7 @@ export async function sized(fine: number): Promise<HTMLCanvasElement> {
     sheet: [w, h, 0, 0, w, h],
     knobs: knobsOf(r, SHEET),
     paint: new Uint8Array(),
-    thai: false,
+    thai: null,
     keys: openKeys(r.letters),
     seed: r.seed,
   };

@@ -3,15 +3,17 @@ import { engine } from "../engine/client";
 import { loadGlyphs } from "../ui/glyphs";
 import { sheetOf } from "../lib/paper";
 import { knobsOf, openKeys, START } from "../lib/recipe";
+import { FIRST_TONES } from "../lib/keep";
+import { film } from "../ui/Making";
 import { Tiles } from "../ui/tiles";
 import { close, crop, open, type Test } from "./steps";
-import { all, button, dialog, drawn, give, must, photo, press, strikes, text, until, wait } from "./tools";
+import { all, button, dialog, drawn, give, must, photo, press, stage, strikes, text, until, wait } from "./tools";
 import { none } from "./words";
 
 const kinds = ["PNG", "JPEG", "WebP", "SVG", "HTML"];
 /** ภาพสมมติตัวจิ๋วเต็ม A4 หนึ่งแสนห้าหมื่นครั้ง */
 async function crowd(count = 150_000) {
-  const glyphs = await loadGlyphs(false);
+  const glyphs = await loadGlyphs(null);
   const sheet = sheetOf({ ...START.paper, cpi: 30 });
   const raw = new Uint16Array(count * 4);
   for (let i = 0; i < count; i++)
@@ -48,9 +50,11 @@ export const view: Test[] = [
     },
   ],
   [
-    "กำลังวาดมีฉากตัวอักษรค่อย ๆ ผุดขึ้นบนหน้าจอแสดงผล เสร็จแล้วหายไป",
+    "กำลังวาดมีฉากตัวอักษรค่อย ๆ ผุดขึ้นบนหน้าจอแสดงผล มองไม่เห็นเครื่องข้างหลังและเครื่องหยุดพัก เสร็จแล้วหายไป",
     async () => {
       give(await photo(900, 1200, "ฉาก.png"));
+      const old = await until(() => stage(), "เครื่องพิมพ์ดีด", 8000);
+      [old.at, old.speed, old.playing] = [0, 200, true];
       await crop();
       const c = await until(() => document.querySelector<HTMLCanvasElement>("[data-making] canvas"), "ฉาก", 8000);
       const dark = () => {
@@ -59,15 +63,59 @@ export const view: Test[] = [
         for (let i = 0; i < d.length; i += 4) if (d[i]! < 140) n++;
         return n;
       };
-      const say = () => document.querySelector("[data-making] p:last-child")?.textContent ?? "";
+      const say = () => document.querySelector("[data-making] p:nth-of-type(2)")?.textContent ?? "";
       must(/เตรียมรูป|\d+%|เลือกไปแล้ว [1-9]/.test(say()), `ใต้ฉากต้องบอกว่าถึงไหน ได้ ${say()}`);
       must(!text().includes("กำลังวาด 0"), "ปุ่มวาดห้ามขึ้นว่าวาดไป 0 ตัว");
+      const back = getComputedStyle(document.querySelector("[data-making]")!);
+      must(
+        /^rgb\(|^#|^oklab\([^/]*\)$|^color\([^/]*\)$/.test(back.backgroundColor),
+        `พื้นต้องทึบ ได้ ${back.backgroundColor}`,
+      );
+      const since = [document.querySelector("[data-making]")!, document.querySelector("aside")!];
+      must(
+        since.every((e) => /ผ่านไป \d+ วินาที/.test((e as HTMLElement).innerText)),
+        "ต้องบอกเวลาที่ผ่านไปทั้งบนฉากและเหนือปุ่ม",
+      );
+      const typed = old.at;
       await until(() => dark() > 60, "ตัวอักษรแรก", 5000);
+      if (c.isConnected) must(old.playing && old.at === typed, `เครื่องข้างหลังต้องหยุดพัก พิมพ์ไป ${old.at - typed} ครั้ง`);
       const n = dark();
       await wait(500);
       if (c.isConnected) must(dark() > n, "ตัวอักษรต้องเพิ่มขึ้นเรื่อย ๆ");
       await drawn();
       must(!document.querySelector("[data-making]"), "วาดเสร็จแล้วฉากต้องหาย");
+    },
+  ],
+  [
+    "ภาพที่วาดนาน ฉากระหว่างวาดไม่มีช่วงกระดาษว่าง ตัวอักษรยังตกลงมาเรื่อย ๆ",
+    async () => {
+      const box = document.createElement("div");
+      box.style.cssText = "position:fixed;left:0;top:0;width:700px;height:700px;opacity:0;pointer-events:none";
+      const c = box.appendChild(document.createElement("canvas"));
+      document.body.append(box);
+      const file = await photo(900, 1200);
+      const bitmap = await createImageBitmap(file);
+      const one = { bitmap, name: "", key: "", url: "", file };
+      let now = 0;
+      const stop = film(c, box, { photo: one, recipe: START, tones: FIRST_TONES }, await loadGlyphs(null), () => now);
+      const dark = () => {
+        const d = c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+        return d.reduce((n, v, i) => n + (i % 4 === 0 && v < 140 ? 1 : 0), 0);
+      };
+      const shots: string[] = [];
+      let last = 0;
+      for (const s of [0.1, 1, 4, 8, 9.9, 10.2, 11, 20.1, 45]) {
+        now = s * 1000;
+        await wait(60);
+        const n = dark();
+        must(n > 60, `วินาทีที่ ${s} กระดาษว่าง`);
+        must(n > last * 0.95, `วินาทีที่ ${s} รูปหายไป จาก ${last} เหลือ ${n}`);
+        last = n;
+        shots.push(c.toDataURL());
+      }
+      stop();
+      box.remove();
+      must(new Set(shots).size === shots.length, "ทุกจังหวะต้องยังขยับ");
     },
   ],
   [
@@ -84,7 +132,7 @@ export const view: Test[] = [
         paint: new Uint8Array(),
         keys: openKeys(START.letters),
         seed,
-        thai: false,
+        thai: null,
       });
       const seen: number[] = [];
       const skipped: number[] = [];
