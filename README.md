@@ -4,7 +4,7 @@
 
 **[Try it in your browser](https://sirawitphaopha.github.io/typewriter-artist/)**: drop in a photo and watch a 3D typewriter type it. Your photo stays on your computer.
 
-Made by **Sirawit Phaopha** | Version 0.2.2
+Made by **Sirawit Phaopha** | Version 0.2.3
 
 Give it one picture. It redraws that picture using nothing but typewriter characters, then a 3D typewriter types the whole thing in front of you, one strike at a time. There is no line-by-line ASCII grid here: each letter goes exactly where the picture needs it, upright, all the same size, and dark areas are built the way a typist builds them, by striking over the same spot again.
 
@@ -26,8 +26,8 @@ The lighthouse was drawn in code for this project, so no one else's picture is u
 
 - **English, Thai, or both.** 94 English characters, 83 Thai ones from the Kedmanee keyboard, or a mix. Switch off any you do not want
 - **You choose how close it gets**, from a loose sketch to the best match it can reach
-- **Fix the photo first.** Crop it, make one color lighter or darker, adjust shadows and highlights, or brush over a single spot
-- **Any paper.** A5, A4, A3, square, the shape of your photo, or your own size, with six letter sizes
+- **Fix the photo first.** Crop it, then develop it the way you would in a photo editor: whites and blacks, a tone curve, eight color sliders, texture, clarity, dehaze, vignette, or a brush for a single spot. New pictures start soft like a black-and-white photo, and the crisp line-art look is one click away
+- **Any paper.** A5, A4, A3, square, the shape of your photo, or your own size, with seven letter sizes or your own
 - **Four inks.** Typewriter ribbon, laser toner, pen, or flat digital
 - **A typewriter that works like one.** 2,730 parts modeled in Blender, with the typebars, carriage, ribbon and gears moving, and the sound to go with them
 - **Type on it yourself.** Press a key on your keyboard and the machine types it. Or work it with the mouse: left click a key for the lower character, right click for the upper one, pull the return lever, turn the knobs, slide the carriage. *How to use* in the app shows every part

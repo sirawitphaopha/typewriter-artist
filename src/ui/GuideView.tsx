@@ -1,5 +1,5 @@
 // หน้าใบคำสั่งพิมพ์ ติ๊กทีละบรรทัด จำไว้ให้ พิมพ์ลงกระดาษหรือเก็บเป็นไฟล์ได้
-import { ArrowDown, ArrowUp, BookOpen, Check, FileText, FileType, Printer, Settings2 } from "lucide-react";
+import { ArrowDown, ArrowUp, BookOpen, Check, FileText, FileType, Keyboard, Printer, Settings2 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import {
@@ -9,6 +9,7 @@ import {
   hours,
   type Line,
   makeGuide,
+  type Marks,
   passHow,
   passName,
   spaces,
@@ -18,7 +19,7 @@ import {
   wordy,
 } from "../lib/guide";
 import { type Glyphs, makeStamps, stamp } from "../lib/ink";
-import { read, type Tones, write } from "../lib/keep";
+import { newest, onOther, read, type Tones, write } from "../lib/keep";
 import { t } from "../lib/lang";
 import { alone } from "../lib/letters";
 import { CELL } from "../lib/paper";
@@ -32,7 +33,7 @@ const Times = ({ n }: { n: number }) => (n > 1 ? <b className="font-sans text-[1
 const Light = ({ on }: { on: boolean }) =>
   on ? <small className="font-sans text-[12px] text-accent">{t("เบา")}</small> : null;
 
-function Step({ k }: { k: Token }) {
+function Step({ k, marks }: { k: Token; marks: Marks }) {
   if (k.t === "space")
     return (
       <span className={`${chip} rounded-full font-sans text-[13px] text-soft`}>
@@ -43,7 +44,7 @@ function Step({ k }: { k: Token }) {
     return (
       <span className={`${chip} border-dashed`}>
         <Times n={k.times} />
-        {stacked(k.hits).map((h, i) => (
+        {stacked(k.hits, marks).map((h, i) => (
           <span key={`${h.c}${i ? "over" : "under"}`} className="inline-flex items-center gap-1">
             {h.before && <i className="text-[13px] text-soft not-italic">{h.before}</i>}
             <Light on={h.light} />
@@ -63,7 +64,7 @@ function Step({ k }: { k: Token }) {
           // eslint-disable-next-line react/no-array-index-key
           <span key={i}>
             {i > 0 && <span className="text-[13px] text-soft">{GAP}</span>}
-            {spell(part)}
+            {spell(part, marks)}
           </span>
         ))}
       </span>
@@ -71,7 +72,8 @@ function Step({ k }: { k: Token }) {
   );
 }
 
-function Row({ line, done, now, flip }: { line: Line; done: boolean; now: boolean; flip: () => void }) {
+type RowProps = { line: Line; marks: Marks; done: boolean; now: boolean; flip: () => void };
+function Row({ line, marks, done, now, flip }: RowProps) {
   return (
     <li>
       <button
@@ -92,7 +94,7 @@ function Row({ line, done, now, flip }: { line: Line; done: boolean; now: boolea
         <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1.5 font-mono text-[16px] leading-6">
           {line.tokens.map((k, i) => (
             // eslint-disable-next-line react/no-array-index-key
-            <Step key={i} k={k} />
+            <Step key={i} k={k} marks={marks} />
           ))}
         </span>
       </button>
@@ -134,19 +136,28 @@ export const readProgress = () => read<Progress | null>("guide-now", null);
 type Props = { art: Art; count: number; tones: Tones; onTick: () => void; onClose: () => void };
 export function GuideView({ art, count, tones, onTick, onClose }: Props) {
   const { glyphs } = art;
-  const [work, setWork] = useState<{ order: Uint32Array; guide: Guide } | null>(null);
+  const [order, setOrder] = useState<{ raw: Uint16Array; order: Uint32Array } | null>(null);
+  const [marks, setMarks] = useState<Marks>(() => (read<Marks>("thai-marks", "back") === "here" ? "here" : "back"));
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
     const raw = art.raw.slice(0, count * 4);
     engine.order(raw, CELL, art.sheet.lineExact, "real").then(
-      (order) => live && setWork({ order, guide: makeGuide(raw, order, art.sheet, art.recipe.paper, art.photo.name) }),
+      (order) => live && setOrder({ raw, order }),
       (e: Error) => live && setError(`${t("ทำใบคำสั่งไม่ได้")} ${e.message}`),
     );
     return () => {
       live = false;
     };
   }, [art, count]);
+  const guide = useMemo(
+    () => order && makeGuide({ ...order, sheet: art.sheet, paper: art.recipe.paper, title: art.photo.name, marks }),
+    [order, art, marks],
+  );
+  const pick = (m: Marks) => {
+    setMarks(m);
+    write("thai-marks", m);
+  };
   return (
     <Sheet title={t("ใบคำสั่งพิมพ์กับเครื่องจริง")} wide="full" onClose={onClose}>
       {error && (
@@ -154,14 +165,42 @@ export function GuideView({ art, count, tones, onTick, onClose }: Props) {
           {error}
         </p>
       )}
-      {work && <Steps {...work} {...{ art, glyphs, tones, onTick }} />}
+      {guide?.thai && <WhichMachine marks={marks} pick={pick} />}
+      {order && guide && <Steps order={order.order} {...{ guide, art, glyphs, tones, onTick }} />}
     </Sheet>
+  );
+}
+
+const MARKS: { id: Marks; name: string }[] = [
+  { id: "back", name: "ลงบน ก" },
+  { id: "here", name: "ลงช่องถัดไป" },
+];
+/** เครื่องไทยมีสองแบบ ใบคำสั่งต้องตรงกับเครื่อง ไม่งั้นสระกับวรรณยุกต์เลื่อนไปหนึ่งช่องทั้งแผ่น */
+function WhichMachine({ marks, pick }: { marks: Marks; pick: (m: Marks) => void }) {
+  return (
+    <div data-marks className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-tint px-5 py-2.5">
+      <Keyboard size={18} className="shrink-0" />
+      <span>{t("ลองเครื่องก่อน เคาะ ก แล้วเคาะไม้โท ไม้โทลงตรงไหน")}</span>
+      <span role="group" aria-label={t("ไม้โทลงตรงไหน")} className="flex gap-2">
+        {MARKS.map((m) => (
+          <button key={m.id} type="button" className="btn" aria-pressed={marks === m.id} onClick={() => pick(m.id)}>
+            {t(m.name)}
+          </button>
+        ))}
+      </span>
+    </div>
   );
 }
 
 function Steps({ order, guide, art, glyphs, tones, onTick }: Sketch & { guide: Guide; onTick: () => void }) {
   const key = `guide:${guide.id}`;
   const [done, setDone] = useState<Set<number>>(() => new Set(read<number[]>(key, [])));
+  /** ติ๊กล่าสุดของใบนี้ อีกแท็บอาจติ๊กเพิ่มไว้แล้ว */
+  const ticks = useCallback(
+    (mine: Set<number>) => new Set(newest(key, [...mine], () => read<number[]>(key, []))),
+    [key],
+  );
+  useEffect(() => onOther(key, () => setDone(ticks)), [key, ticks]);
   const list = useRef<HTMLDivElement>(null);
   /** กำลังทำใบ A4 อยู่ pdf คือชื่อไฟล์ที่จะเสนอให้ */
   const [paper, setPaper] = useState<{ picture: string; pdf: string } | null>(null);
@@ -187,8 +226,9 @@ function Steps({ order, guide, art, glyphs, tones, onTick }: Sketch & { guide: G
   };
   const printed = useCallback(() => setPaper(null), []);
   const flip = (id: number) => {
-    const next = new Set(done);
-    if (!next.delete(id)) next.add(id);
+    const next = ticks(done);
+    if (done.has(id)) next.delete(id);
+    else next.add(id);
     change(next);
   };
   const back = () => {
@@ -290,7 +330,14 @@ function Steps({ order, guide, art, glyphs, tones, onTick }: Sketch & { guide: G
                   <p className="mb-2 text-soft">{passHow(i, cpi)}</p>
                   <ol className="space-y-0.5">
                     {p.lines.map((l) => (
-                      <Row key={l.id} line={l} done={done.has(l.id)} now={l === now} flip={() => flip(l.id)} />
+                      <Row
+                        key={l.id}
+                        line={l}
+                        marks={guide.marks}
+                        done={done.has(l.id)}
+                        now={l === now}
+                        flip={() => flip(l.id)}
+                      />
                     ))}
                   </ol>
                 </section>

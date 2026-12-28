@@ -13,6 +13,8 @@ export type Token =
   | { t: "stack"; hits: Hit[]; times: number };
 export type Line = { id: number; row: number; roll: number; col: number; keys: number; tokens: Token[] };
 export type Pass = { half: [boolean, boolean]; lines: Line[] };
+/** สระบนล่างกับวรรณยุกต์ลงตรงไหน back คือบนตัวที่เพิ่งพิมพ์ here คือช่องที่หัวพิมพ์อยู่ */
+export type Marks = "back" | "here";
 export type Guide = {
   id: string;
   title: string;
@@ -22,6 +24,7 @@ export type Guide = {
   /** มีตัวที่ต้องเคาะเบา · มีตัวไทย */
   light: boolean;
   thai: boolean;
+  marks: Marks;
   margin: number;
   strikes: number;
   lines: number;
@@ -94,7 +97,16 @@ export function passHow(i: number, cpi: number) {
   );
 }
 
-export function makeGuide(raw: Uint16Array, order: Uint32Array, sheet: Sheet, paper: Paper, title: string): Guide {
+/** งานที่จะทำเป็นใบคำสั่ง ลำดับมาจากตัววาด */
+export type Job = {
+  raw: Uint16Array;
+  order: Uint32Array;
+  sheet: Sheet;
+  paper: Paper;
+  title: string;
+  marks?: Marks;
+};
+export function makeGuide({ raw, order, sheet, paper, title, marks = "back" }: Job): Guide {
   const cells = new Map<number, Map<number, Map<number, Hit[]>>>();
   let margin = Infinity;
   for (const i of order) {
@@ -105,9 +117,9 @@ export function makeGuide(raw: Uint16Array, order: Uint32Array, sheet: Sheet, pa
     const rows = cells.get(pass) ?? new Map<number, Map<number, Hit[]>>();
     const line = rows.get(row) ?? new Map<number, Hit[]>();
     const hit = { c: charOf(glyph), light: force < 200 };
-    // ตัวที่แคร่ไม่เลื่อนพิมพ์ก่อน จะได้ไม่ต้องกดถอยหลัง
+    // ตัวที่แคร่ไม่เลื่อน พิมพ์ก่อนหรือหลังแล้วแต่เครื่อง ให้ลงช่องเดียวกันโดยไม่ต้องกดถอยหลัง
     const rest = line.get(col) ?? [];
-    line.set(col, still(hit.c) ? [hit, ...rest] : [...rest, hit]);
+    line.set(col, still(hit.c) === (marks === "here") ? [hit, ...rest] : [...rest, hit]);
     cells.set(pass, rows.set(row, line));
   }
   if (order.length === 0) margin = 0;
@@ -140,6 +152,7 @@ export function makeGuide(raw: Uint16Array, order: Uint32Array, sheet: Sheet, pa
     title,
     light,
     thai,
+    marks,
     passes,
     margin,
     strikes: order.length,
@@ -159,7 +172,7 @@ export function makeGuide(raw: Uint16Array, order: Uint32Array, sheet: Sheet, pa
           ? "เครื่องพิมพ์ดีดแบบ 10 ตัวต่อนิ้ว (pica) แบบอื่นภาพจะกว้างหรือแคบกว่านี้"
           : "เครื่องพิมพ์ดีดแบบ 12 ตัวต่อนิ้ว (elite) แบบอื่นภาพจะกว้างหรือแคบกว่านี้",
       ),
-      ...(thai ? [tr("ใช้เครื่องพิมพ์ดีดไทยแป้นเกษมณี สระบน สระล่าง และวรรณยุกต์เคาะแล้วแคร่ไม่เลื่อน")] : []),
+      ...(thai ? [tr("ใช้เครื่องพิมพ์ดีดไทยแป้นเกษมณี สระบน สระล่าง และวรรณยุกต์เคาะแล้วแคร่ไม่เลื่อน"), tr(TRY[marks])] : []),
       tr("ระยะบรรทัดแบบเดี่ยว 6 บรรทัดต่อนิ้ว"),
       tr("วางขอบซ้ายกระดาษที่เลข 0 บนไม้บรรทัด แล้วตั้งกั้นหน้าที่ {n} ทุกบรรทัดเริ่มนับจากตรงนี้", { n: margin }),
       tr("หมุนกระดาษจนขอบบนเสมอแนวพิมพ์ ตรงนี้คือบรรทัดที่ 0"),
@@ -173,35 +186,50 @@ export function makeGuide(raw: Uint16Array, order: Uint32Array, sheet: Sheet, pa
       ["8× M", tr("พิมพ์ M ติดกัน 8 ตัว")],
       [`M ${BACK} x`, tr("พิมพ์ M กดถอยหลัง แล้วพิมพ์ x ทับ")],
       ...(light ? ([[tr("เบา"), tr("เคาะเบา")]] as [string, string][]) : []),
-      ...(thai ? ([["◌้ →", tr("สระบนล่างหรือวรรณยุกต์ เคาะแล้วกดคานเว้นวรรคหนึ่งครั้งให้แคร่เลื่อน")]] as [string, string][]) : []),
+      ...(thai ? ([[marks === "back" ? "→◌้" : "◌้→", tr(LONE[marks])]] as [string, string][]) : []),
     ],
   };
 }
+
+/** สระบนหรือวรรณยุกต์ที่ไม่มีตัวอื่นในช่อง ต้องกดคานก่อนหรือหลัง */
+export const LONE: Record<Marks, string> = {
+  back: "สระบนล่างหรือวรรณยุกต์ที่อยู่ตัวเดียว กดคานเว้นวรรคหนึ่งครั้งก่อน แล้วค่อยเคาะ",
+  here: "สระบนล่างหรือวรรณยุกต์ เคาะแล้วกดคานเว้นวรรคหนึ่งครั้งให้แคร่เลื่อน",
+};
+const TRY: Record<Marks, string> = {
+  back: "ลองเครื่องก่อน เคาะ ก แล้วเคาะไม้โท ต้องลงบน ก ถ้าไปลงช่องถัดไป กลับไปเลือกอีกแบบในเว็บแล้วพิมพ์ใบใหม่",
+  here: "ลองเครื่องก่อน เคาะ ก แล้วเคาะไม้โท ต้องลงช่องถัดไป ถ้าลงบน ก กลับไปเลือกอีกแบบในเว็บแล้วพิมพ์ใบใหม่",
+};
 
 /** คำในวงคำอธิบายเป็นคำพูดล้วน เช่น 9 วรรค หรือ เบา ไม่ใช่ตัวที่ให้เคาะ */
 export const wordy = (s: string) => /[ก-๙]{3}|[a-z]{4}/.test(s);
 /** หน่วยท้ายจำนวนเว้นวรรค อังกฤษมีเอกพจน์ */
 export const spaces = (n: number) => (n === 1 && lang() === "en" ? "space" : tr("วรรค"));
-/** สระบนกับวรรณยุกต์ไม่เลื่อนแคร่ คนพิมพ์ต้องกดคานตามเอง เขียนลูกศรไว้ให้เห็น */
-export const spell = (s: string) =>
-  [...s].map((c, i, all) => (still(c) ? `${alone(c)}→` : i > 0 && !still(all[i - 1]!) ? c : alone(c))).join("");
+/** สระบนกับวรรณยุกต์ไม่เลื่อนแคร่ คนพิมพ์ต้องกดคานเอง เขียนลูกศรไว้ให้เห็นว่ากดก่อนหรือหลัง */
+export const spell = (s: string, marks: Marks) =>
+  [...s]
+    .map((c, i, all) => {
+      if (still(c)) return marks === "back" ? `→${alone(c)}` : `${alone(c)}→`;
+      return i > 0 && !still(all[i - 1]!) ? c : alone(c);
+    })
+    .join("");
 
-/** ตัวที่พิมพ์ทับกัน ต้องกดอะไรคั่น หลังตัวที่แคร่ไม่เลื่อนไม่ต้องกดถอยหลัง แต่ถ้าเป็นตัวสุดท้ายต้องกดคานตาม */
-export const stacked = (hits: Hit[]) =>
-  hits.map((h, i) => ({
-    ...h,
-    before: i > 0 && !still(hits[i - 1]!.c) ? BACK : "",
-    after: i === hits.length - 1 && still(h.c) ? "→" : "",
-  }));
+/** ตัวที่อยู่ช่องเดียวกัน ต้องกดอะไรก่อนและหลังแต่ละตัว ⌫ คือถอยหลัง → คือคานเว้นวรรค */
+export const stacked = (hits: Hit[], marks: Marks) =>
+  hits.map((h, i) => {
+    const [mark, last] = [still(h.c), i > 0 ? hits[i - 1] : undefined];
+    if (marks === "back") return { ...h, before: mark ? (last ? "" : "→") : last ? BACK : "", after: "" };
+    return { ...h, before: last && !still(last.c) ? BACK : "", after: mark && i === hits.length - 1 ? "→" : "" };
+  });
 
-const say = (k: Token) => {
+const say = (k: Token, marks: Marks) => {
   const times = k.t !== "space" && k.times > 1 ? `${k.times}×` : "";
   const soft = `‹${tr("เบา")}›`;
   if (k.t === "space") return `‹${k.n}›`;
-  if (k.t === "type") return `${k.light ? soft : ""}${times}${spell(k.s)}`;
+  if (k.t === "type") return `${k.light ? soft : ""}${times}${spell(k.s, marks)}`;
   return (
     times +
-    stacked(k.hits)
+    stacked(k.hits, marks)
       .map((h) => `${h.before}${h.light ? soft : ""}${alone(h.c)}${h.after}`)
       .join("")
   );
@@ -235,7 +263,7 @@ export const guideText = (g: Guide, cpi: number) =>
             "",
             ...p.lines.flatMap((l) => [
               `[ ] ${tr("บรรทัด {n}", { n: l.row })}  ${tr("หมุนลง {n}", { n: l.roll })}  ${tr("เริ่มช่อง {n}", { n: l.col })}`,
-              `      ${l.tokens.map(say).join("  ")}`,
+              `      ${l.tokens.map((k) => say(k, g.marks)).join("  ")}`,
             ]),
           ],
     ),

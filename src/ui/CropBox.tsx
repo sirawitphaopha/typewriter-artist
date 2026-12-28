@@ -3,6 +3,7 @@ import { Crop as CropIcon, PenLine, Scan, SunMoon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { t } from "../lib/lang";
 import { clamp, type Crop, type Paper, place, sheetOf } from "../lib/paper";
+import { START } from "../lib/recipe";
 import { Pick, Sheet, Slide } from "./bits";
 import type { Photo } from "./useArt";
 
@@ -93,6 +94,7 @@ export function CropBox({ photo, paper, crop, onDone, onTone, onClose }: Props) 
             value={c.margin}
             show={`${c.margin} mm`}
             max={50}
+            home={fill || paper.id === "photo" ? 0 : START.crop.margin}
             step={1}
             onChange={(margin) => setC({ ...c, margin })}
           />
@@ -103,6 +105,7 @@ export function CropBox({ photo, paper, crop, onDone, onTone, onClose }: Props) 
               show={t("{n} เท่า", { n: c.zoom.toFixed(1) })}
               min={1}
               max={6}
+              home={START.crop.zoom}
               onChange={zoom}
             />
           )}

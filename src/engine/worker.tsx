@@ -4,6 +4,7 @@ import init, {
   document as makeDocument,
   glyphs,
   grey_photo,
+  reserve,
   real_sequence,
   sequence,
   want_photo,
@@ -12,6 +13,7 @@ import thaiUrl from "../fonts/TlwgTypist.ttf?url";
 import { FINE, type Glyphs, makeStamps, parseGlyphs, SHARP, stamp } from "../lib/ink";
 import { castMoulds, type InkKind } from "../lib/inkmaker";
 import { type Curve, marksOf } from "../lib/level";
+import { BYTES, isHuge } from "../lib/room";
 
 export type DrawJob = {
   rgba: Uint8ClampedArray;
@@ -51,7 +53,9 @@ export type Ask =
   | { id: number; do: "order"; raw: Uint16Array; cell: number; line: number; way: Way }
   | { id: number; do: "want"; rgba: Uint8ClampedArray; sheet: number[]; knobs: number[]; paint: Uint8Array }
   | { id: number; do: "grey"; rgba: Uint8ClampedArray; w: number; tint: number[] }
-  | { id: number; do: "file"; job: FileJob };
+  | { id: number; do: "file"; job: FileJob }
+  /** เลิกวาดภาพที่ค้างอยู่ ไม่มีคำตอบกลับ */
+  | { id: number; do: "halt" };
 /** real คือลำดับของแบบพิมพ์ตามได้จริง line ต้องเป็นค่าที่ยังไม่ปัด */
 export type Way = "main" | "down" | "real";
 /** looked คือดูแสงเงาของรูปไปแล้วกี่ส่วน 1 คือเริ่มเลือกตัวอักษรแล้ว */
@@ -73,14 +77,25 @@ const thaiOf = (on: boolean) =>
         }))
     : undefined;
 let latestDraw = 0;
+const SHORT = "แรมไม่พอวาดภาพขนาดนี้ ปิดโปรแกรมหรือแท็บอื่นก่อน หรือเลือกตัวอักษรใหญ่ขึ้น ภาพเดิมยังอยู่";
 const say = (r: Reply, move: Transferable[] = []) => postMessage(r, { transfer: move });
-const rest = () => new Promise((r) => setTimeout(r));
+/** พักให้รับคำสั่งใหม่ ไม่ใช้ setTimeout เพราะแท็บที่อยู่ข้างหลังถูกหน่วงเหลือวินาทีละครั้ง วาดนานเป็นสิบเท่า */
+const pause = new MessageChannel();
+const rested: (() => void)[] = [];
+pause.port1.onmessage = () => rested.shift()?.();
+const rest = () =>
+  new Promise<void>((r) => {
+    rested.push(r);
+    pause.port2.postMessage(0);
+  });
 
 async function draw(id: number, job: DrawJob): Promise<Drawn | null> {
   latestDraw = id;
   const thai = await thaiOf(job.thai);
   await rest(); // สั่งวาดติดกันหลายครั้ง เตรียมรูปแค่ครั้งสุดท้าย
   if (latestDraw !== id) return null;
+  const [w = 0, h = 0] = job.sheet;
+  if (isHuge(w, h) && !reserve(w * h * BYTES)) throw new Error(SHORT);
   const s = new Studio(
     new Uint8Array(job.rgba.buffer),
     new Uint32Array(job.sheet),
@@ -90,6 +105,7 @@ async function draw(id: number, job: DrawJob): Promise<Drawn | null> {
     job.seed,
     thai,
   );
+  job.rgba = new Uint8ClampedArray(); // ตัววาดอ่านเสร็จแล้ว ไม่ต้องถือรูปทั้งแผ่นไว้ตลอดการวาด
   try {
     let more = true;
     while (more) {
@@ -198,8 +214,11 @@ addEventListener("message", async (e: MessageEvent<Ask>) => {
     else if (a.do === "grey")
       say({ id: a.id, ok: grey_photo(new Uint8Array(a.rgba.buffer), a.w, new Float32Array(a.tint)) });
     else if (a.do === "draw") say({ id: a.id, ok: await draw(a.id, a.job) });
+    else if (a.do === "halt") latestDraw = a.id;
     else say({ id: a.id, ok: await file(a.id, a.job) });
   } catch (err) {
+    // ตัววาดหยุดกลางทางเพราะขอแรมเพิ่มไม่ได้ ข้อความของเบราว์เซอร์อ่านไม่รู้เรื่อง
+    if (a.do === "draw" && err instanceof WebAssembly.RuntimeError) return say({ id: a.id, error: SHORT });
     say({ id: a.id, error: err instanceof Error ? err.message : String(err) });
   }
 });

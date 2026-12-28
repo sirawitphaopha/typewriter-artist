@@ -34,12 +34,8 @@ pub struct Paper {
     tile_h: usize,
     /// หมึกที่ลงไปแล้ว
     ink: Vec<f32>,
-    /// ที่ว่างที่ยังรับหมึกได้
-    room: Vec<f32>,
-    /// ผลดีของหมึกที่จุดนี้
+    /// ผลดีของหมึกที่จุดนี้ ผลเสียคิดสดจากหมึกกับเส้น เก็บไว้ด้วยแล้วกินแรมเพิ่มอีกสองแผ่น
     push: Vec<f32>,
-    /// ผลเสียของหมึกเกินที่จุดนี้
-    cost: Vec<f32>,
     rest: Vec<f32>,
     /// ส่วนที่ยังขาด เบลอสองรอบ
     haze: Vec<f32>,
@@ -54,24 +50,24 @@ pub struct Paper {
 
 impl Paper {
     /// `want` คือความเข้มที่อยากได้ของทั้งแผ่น กว้าง `paper_w` · `tone` 0 เน้นเส้น 1 เน้นแสงเงา
-    pub fn new(font: &Font, want: &[f32], (paper_w, paper_h): (usize, usize), tone: f32) -> Self {
+    pub fn new(font: &Font, want: impl AsRef<[f32]>, (paper_w, paper_h): (usize, usize), tone: f32) -> Self {
         let kernel = gauss(SIGMA * std::f32::consts::SQRT_2);
         let pad = kernel.len() / 2 + 1;
         let (w, h) = (paper_w + pad * 2, paper_h + pad * 2);
         let mut rest = vec![0.0; w * h];
-        for (y, row) in want.chunks_exact(paper_w).enumerate() {
+        for (y, row) in want.as_ref().chunks_exact(paper_w).enumerate() {
             let from = (y + pad) * w + pad;
             rest[from..from + paper_w].copy_from_slice(row);
         }
+        drop(want); // กระดาษตัวจิ๋วแผ่นละหลายสิบล้านจุด ของที่ลอกมาแล้วต้องคืนแรมก่อนขั้นถัดไป
         let hard = 1.0 - tone * 0.9;
         let mut sharp = focus(&rest, w, h);
         sharp.iter_mut().for_each(|v| *v *= hard);
+        let haze = blur(&rest, w, h, SIGMA * std::f32::consts::SQRT_2);
         let mut paper = Self {
             ink: vec![0.0; w * h],
-            room: vec![0.0; w * h],
             push: vec![0.0; w * h],
-            cost: vec![0.0; w * h],
-            haze: blur(&rest, w, h, SIGMA * std::f32::consts::SQRT_2),
+            haze,
             rest,
             sharp,
             soft: 0.25 + tone,
@@ -92,12 +88,15 @@ impl Paper {
     fn refresh(&mut self, from: usize, count: usize) {
         let span = from..from + count;
         let gap = self.rest[span.clone()].iter().zip(&self.haze[span.clone()]).zip(&self.sharp[span.clone()]);
-        let out =
-            self.push[span.clone()].iter_mut().zip(&mut self.cost[span.clone()]).zip(&mut self.room[span.clone()]);
-        for ((((push, cost), room), ink), ((rest, haze), sharp)) in out.zip(&self.ink[span]).zip(gap) {
-            *room = 1.0 - ink;
-            *push = 2.0 * *room * (sharp * rest + self.soft * haze);
-            *cost = sharp * *room * *room;
+        for ((push, ink), ((rest, haze), sharp)) in self.push[span.clone()].iter_mut().zip(&self.ink[span]).zip(gap) {
+            *push = 2.0 * (1.0 - ink) * (sharp * rest + self.soft * haze);
+        }
+    }
+
+    /// วาดเสร็จแล้ว คืนแรมของทุกแผ่น
+    pub fn clear(&mut self) {
+        for map in [&mut self.ink, &mut self.push, &mut self.rest, &mut self.haze, &mut self.sharp] {
+            *map = Vec::new();
         }
     }
 
@@ -109,10 +108,11 @@ impl Paper {
             // ตัวอักษรอยู่ในกระดาษเสมอ และขอบกันล้นกว้างกว่าหนึ่งชุด จึงไม่มีชุดไหนตกขอบ
             let four =
                 |map: &[f32]| map.get(from + p.at..).and_then(|m| m.first_chunk::<4>()).copied().unwrap_or_default();
-            let (push, cost, room) = (four(&self.push), four(&self.cost), four(&self.room));
+            let (push, sharp, ink) = (four(&self.push), four(&self.sharp), four(&self.ink));
+            let room = ink.map(|v| 1.0 - v);
             for k in 0..4 {
                 sum[0][k] += p.ink[k] * push[k];
-                sum[1][k] += p.ink[k] * p.ink[k] * cost[k];
+                sum[1][k] += p.ink[k] * p.ink[k] * (sharp[k] * room[k] * room[k]);
                 sum[2][k] += p.ink[k] * room[k];
             }
         }
@@ -178,9 +178,11 @@ fn packs(g: &Glyph, row: usize, w: usize) -> Vec<Pack> {
 
 /// แผนที่ว่าตรงไหนมีเส้น 0.04 คือพื้นเรียบ 1 คือขอบชัด
 fn focus(want: &[f32], w: usize, h: usize) -> Vec<f32> {
-    let soft = blur(want, w, h, 1.6);
-    let edge: Vec<f32> = want.iter().zip(&soft).map(|(a, b)| (a - b).abs()).collect();
-    blur(&edge, w, h, 1.6).iter().map(|v| (v * 14.0).clamp(0.04, 1.0)).collect()
+    let mut edge = blur(want, w, h, 1.6);
+    edge.iter_mut().zip(want).for_each(|(b, a)| *b = (a - *b).abs());
+    let mut line = blur(&edge, w, h, 1.6);
+    line.iter_mut().for_each(|v| *v = (*v * 14.0).clamp(0.04, 1.0));
+    line
 }
 
 /// พลังงานของตัวอักษรหลังเบลอ เทียบกับหมึกรวมยกกำลังสอง

@@ -180,6 +180,38 @@
     @apply h-6 w-full cursor-pointer;
     accent-color: var(--accent);
   }
+  /* แถบที่ค่าปกติอยู่ตรงกลาง สีลากจากกลางไปหาปุ่ม ยังไม่ปรับจึงไม่มีสี */
+  input[type="range"][data-mid] {
+    --rail: color-mix(in oklab, var(--text) 16%, var(--panel));
+    appearance: none;
+    background:
+      linear-gradient(
+          to right,
+          transparent min(50%, var(--v)),
+          var(--accent) min(50%, var(--v)) max(50%, var(--v)),
+          transparent max(50%, var(--v))
+        )
+        center / 100% 6px no-repeat,
+      linear-gradient(var(--rail), var(--rail)) center / 2px 12px no-repeat,
+      linear-gradient(var(--rail), var(--rail)) center / 100% 6px no-repeat;
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    &::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border: 0;
+      border-radius: 50%;
+      background: var(--accent);
+    }
+    &:disabled {
+      opacity: 0.45;
+    }
+  }
 }
 
 /* ใบคำสั่งบนกระดาษ A4 หน่วยเป็น pt กับ mm ทั้งหมด บนจอไม่เห็น ตอนพิมพ์เห็นเฉพาะใบนี้ */

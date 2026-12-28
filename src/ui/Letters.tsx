@@ -3,7 +3,7 @@ import { MousePointerClick, Type } from "lucide-react";
 import { useState } from "react";
 import { t } from "../lib/lang";
 import { alone, lettersOf, type Script, SCRIPTS, still } from "../lib/letters";
-import { type Letters as Choice, openLetters } from "../lib/recipe";
+import { type Letters as Choice, openLetters, START } from "../lib/recipe";
 import { KEYS, ROWS } from "../scene/keys";
 import { Pick, Slide } from "./bits";
 
@@ -116,7 +116,8 @@ export function Letters({ letters, set, most }: Props) {
       )}
       <Slide
         name={t("หนึ่งตัวใช้ได้มากสุด")}
-        hint={t("กันตัวเดิมซ้ำกระจุก เลื่อนขวาสุดคือไม่จำกัด")}
+        tip="cap"
+        home={START.letters.cap}
         value={letters.cap}
         min={1}
         max={100}

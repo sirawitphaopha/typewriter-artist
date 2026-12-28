@@ -1,11 +1,14 @@
 // ฉบับอังกฤษของหน้าหลัก กุญแจคือข้อความไทยในโค้ด เขียนให้คนอ่านอังกฤษอ่านลื่น ไม่ได้แปลคำต่อคำ
 // ข้อความใหม่ในโค้ดต้องมีคู่ในนี้ ตัวตรวจภาษาอังกฤษฟ้องถ้าเจอภาษาไทยค้างบนจอ
 import { EXPLAIN } from "./en.explain";
+import { TIPS_EN } from "./en.tips";
 import { SLIDES } from "./en.slides";
 
 export const EN: Record<string, string> = {
   ...SLIDES,
   ...EXPLAIN,
+  ...TIPS_EN,
+  "ดับเบิลคลิกที่แถบไหน แถบนั้นกลับไปค่าตั้งต้น": "Double-click any slider to put it back to its default",
   เครื่องพิมพ์ดีด: "Typewriter",
   ภาพที่พิมพ์: "Typed picture",
   เทียบคู่กัน: "Side by side",
@@ -14,8 +17,6 @@ export const EN: Record<string, string> = {
   ภาษาของหน้าเว็บ: "Site language",
   ระดับความเหมือน: "How close to the photo",
   ความเหมือน: "Match",
-  "คะแนนโครงภาพ (SSIM) เทียบกับรูปขาวดำที่ใช้วาด ดูจากไกลเท่าหนึ่งตัวอักษรเหลือสองจุด":
-    "Structural similarity (SSIM) against the black-and-white photo used for drawing, seen from far enough that one letter is two dots",
   "{p}% พิมพ์ {n} ครั้ง": "{p}%, {n} strikes",
   "กำลังวาด {n} ตัวอักษร": "Drawing… {n} letters",
   "กำลังวาด ดูแสงเงาก่อน {n}%": "Drawing… reading the light {n}%",
@@ -69,6 +70,19 @@ export const EN: Record<string, string> = {
     "A 12-pitch (elite) typewriter. Any other pitch makes the picture wider or narrower",
   "ใช้เครื่องพิมพ์ดีดไทยแป้นเกษมณี สระบน สระล่าง และวรรณยุกต์เคาะแล้วแคร่ไม่เลื่อน":
     "A Thai typewriter with the Kedmanee layout. Upper and lower vowels and tone marks are dead keys: the carriage stays put",
+  "ลองเครื่องก่อน เคาะ ก แล้วเคาะไม้โท ต้องลงบน ก ถ้าไปลงช่องถัดไป กลับไปเลือกอีกแบบในเว็บแล้วพิมพ์ใบใหม่":
+    "Test the machine first: strike one letter, then a tone mark. It should land on that letter. If it lands in the next space, pick the other kind on the site and print a new sheet",
+  "ลองเครื่องก่อน เคาะ ก แล้วเคาะไม้โท ต้องลงช่องถัดไป ถ้าลงบน ก กลับไปเลือกอีกแบบในเว็บแล้วพิมพ์ใบใหม่":
+    "Test the machine first: strike one letter, then a tone mark. It should land in the next space. If it lands on the letter, pick the other kind on the site and print a new sheet",
+  "ลองเครื่องก่อน เคาะ ก แล้วเคาะไม้โท ไม้โทลงตรงไหน":
+    "Test the machine first: strike one letter, then a tone mark. Where does the mark land?",
+  ไม้โทลงตรงไหน: "Where the tone mark lands",
+  "ลงบน ก": "On the letter",
+  ลงช่องถัดไป: "In the next space",
+  "สระบนล่างหรือวรรณยุกต์ที่อยู่ตัวเดียว กดคานเว้นวรรคหนึ่งครั้งก่อน แล้วค่อยเคาะ":
+    "A dead key (Thai vowel or tone mark) on its own. Tap the space bar once, then strike it",
+  "ตัวหลังเป็นสระหรือวรรณยุกต์ เคาะต่อได้เลย มันลงบนตัวหน้าเอง":
+    "The second one is a Thai vowel or tone mark, so just strike it. It lands on the first by itself",
   "ระยะบรรทัดแบบเดี่ยว 6 บรรทัดต่อนิ้ว": "Single line spacing, 6 lines to the inch",
   "วางขอบซ้ายกระดาษที่เลข 0 บนไม้บรรทัด แล้วตั้งกั้นหน้าที่ {n} ทุกบรรทัดเริ่มนับจากตรงนี้":
     "Line up the paper’s left edge with 0 on the scale and set the left margin at {n}. Every line counts from there",
@@ -134,6 +148,7 @@ export const EN: Record<string, string> = {
   จัตุรัส: "Square",
   ตามสัดส่วนรูป: "Match photo",
   กำหนดเอง: "Custom",
+  จิ๋วสุด: "Nano",
   จิ๋ว: "Micro",
   เล็กมาก: "Tiny",
   เล็ก: "Small",
@@ -143,18 +158,12 @@ export const EN: Record<string, string> = {
   ความสว่าง: "Brightness",
   มากขึ้นแล้วส่วนมืดน้อยลง: "Higher leaves less in shadow",
   ความต่างของมืดกับสว่าง: "Contrast",
-  มากขึ้นแล้วเหลือแต่ดำกับขาว: "Higher leaves only black and white",
   ความชัดของเส้น: "Line sharpness",
-  เน้นขอบและรายละเอียดเล็ก: "Brings out edges and fine detail",
   ดึงแสงเงาที่ซ่อนอยู่: "Hidden detail",
-  เห็นรายละเอียดในส่วนที่มืดจัดหรือสว่างจัด: "Recovers detail in very dark or very bright areas",
   ความเข้มของส่วนมืด: "Depth of the darks",
   น้อยลงแล้วส่วนมืดยังเห็นเป็นตัวอักษร: "Lower keeps letters readable in the dark areas",
   เน้นแสงเงามากกว่าเส้น: "Tone over line",
-  "มากขึ้นแล้วภาพนุ่ม น้อยลงแล้วเส้นคม": "Higher is softer, lower keeps lines crisp",
   ความหลากหลายของตัวอักษร: "Letter variety",
-  มากขึ้นแล้วใช้ตัวอักษรหลายแบบขึ้น: "Higher uses a wider mix of letters",
-  วิวและตึก: "Scenery",
   คน: "People",
   เปิดที่เก็บงานไม่ได้: "Couldn’t open saved work",
   เก็บงานไม่ได้: "Couldn’t save your work",
@@ -263,7 +272,6 @@ export const EN: Record<string, string> = {
   "ปิดตัว {c} ไว้": "{c} is off",
   เปิดเป็นชุด: "Quick sets",
   หนึ่งตัวใช้ได้มากสุด: "Most any one letter can be used",
-  "กันตัวเดิมซ้ำกระจุก เลื่อนขวาสุดคือไม่จำกัด": "Stops one letter from taking over. Fully right means no limit",
   ไม่จำกัด: "No limit",
   "ใช้ตัว {c} ตัวเดียวทั้งภาพ เพดานนี้จึงไม่มีผล": "The whole picture uses only {c}, so the limit doesn’t apply",
   "เปิดไว้ {n} ตัว ต้องให้แต่ละตัวถึง {p}% ถึงจะพิมพ์ได้ครบ จึงใช้ {p}%":
@@ -289,6 +297,10 @@ export const EN: Record<string, string> = {
   "กว้างตัวละ {mm} mm": "Each letter is {mm} mm wide",
   "ตัวขนาดนี้ไม่มีในพิมพ์ดีดจริง วาดแล้วดูที่หน้าภาพที่พิมพ์ และส่งออกได้ตามปกติ":
     "No real typewriter has type this size. View it under Typed picture and export as usual",
+  "ขนาดนี้วาดราว {m} นาที และใช้แรมราว {gb} GB": "This size takes about {m} min and {gb} GB of memory.",
+  เลือกเอง: "Custom",
+  ความกว้างตัวอักษร: "Letter width",
+  "กระดาษยิ่งเล็ก ยิ่งเลือกตัวเล็กลงได้อีก": "Smaller paper allows even smaller letters",
   ตัวยิ่งเล็กยิ่งวาดนาน: "Smaller letters take longer to draw",
   หน้าตาภาพ: "Look",
   ค่าสำเร็จรูป: "Presets",
@@ -340,16 +352,26 @@ export const EN: Record<string, string> = {
   "เข้มขึ้น {n}%": "{n}% darker",
   รูปขาวดำที่จะใช้วาด: "The black-and-white photo that will be drawn",
   ขาวดำที่ใช้วาด: "What gets drawn",
-  "สีต่างกันแต่สว่างเท่ากัน ได้เทาคนละระดับ เลื่อนซ้ายสุดคือแปลงแบบธรรมดา":
-    "Colors that differ but are equally bright become different grays. Fully left is the plain conversion",
   "เลื่อนขวาแล้วส่วนที่เป็น{color}สว่างขึ้น เลื่อนซ้ายแล้วเข้มขึ้น": "{color} areas get lighter to the right and darker to the left",
   คืนค่าการแปลงสี: "Reset color conversion",
+  นุ่มแบบรูปถ่าย: "Soft, like a photo",
+  คมแบบลายเส้น: "Crisp, like line art",
+  สีส้ม: "Orange",
+  สีเหลือง: "Yellow",
+  สีฟ้า: "Aqua",
+  สีม่วง: "Purple",
+  สีชมพู: "Magenta",
+  สีแดงแบบเดิม: "Red (old style)",
+  สีเขียวแบบเดิม: "Green (old style)",
+  สีน้ำเงินแบบเดิม: "Blue (old style)",
+  ก่อนปรับ: "Before",
+  "จุดที่ {n} บนเส้นโค้ง": "Point {n} on the curve",
+  คืนเส้นตรง: "Straighten the curve",
+  รายละเอียด: "Detail",
+  รอบภาพ: "Edges of the picture",
   ส่วนมืดและเงา: "Shadows",
-  "เลื่อนขวาแล้วที่ดำจัดจางลง เลื่อนซ้ายแล้วเงาเข้มขึ้น": "Right lifts heavy blacks. Left deepens the shadows",
   ส่วนกลาง: "Midtones",
-  "ผิวหน้า ผนัง และของที่ไม่มืดไม่สว่าง": "Skin, walls, and anything neither dark nor bright",
   ส่วนสว่าง: "Highlights",
-  เลื่อนซ้ายแล้วที่ขาวโพลนมีรายละเอียดมากขึ้น: "Left brings back detail in blown-out whites",
   ขาวดำที่จะวาด: "What gets drawn",
   สว่างขึ้น: "Lighten",
   เข้มขึ้น: "Darken",
@@ -548,4 +570,10 @@ export const EN: Record<string, string> = {
   ใช้ภาพตอนนี้ต่อ: "Keep the current picture",
   "ใช้ภาพทางขวา แล้วเปิดใบคำสั่ง": "Use the right one and open the sheet",
   รอวาดให้เสร็จก่อน: "Wait for the drawing to finish",
+  "แรมไม่พอวาดภาพขนาดนี้ ปิดโปรแกรมหรือแท็บอื่นก่อน หรือเลือกตัวอักษรใหญ่ขึ้น ภาพเดิมยังอยู่":
+    "There isn’t enough memory for a picture this big. Close other apps or tabs, or pick larger letters. Your last picture is still here",
+  "ครั้งก่อนหน้านี้ถูกปิดระหว่างวาด แรมน่าจะไม่พอ ปิดโปรแกรมอื่นก่อนวาดใหม่ หรือเลือกตัวอักษรใหญ่ขึ้น":
+    "This page was closed while drawing, most likely because memory ran out. Close other apps before drawing again, or pick larger letters",
+  "ขนาดนี้ใช้แรมราว {gb} GB เครื่องนี้อาจไม่พอ ปิดโปรแกรมอื่นก่อน แล้วเปิดหน้านี้ค้างไว้จนวาดเสร็จ":
+    "This size takes about {gb} GB of memory, which may be too much for this computer. Close other apps first and keep this page in front until it’s done",
 };

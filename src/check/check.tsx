@@ -11,12 +11,27 @@ import { view } from "./view";
 import { counted, untried, watch } from "./cover";
 import { fresh as freshest } from "./fresh";
 import { rest } from "./rest";
+import { safe } from "./safe";
+import { tone } from "./tone";
 import { words } from "./words";
 
 /** ใส่ ?check=1&only=คำ|คำ เลือกเฉพาะข้อที่ชื่อมีคำนั้น */
 function picked() {
   const only = new URLSearchParams(location.search).get("only");
-  const every = [...typing, ...paper, ...craft, ...free, ...view, ...freshest, ...output, ...rest, ...words, last];
+  const every = [
+    ...typing,
+    ...paper,
+    ...craft,
+    ...free,
+    ...view,
+    ...safe,
+    ...freshest,
+    ...tone,
+    ...output,
+    ...rest,
+    ...words,
+    last,
+  ];
   if (!only) return every;
   // ข้ออื่นต้องมีภาพที่วาดแล้วอยู่ก่อน
   const ready: Test = ["เตรียมภาพ", () => fresh()];

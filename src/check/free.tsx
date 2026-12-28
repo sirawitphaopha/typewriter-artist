@@ -11,11 +11,11 @@ import { close, made, names, type Test } from "./steps";
 import { button, dialog, must, press, stage, strikes, text, until, wait } from "./tools";
 
 const hands = () => stage().hands;
-const desk = () => hands()!.desk;
-const typed = () => Array.from({ length: desk().count }, (_, i) => charOf(desk().raw[i * 4 + 2]!)).join("");
+export const desk = () => hands()!.desk;
+export const typed = () => Array.from({ length: desk().count }, (_, i) => charOf(desk().raw[i * 4 + 2]!)).join("");
 const key = (k: string, type = "keydown", more: KeyboardEventInit = {}) =>
   document.body.dispatchEvent(new KeyboardEvent(type, { key: k, bubbles: true, cancelable: true, ...more }));
-const tap = (k: string) => {
+export const tap = (k: string) => {
   key(k);
   key(k, "keyup");
 };

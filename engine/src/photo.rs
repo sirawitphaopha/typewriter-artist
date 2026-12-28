@@ -1,6 +1,9 @@
 //! แปลงรูปถ่ายเป็นแผนที่ความเข้มที่พิมพ์ดีดควรวาด 0 คือกระดาษเปล่า 1 คือดำสนิท
 
-use crate::tint::{Tint, grey, mix, shift};
+use crate::{
+    develop::Develop,
+    tint::{Tint, grey, mix, shift},
+};
 
 /// ค่าที่ปรับหน้าตารูปก่อนวาด ทุกช่องอยู่ในช่วง 0 ถึง 1 ค่ากลางคือ 0.5
 #[derive(Clone, Copy, Debug)]
@@ -15,6 +18,8 @@ pub struct Look {
     pub depth: f32,
     /// ส่วนมืด ส่วนกลาง และส่วนสว่าง แยกปรับทีละช่วง มากกว่า 0.5 คือสว่างขึ้น น้อยกว่าคือเข้มขึ้น
     pub tones: [f32; 3],
+    /// ปรับละเอียดเพิ่ม
+    pub develop: Develop,
 }
 
 impl Look {
@@ -104,8 +109,16 @@ pub fn gauss(sigma: f32) -> Vec<f32> {
     raw.iter().map(|v| v / sum).collect()
 }
 
-/// `rgba` ขนาด w × h ของทั้งแผ่นกระดาษ
-pub fn darkness(rgba: &[u8], w: usize, h: usize, area: Area, look: Look, tint: Tint) -> Result<Vec<f32>, String> {
+/// `rgba` ขนาด w × h ของทั้งแผ่นกระดาษ ส่งมาทั้งก้อนแล้วคืนแรมให้ทันทีที่อ่านสีเสร็จ
+pub fn darkness(
+    photo: impl AsRef<[u8]>,
+    w: usize,
+    h: usize,
+    area: Area,
+    look: Look,
+    tint: Tint,
+) -> Result<Vec<f32>, String> {
+    let rgba = photo.as_ref();
     if w == 0 || h == 0 || rgba.len() != w * h * 4 {
         return Err(format!("ขนาดรูปไม่ตรง ได้ {} ไบต์ กระดาษ {w} × {h}", rgba.len()));
     }
@@ -113,17 +126,25 @@ pub fn darkness(rgba: &[u8], w: usize, h: usize, area: Area, look: Look, tint: T
         return Err("ตำแหน่งรูปอยู่นอกกระดาษ".into());
     }
     let blend = mix(rgba, w, area, tint);
-    let light = grey(rgba, w, area, &blend);
-    let (lo, hi) = range(&light);
+    let mut level = grey(rgba, w, area, &blend);
+    let (lo, hi) = range(&level);
     // รูปที่แทบไม่มีความต่าง ยืดได้ไม่เกินนี้ ขาวล้วนต้องยังขาว ดำล้วนต้องยังดำ
     let short = (0.3 - (hi - lo)).max(0.0);
     let lo = lo - short * lo / (lo + 1.0 - hi).max(1e-6);
     let span = (hi - lo).max(0.3);
-    let mut level: Vec<f32> = light.iter().map(|v| ((v - lo) / span).clamp(0.0, 1.0)).collect();
+    level.iter_mut().for_each(|v| *v = ((*v - lo) / span).clamp(0.0, 1.0));
     if let Some(shift) = shift(rgba, w, area, &blend) {
         level.iter_mut().zip(shift).for_each(|(v, s)| *v = (*v + s).clamp(0.0, 1.0));
     }
-    let (soft, wide) = (blur(&level, area.w, area.h, 1.2), blur(&level, area.w, area.h, 9.0));
+    look.develop.tune(&mut level, rgba, w, area);
+    drop(photo);
+    // รายละเอียดเล็กเทียบกับรอบข้าง เส้นที่เข้มกว่ารอบข้างจะเข้มขึ้นอีก
+    let mut detail = blur(&level, area.w, area.h, 1.2);
+    let wide = blur(&level, area.w, area.h, 9.0);
+    for ((soft, wide), v) in detail.iter_mut().zip(&wide).zip(&level) {
+        *soft = (v - *soft) * 2.5 + (*soft - wide) * 1.2;
+    }
+    drop(wide);
     let broad = blur(&level, area.w, area.h, (area.w.min(area.h) as f32 / 16.0).max(4.0));
     let gamma = 2.0_f32.powf((0.5 - look.bright.clamp(0.0, 1.0)) * 3.0);
     let gain = 2.0_f32.powf((look.contrast.clamp(0.0, 1.0) - 0.5) * 3.0);
@@ -134,17 +155,15 @@ pub fn darkness(rgba: &[u8], w: usize, h: usize, area: Area, look: Look, tint: T
     for y in 0..area.h {
         for x in 0..area.w {
             let i = y * area.w + x;
-            // รายละเอียดเล็กเทียบกับรอบข้าง เส้นที่เข้มกว่ารอบข้างจะเข้มขึ้นอีก
-            let detail = (level[i] - soft[i]) * 2.5 + (soft[i] - wide[i]) * 1.2;
             // ดึงแต่ละบริเวณเข้าหาค่ากลาง แล้วคืนความต่างในบริเวณนั้นให้ชัดขึ้น
             let near = level[i] - broad[i];
             // ขาวสนิทกับดำสนิทอยู่ที่เดิม
             let side = broad[i] - 0.5;
             let pull = 0.55 * local * (1.0 - (2.0 * side).powi(4));
             let even = 0.5 + side * (1.0 - pull) + near * (1.0 + 0.9 * local);
-            let v = (even + detail * edges).clamp(0.0, 1.0).powf(gamma);
+            let v = (even + detail[i] * edges).clamp(0.0, 1.0).powf(gamma);
             let v = ((v - 0.5) * gain + 0.5).clamp(0.0, 1.0);
-            out[(area.y + y) * w + area.x + x] = (1.0 - bend(v, look.tones)) * depth;
+            out[(area.y + y) * w + area.x + x] = (1.0 - look.develop.finish(bend(v, look.tones), x, y, area)) * depth;
         }
     }
     Ok(out)

@@ -2,7 +2,21 @@
 import { ArrowLeft, CornerDownRight } from "lucide-react";
 import { type CSSProperties, type ReactNode, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
-import { GAP, type Guide, type Hit, hours, passHow, passName, SOFT, spaces, stacked, type Token } from "../lib/guide";
+import {
+  BACK,
+  GAP,
+  type Guide,
+  type Hit,
+  hours,
+  LONE,
+  type Marks,
+  passHow,
+  passName,
+  SOFT,
+  spaces,
+  stacked,
+  type Token,
+} from "../lib/guide";
 import { lang, t } from "../lib/lang";
 import { alone } from "../lib/letters";
 
@@ -69,7 +83,7 @@ export function GuidePaper({ guide, done, cpi, seed, picture, pdf, onDone }: Pro
           </ol>
         </div>
         <img ref={img} src={picture} alt={guide.title} />
-        <Legend light={guide.light} thai={guide.thai} />
+        <Legend {...guide} />
       </header>
       {guide.passes.map(
         (p, i) =>
@@ -105,13 +119,13 @@ export function GuidePaper({ guide, done, cpi, seed, picture, pdf, onDone }: Pro
                         <small>{t("เริ่มช่อง {n}", { n: l.col })}</small>
                       </td>
                       <td className="wide">
-                        {rowsOf(l.tokens).map((row, at) => (
+                        {rowsOf(l.tokens, guide.marks).map((row, at) => (
                           // eslint-disable-next-line react/no-array-index-key
                           <div key={at} className="row">
                             {at > 0 && <More style={{ width: `${MORE}mm` }} />}
                             {row.map((p, i) => (
                               // eslint-disable-next-line react/no-array-index-key
-                              <Piece key={i} p={p} />
+                              <Piece key={i} p={p} marks={guide.marks} />
                             ))}
                           </div>
                         ))}
@@ -142,17 +156,17 @@ function bitsOf(k: Token): Bit[] {
 const [ROOM, MORE] = [149, 12];
 /** สระอำยื่นไปทั้งสองข้าง กินที่กว่าตัวอื่น */
 const keyWide = (c: string) => (c === "ำ" ? 9 : 5);
-function wide(p: Bit) {
+function wide(p: Bit, marks: Marks) {
   if (p.t === "space") return lang() === "en" ? 19 : 15;
   if (p.t === "skip") return 4.5;
-  const marks = stacked(p.hits).reduce((sum, h) => sum + (h.before ? 4 : 0) + (h.after ? 4 : 0), 0);
-  return p.hits.reduce((sum, h) => sum + keyWide(h.c), marks) + (p.hits.length > 1 ? 2 : 0) + (p.times > 1 ? 7 : 0) + 1;
+  const keys = stacked(p.hits, marks).reduce((sum, h) => sum + (h.before ? 4 : 0) + (h.after ? 4 : 0), 0);
+  return p.hits.reduce((sum, h) => sum + keyWide(h.c), keys) + (p.hits.length > 1 ? 2 : 0) + (p.times > 1 ? 7 : 0) + 1;
 }
-function rowsOf(tokens: Token[]) {
+function rowsOf(tokens: Token[], marks: Marks) {
   const rows: Bit[][] = [[]];
   let left = ROOM;
   for (const p of tokens.flatMap(bitsOf)) {
-    const w = wide(p);
+    const w = wide(p, marks);
     if (w > left) {
       rows.push([]);
       left = ROOM - MORE;
@@ -171,8 +185,8 @@ const More = ({ style }: { style?: CSSProperties }) => (
 );
 
 /** ตัวเดียววางเปล่า ๆ ตัวที่พิมพ์ทับกันอยู่บนพื้นเทาผืนเดียว มีลูกศรคั่นตรงที่ต้องกดถอยหลัง ตัวจางคือเคาะเบา */
-function Piece({ p }: { p: Bit }) {
-  const style: CSSProperties = { width: `${wide(p) - 1}mm` };
+function Piece({ p, marks }: { p: Bit; marks: Marks }) {
+  const style: CSSProperties = { width: `${wide(p, marks) - 1}mm` };
   if (p.t === "skip")
     return (
       <span className="cell" style={style}>
@@ -187,9 +201,9 @@ function Piece({ p }: { p: Bit }) {
     );
   return (
     <span className={p.hits.length > 1 ? "cell over" : "cell"} style={style}>
-      {stacked(p.hits).map((h, i) => (
+      {stacked(p.hits, marks).map((h, i) => (
         <span key={`${h.c}${i ? "over" : "first"}`} className="hit">
-          {h.before && <ArrowLeft />}
+          {h.before && (h.before === BACK ? <ArrowLeft /> : <i>{GAP}</i>)}
           <span className={h.light ? "soft" : "full"} style={{ width: `${keyWide(h.c)}mm` }}>
             {alone(h.c)}
           </span>
@@ -202,20 +216,22 @@ function Piece({ p }: { p: Bit }) {
 }
 
 /** ตัวอย่างในคำอธิบายใช้ชิ้นแบบเดียวกับในตาราง เทียบกันได้ตรง ๆ */
-function Legend({ light, thai }: { light: boolean; thai: boolean }) {
+function Legend({ light, thai, marks }: Pick<Guide, "light" | "thai" | "marks">) {
   const hit = (c: string, soft = false) => ({ c, light: soft });
-  const keys = (hits: Hit[], times = 1) => <Piece p={{ t: "hit", hits, times }} />;
+  const keys = (hits: Hit[], times = 1) => <Piece p={{ t: "hit", hits, times }} marks={marks} />;
   const rows: [ReactNode, string][] = [
-    [<Piece key="a" p={{ t: "space", n: 9 }} />, t("กดคานเว้นวรรค 9 ครั้ง")],
-    [<Piece key="b" p={{ t: "skip" }} />, t("กดคานเว้นวรรคหนึ่งครั้ง")],
+    [<Piece key="a" p={{ t: "space", n: 9 }} marks={marks} />, t("กดคานเว้นวรรค 9 ครั้ง")],
+    [<Piece key="b" p={{ t: "skip" }} marks={marks} />, t("กดคานเว้นวรรคหนึ่งครั้ง")],
     [keys([hit("M")], 8), t("พิมพ์ M ติดกัน 8 ตัว")],
     [keys([hit("M"), hit("x")]), t("พิมพ์ M กดถอยหลัง แล้วพิมพ์ x ทับ")],
   ];
   if (light) rows.push([keys([hit("M", true)]), t("ตัวจาง เคาะเบาราวครึ่งหนึ่ง")]);
   if (thai)
     rows.push(
-      [keys([hit("้")]), t("สระบนล่างหรือวรรณยุกต์ เคาะแล้วกดคานเว้นวรรคหนึ่งครั้งให้แคร่เลื่อน")],
-      [keys([hit("้"), hit("ก")]), t("ตัวหน้าเป็นสระหรือวรรณยุกต์ พิมพ์ตัวหลังต่อได้เลย ไม่ต้องถอยหลัง")],
+      [keys([hit("้")]), t(LONE[marks])],
+      marks === "back"
+        ? [keys([hit("ก"), hit("้")]), t("ตัวหลังเป็นสระหรือวรรณยุกต์ เคาะต่อได้เลย มันลงบนตัวหน้าเอง")]
+        : [keys([hit("้"), hit("ก")]), t("ตัวหน้าเป็นสระหรือวรรณยุกต์ พิมพ์ตัวหลังต่อได้เลย ไม่ต้องถอยหลัง")],
     );
   return (
     <section className="how">

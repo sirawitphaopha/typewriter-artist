@@ -1,4 +1,5 @@
 // สูตรของหนึ่งภาพ รูปเดิมกับสูตรเดิมได้ภาพเดิมทุกครั้ง
+import { type Fine, fineKnobs, tidy } from "./develop";
 import { type Script, lettersOf, LETTERS } from "./letters";
 import { CELL, type Crop, KNOBS, type Knobs, type Paper, PRESETS, type Sheet } from "./paper";
 
@@ -21,16 +22,21 @@ export type Recipe = {
   letters: Letters;
   /** วางเฉพาะตำแหน่งที่คนพิมพ์ตามด้วยเครื่องจริงได้ */
   real: boolean;
+  /** ปรับแสงเงาละเอียด ไม่มีคือไม่ได้ปรับ */
+  fine?: Fine;
 };
 
 export const PLAIN: Color = { split: 0, red: 0.5, green: 0.5, blue: 0.5 };
 export const FLAT: Tone = { dark: 0.5, mid: 0.5, light: 0.5, paint: "" };
+/** ลายเส้นคม ค่าตั้งต้นถึงรุ่น 0.2.2 หน้าอธิบายยังใช้แบบนี้ เพราะเล่าทีละขั้นว่าแต่ละค่าทำอะไร */
+const crisp = PRESETS.find((p) => p.id === "view")!;
+export const CRISP = { knobs: crisp.knobs, color: { ...PLAIN, split: crisp.split } };
 export const START: Recipe = {
   seed: 1,
   knobs: PRESETS[0]!.knobs,
   paper: { id: "a4", custom: [210, 297], turn: "auto", cpi: 10, long: 297 },
   crop: { mode: "fit", margin: 10, zoom: 1, x: 0.5, y: 0.5 },
-  color: { ...PLAIN, split: 1 },
+  color: { ...PLAIN, split: PRESETS[0]!.split },
   tone: FLAT,
   hand: { mode: "fit", light: 0.3 },
   letters: { off: "", cap: 10, script: "en" },
@@ -57,6 +63,8 @@ export const recipeOf = (s: Saved): Recipe => ({
   hand: s.hand ?? OLD.hand,
   letters: { ...OLD.letters, ...s.letters },
   real: s.real ?? OLD.real,
+  // ช่องที่ไม่มีค่าไม่ถูกเก็บ ชื่อของภาพที่วาดไว้ก่อนมีช่องนี้จึงเหมือนเดิม
+  fine: tidy(s.fine),
 });
 export const same = (a: Recipe, b: Recipe) => JSON.stringify(recipeOf(a)) === JSON.stringify(recipeOf(b));
 export const idOf = (photoKey: string, r: Saved) => `${photoKey}|${JSON.stringify(recipeOf(r))}`;
@@ -85,5 +93,6 @@ export function knobsOf(r: Recipe, sheet: Sheet) {
     r.tone.dark,
     r.tone.mid,
     r.tone.light,
+    ...fineKnobs(r.fine),
   ];
 }

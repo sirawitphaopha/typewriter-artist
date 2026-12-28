@@ -2,7 +2,7 @@
 //! trace <รูป rgba ดิบ> <กว้าง> <สูง> <ไฟล์ json>
 
 use std::fmt::Write;
-use typist::{artist::*, font::Font, keys::Keys, photo::*, tint::Tint};
+use typist::{artist::*, develop::Develop, font::Font, keys::Keys, photo::*, tint::Tint};
 
 const FONT: &[u8] = include_bytes!("../../src/fonts/CourierPrime.ttf");
 
@@ -10,7 +10,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let a: Vec<String> = std::env::args().collect();
     let (w, h): (usize, usize) = (a[2].parse()?, a[3].parse()?);
     let rgba = std::fs::read(&a[1])?;
-    let look = Look { bright: 0.5, contrast: 0.5, edges: 0.6, local: 0.3, depth: 0.7, tones: [0.5; 3] };
+    let look = Look {
+        bright: 0.5,
+        contrast: 0.5,
+        edges: 0.6,
+        local: 0.3,
+        depth: 0.7,
+        tones: [0.5; 3],
+        develop: Develop::NONE,
+    };
     let want = darkness(&rgba, w, h, Area { x: 0, y: 0, w, h }, look, Tint::OFF)?;
     let taste = Taste { tone: 0.6, variety: 0.5, limit: 200_000, seed: 7, hand: Hand::Random, grid: None };
     let font = Font::load(FONT, None, 10.0)?;

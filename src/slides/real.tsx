@@ -66,13 +66,13 @@ async function passFilm(): Promise<Made> {
 async function guideFilm(): Promise<Made> {
   const d = await real();
   const order = await engine.order(d.raw.slice(), CELL, SHEET.lineExact, "real");
-  const guide = makeGuide(
-    d.raw,
+  const guide = makeGuide({
+    raw: d.raw,
     order,
-    SHEET,
-    { id: "custom", custom: [107, 137], turn: "auto", cpi: 10, long: 297 },
-    tr("ประภาคาร"),
-  );
+    sheet: SHEET,
+    paper: { id: "custom", custom: [107, 137], turn: "auto", cpi: 10, long: 297 },
+    title: tr("ประภาคาร"),
+  });
   const lines = guide.passes[0]!.lines.slice(8, 14);
   return {
     long: lines.length * 1.5 + 1,

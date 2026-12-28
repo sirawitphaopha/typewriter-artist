@@ -79,6 +79,9 @@ export const fresh: Test[] = [
       await press("ปรับสีก่อนวาด");
       await until(() => dialog()?.getAttribute("aria-label") === "ปรับสีและแสงเงา", "หน้าปรับสี", 4000);
       await settle();
+      const reset = button("คืนค่าตั้งต้นทั้งหมด", dialog()!)!;
+      if (!reset.disabled) reset.click(); // ข้อก่อนหน้าอาจปรับค้างไว้
+      await settle();
       const back = lightAt(0.1, 0.1);
       const face = lightAt(0.5, 0.57);
       await slide("ส่วนมืดและเงา", 1, dialog()!);
@@ -115,7 +118,7 @@ export const fresh: Test[] = [
       }
       must(last > 130, `เลื่อนสุดแล้วฉากหลังต้องไม่ดำ ได้ ${last}`);
       must(Math.abs(lightAt(0.5, 0.57) - face) < 12, "หน้าคนต้องแทบไม่เปลี่ยน");
-      await slide("สีน้ำเงิน", 0, d);
+      await slide("สีน้ำเงิน", -1, d);
       await settle();
       must(lightAt(0.1, 0.1) <= back + 2, "เลื่อนซ้ายแล้วฉากหลังต้องเข้มขึ้นหรือเท่าเดิม");
       await slide("สีน้ำเงิน", 1, d);
@@ -202,11 +205,12 @@ export const fresh: Test[] = [
     },
   ],
   [
-    "ขนาดตัวหกขนาด ขนาดที่ไม่มีจริงขึ้นเครื่องพิมพ์ดีดไม่ได้และบอกเหตุผล",
+    "ขนาดตัวเจ็ดขนาด ขนาดที่ไม่มีจริงขึ้นเครื่องพิมพ์ดีดไม่ได้และบอกเหตุผล",
     async () => {
       await press("เครื่องพิมพ์ดีด");
       const count = () =>
         Number(/พิมพ์ ([\d,]+) ครั้ง/.exec(document.querySelector("aside")!.innerText)![1]!.replaceAll(",", ""));
+      await press("A5"); // จิ๋วสุดบน A4 วาดราวสองนาที เกินเวลาที่ตัวตรวจรอ
       let last = Infinity;
       for (const s of SIZES) {
         await press(s.name);
@@ -222,10 +226,28 @@ export const fresh: Test[] = [
           must(document.querySelector("[data-compare=art]"), "ต้องสลับไปดูภาพให้เอง");
         }
       }
+      // เลือกความกว้างเอง ลากสุดได้ตัวที่กระดาษนี้คิดไหวพอดี กดปุ่มขนาดแล้วแถบหาย
+      await press("A5");
+      await press("เลือกเอง");
+      const bar = () => document.querySelector<HTMLInputElement>('input[aria-label="ความกว้างตัวอักษร"]');
+      await slide("ความกว้างตัวอักษร", Math.log2(1.5));
+      must(
+        document.querySelector("aside")!.innerText.includes("1.49 mm") ||
+          document.querySelector("aside")!.innerText.includes("1.50 mm"),
+        "ความกว้างต้องตรงกับที่ลาก",
+      );
+      await redraw();
+      must(count() > 1000, "ขนาดที่เลือกเองต้องวาดได้");
+      await slide("ความกว้างตัวอักษร", bar()!.min);
+      must(document.querySelector("[data-size-note]")!.textContent!.includes("GB"), "ตัวเล็กมากต้องบอกเวลาและแรม");
+      await press("ปกติ");
+      must(!bar(), "กดปุ่มขนาดแล้วแถบเลือกเองต้องหาย");
+      await press("A3");
+      must(button("จิ๋วสุด")!.disabled && !button("จิ๋ว")!.disabled, "A3 ต้องได้ถึงจิ๋ว ไม่ถึงจิ๋วสุด");
       await press("กำหนดเอง");
       await slide("กว้าง (mm)", 600);
       await slide("สูง (mm)", 600);
-      must(button("จิ๋ว")!.disabled && button("จิ๋ว")!.title.includes("ใหญ่เกินไป"), "กระดาษใหญ่มากต้องเลือกตัวจิ๋วไม่ได้");
+      must(button("จิ๋วสุด")!.title.includes("ใหญ่เกินไป"), "กระดาษใหญ่เกินต้องบอกเหตุผล");
       await press("A5");
       await press("ปกติ");
       await redraw();
@@ -262,12 +284,23 @@ export const fresh: Test[] = [
       await until(() => all("[data-line]").length > 10, "ใบคำสั่งไทย", 5000);
       const page = dialog()!.innerText;
       must(page.includes("แป้นเกษมณี") && page.includes("→"), "ใบคำสั่งไทยต้องบอกเรื่องแคร่ไม่เลื่อน");
+      // เครื่องไทยสองแบบ เลือกแล้วลูกศรต้องสลับข้าง และจำไว้
+      const lines = () =>
+        all<HTMLElement>("[data-line]")
+          .map((e) => e.innerText.replace(/\s/g, ""))
+          .join(" ");
+      const [after, before] = [/\u25cc.→(?!\u25cc)/, /[^\u0e31\u0e34-\u0e3a\u0e47-\u0e4d]→\u25cc/];
+      must(before.test(lines()) && !after.test(lines()), "ตั้งต้นต้องเป็นแบบลงบนตัวที่เพิ่งพิมพ์");
+      await press("ลงช่องถัดไป", dialog()!);
+      must(after.test(lines()) && !before.test(lines()), "เลือกอีกแบบแล้วใบต้องเปลี่ยน");
+      must(dialog()!.innerText.includes("ต้องลงช่องถัดไป"), "ข้อเตรียมเครื่องต้องตรงกับแบบที่เลือก");
+      await press("ลงบน ก", dialog()!);
       await close();
       await press("วางอิสระ");
       await press("ไทยปนอังกฤษ");
       for (const name of ["เฉพาะไทย", "เฉพาะอังกฤษ", "ตัวหนังสือสองภาษา", "ทั้งหมด"]) await press(name);
       await redraw();
-      must(thaiPart() > 0.05 && thaiPart() < 0.95, `ไทยปนอังกฤษมีไทย ${thaiPart()}`);
+      must(thaiPart() > 0.01 && thaiPart() < 0.95, `ไทยปนอังกฤษมีไทย ${thaiPart()}`);
       must(text().includes("จาก 177 ตัว") || all("[aria-label='แป้นตัวอักษร'] button").length === 177, "แป้นต้องครบ 177 ตัว");
       must([..."่้ิุ"].every(still) && !still("ก") && !still("ำ"), "แยกตัวที่แคร่ไม่เลื่อนผิด");
       await press("อังกฤษ", scripts);

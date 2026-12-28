@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Desk, type Page } from "../lib/desk";
 import type { Glyphs } from "../lib/ink";
-import { read, write } from "../lib/keep";
+import { onOther, read, write } from "../lib/keep";
 import { glyphOf } from "../lib/letters";
 import type { Sheet } from "../lib/paper";
 import type { Act } from "../scene/hands";
@@ -55,6 +55,19 @@ export function useFree(stage: { current: Stage | null }, able: boolean, sheet: 
     [able, sheet, fail],
   );
   const close = useCallback(() => setFree(null), []);
+  // อีกแท็บพิมพ์ต่อบนแผ่นเดียวกัน เอาแผ่นล่าสุดมาวาง ไม่งั้นเคาะในแท็บนี้แล้วทับของอีกแท็บ
+  useEffect(
+    () =>
+      onOther("desk", () => {
+        const old = kept.current;
+        if (!old) return; // ยังไม่เคยหยิบแผ่นมา เปิดเมื่อไหร่ได้แผ่นล่าสุดอยู่แล้ว
+        const page = read<Page | null>("desk", null);
+        kept.current = page && { ...old, desk: Desk.open(page, old.glyphs.tileH) };
+        if (kept.current) kept.current.desk.gap = old.desk.gap;
+        setFree((on) => on && kept.current);
+      }),
+    [],
+  );
   /** ทิ้งแผ่นเดิม ใส่แผ่นใหม่ขนาดตามที่ตั้งไว้ */
   const renew = useCallback(() => {
     if (!kept.current) return;

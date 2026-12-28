@@ -6,6 +6,8 @@ import { type Glyphs, makeStamps, stamp } from "../lib/ink";
 import { t } from "../lib/lang";
 import type { Curve } from "../lib/level";
 import { hasThai, knobsOf, openKeys, type Recipe } from "../lib/recipe";
+import { noteDrawing } from "../lib/cut";
+import { isHuge } from "../lib/room";
 import { loadGlyphs } from "./glyphs";
 import { type Place, place, type Sheet, sheetOf, tooBig } from "../lib/paper";
 
@@ -36,7 +38,8 @@ export async function openPhoto(file: File): Promise<Photo> {
 
 /** วางรูปลงกระดาษสีพื้นขนาดจริงที่ใช้คำนวณ */
 function compose(photo: ImageBitmap, sheet: Sheet, at: Place, ground = "#fff") {
-  const ctx = new OffscreenCanvas(sheet.w, sheet.h).getContext("2d", { willReadFrequently: true });
+  const canvas = new OffscreenCanvas(sheet.w, sheet.h);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("เบราว์เซอร์เตรียมรูปไม่ได้");
   ctx.fillStyle = ground;
   ctx.fillRect(0, 0, sheet.w, sheet.h);
@@ -45,7 +48,9 @@ function compose(photo: ImageBitmap, sheet: Sheet, at: Place, ground = "#fff") {
   ctx.clip();
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(photo, ...at.img);
-  return ctx.getImageData(0, 0, sheet.w, sheet.h).data;
+  const { data } = ctx.getImageData(0, 0, sheet.w, sheet.h);
+  canvas.width = 0; // คืนแรมทันที ไม่รอเบราว์เซอร์เก็บกวาด
+  return data;
 }
 
 /** รอยแปรงบนกระดาษ หนึ่งไบต์ต่อพิกเซล นอกรูปคือไม่แตะ */
@@ -90,7 +95,8 @@ export async function makeArt(photo: Photo, recipe: Recipe, step: Step): Promise
     keys: openKeys(recipe.letters),
     seed: recipe.seed,
   };
-  const got = await engine.draw(job, step);
+  if (isHuge(sheet.w, sheet.h)) noteDrawing({ key: photo.key, recipe });
+  const got = await engine.draw(job, step).finally(() => noteDrawing(null));
   if (!got) return null;
   const { raw, curve } = got;
   if (raw.length === 0) throw new Error("รูปนี้สว่างเกินไปจนไม่มีอะไรให้พิมพ์ ลองลดความสว่าง");
@@ -125,6 +131,7 @@ export function useArt() {
   /** เลิกงานที่กำลังวาด ผลที่มาทีหลังไม่เอาแล้ว */
   const stop = useCallback(() => {
     turn.current++;
+    engine.halt();
     setBusy(null);
   }, []);
 

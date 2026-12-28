@@ -10,7 +10,7 @@ import { attach, fileDate, type Label } from "../lib/label";
 import { lang, t } from "../lib/lang";
 import { SCRIPTS } from "../lib/letters";
 import { likeAt } from "../lib/level";
-import { CELL, PAPERS, SIZES } from "../lib/paper";
+import { CELL, PAPERS, SIZES, wideOf } from "../lib/paper";
 import { hasThai } from "../lib/recipe";
 import { Pick, Sheet, Slide } from "./bits";
 import { save } from "./save";
@@ -25,6 +25,7 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number]["id"];
 const MOST = 100; // ล้านพิกเซล
+const START_MEGA = 16;
 /** ข้อดีกับข้อเสียของแต่ละชนิด ขนาดไฟล์วัดจากภาพ 109,630 ครั้ง 16 ล้านพิกเซล PNG 26 · JPEG 7.2 · WebP 6.3 · SVG 5.3 · HTML 7.6 MB */
 const NOTES: Record<Kind, { good: string[]; bad: string[] }> = {
   png: {
@@ -102,12 +103,13 @@ function labelOf(art: Art, count: number, tones: Tones): Label & { items: string
   const [w, h] = sheet.mm.map((v) => Math.round(v));
   const paint = r.tone.paint ? t("ระบายโทนเอง") : "";
   const date = new Date();
+  const sized = SIZES.find((x) => x.id === r.paper.cpi);
   const items = [
     `${t("รูป")} ${photo.name}`,
     `seed ${r.seed}`,
     `${t("วันที่")} ${sayDate(date)}`,
     `${t("กระดาษ")} ${t(PAPERS.find((p) => p.id === r.paper.id)!.name)} ${w} × ${h} mm`,
-    `${t("ตัวอักษร")} ${t(SCRIPTS.find((x) => x.id === r.letters.script)!.name)} ${t(SIZES.find((x) => x.id === r.paper.cpi)?.name ?? "")}`,
+    `${t("ตัวอักษร")} ${t(SCRIPTS.find((x) => x.id === r.letters.script)!.name)} ${sized ? t(sized.name) : `${wideOf(r.paper.cpi).toFixed(2)} mm`}`,
     t("พิมพ์ {n} ครั้ง", { n: count.toLocaleString() }),
     t("เหมือน {n}%", { n: Math.round(likeAt(art.curve, count) * 100) }),
     t(`หมึก${INK_KINDS.find((k) => k.id === tones.kind)!.name}`),
@@ -122,7 +124,7 @@ type State = { at: "idle" } | { at: "busy"; done: number } | { at: "ok"; text: s
 type Props = { art: Art; count: number; tones: Tones; onClose: () => void };
 export function Export({ art, count, tones, onClose }: Props) {
   const [kind, setKind] = useState<Kind>("png");
-  const [mega, setMega] = useState(16);
+  const [mega, setMega] = useState(START_MEGA);
   const [clear, setClear] = useState(false);
   const [signed, setSigned] = useState(false);
   const [s, setS] = useState<State>({ at: "idle" });
@@ -184,6 +186,7 @@ export function Export({ art, count, tones, onClose }: Props) {
             show={flat ? t("คมทุกขนาด ไม่ต้องเลือก") : t("{n} ล้านพิกเซล", { n: mega })}
             min={1}
             max={MOST}
+            home={START_MEGA}
             step={1}
             disabled={flat}
             onChange={change(setMega)}

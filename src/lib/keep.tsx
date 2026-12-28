@@ -47,7 +47,7 @@ export function read<T>(key: string, other: T): T {
 }
 
 /** ของที่เป็นความชอบ ล้างงานแล้วยังอยู่ */
-const TASTE = ["lang", "tones", "day", "night", "noise", "folds"].map((k) => NAME + k);
+const TASTE = ["lang", "tones", "day", "night", "noise", "folds", "thai-marks"].map((k) => NAME + k);
 /** ล้างทุกอย่างที่เป็นงาน คืนของเดิมไว้เผื่อเอากลับ */
 export function wipeKept(): Record<string, string> {
   const old = Object.fromEntries(
@@ -57,17 +57,34 @@ export function wipeKept(): Record<string, string> {
   return old;
 }
 export function putBack(old: Record<string, string>) {
+  // ระหว่างที่ล้างไว้ อีกแท็บอาจวาดเพิ่มแล้ว seed ต้องอยู่ครบทั้งสองฝั่ง
+  const since = readSeeds();
   for (const [k, v] of Object.entries(old)) localStorage.setItem(k, v);
+  if (since.length) write("seeds", since.reduceRight(addSeed, readSeeds()));
 }
 
+/** ของที่เก็บครั้งล่าสุดไม่ลง ในเครื่องจึงเก่ากว่าที่แท็บนี้จำไว้ */
+const unsaved = new Set<string>();
 /** คืนว่าเก็บสำเร็จไหม */
 export function write(key: string, v: unknown): boolean {
   try {
     localStorage.setItem(NAME + key, JSON.stringify(v));
+    unsaved.delete(key);
     return true;
   } catch {
+    unsaved.add(key);
     return false;
   }
+}
+/** ฉบับล่าสุดก่อนแก้ อีกแท็บอาจเพิ่มไว้แล้ว เขียนจากที่แท็บนี้จำไว้จะทับของอีกแท็บ */
+export const newest = <T,>(key: string, mine: T, load: () => T) => (unsaved.has(key) ? mine : load());
+/** อีกแท็บแก้ของชิ้นนี้เมื่อไหร่เรียก `f` คืนตัวเลิกฟัง */
+export function onOther(key: string, f: () => void) {
+  const hear = (e: StorageEvent) => {
+    if (e.key === NAME + key || e.key === null) f();
+  };
+  addEventListener("storage", hear);
+  return () => removeEventListener("storage", hear);
 }
 
 /** seed ที่เก็บจากรุ่นก่อนไม่มีค่าของใหม่ เติมให้ครบ */

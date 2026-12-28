@@ -3,7 +3,7 @@
 //! ชื่อ limit tone edges variety contrast bright local depth dark mid high split hand light cap real
 
 use std::time::Instant;
-use typist::{artist::*, font::Font, grid::Grid, keys::Keys, like::*, photo::*, tint::Tint};
+use typist::{artist::*, develop::Develop, font::Font, grid::Grid, keys::Keys, like::*, photo::*, tint::Tint};
 
 const FONT: &[u8] = include_bytes!("../../src/fonts/CourierPrime.ttf");
 const ZOOM: usize = 3;
@@ -21,6 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         local: num("local", 0.5),
         depth: num("depth", 0.7),
         tones: [num("dark", 0.5), num("mid", 0.5), num("high", 0.5)],
+        develop: Develop::NONE,
     };
     let area = Area { x: 0, y: 0, w, h };
     let want = darkness(&rgba, w, h, area, look, Tint { split: num("split", 0.0), ..Tint::OFF })?;
@@ -38,7 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let n = artist.strikes.len() as u32;
     let marks: Vec<u32> = (0..=10).map(|k| n * k / 10).collect();
     let clock = Instant::now();
-    let c = curve(Page { want: &want, w, h, area }, artist.font(), &artist.strikes, &marks);
+    let c = Mark::new(Page { want: &want, w, h, area }, artist.font()).curve(artist.font(), &artist.strikes, &marks);
     println!("เหมือน {c:.3?} วัด {:.2} วินาที", clock.elapsed().as_secs_f32());
     let mut used = [0_u32; 94];
     artist.strikes.iter().for_each(|s| used[usize::from(s.glyph)] += 1);

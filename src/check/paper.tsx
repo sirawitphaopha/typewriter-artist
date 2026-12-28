@@ -9,7 +9,7 @@ export const paper: Test[] = [
       for (const n of ["A3", "คน", "เล็ก"]) button(n)!.click();
       await wait(60);
       for (const n of ["A3", "คน", "เล็ก"]) must(button(n)!.getAttribute("aria-pressed") === "true", `${n} หาย`);
-      for (const n of ["A4", "วิวและตึก", "ปกติ"]) await press(n);
+      for (const n of ["A4", "คมแบบลายเส้น", "ปกติ"]) await press(n);
     },
   ],
   [
@@ -86,14 +86,14 @@ export const paper: Test[] = [
         "ความหลากหลายของตัวอักษร",
       ];
       for (const v of [0, 1]) {
-        await press("วิวและตึก");
+        await press("คมแบบลายเส้น");
         for (const b of bars) if (b !== "ความสว่าง") await slide(b, v);
         await press("วาดใหม่ตามค่าที่ปรับ");
         await drawn();
         must(!alertText() && strikes().raw.length > 400, `สุดด้าน ${v} ${alertText()}`);
       }
       await press("คน");
-      await press("วิวและตึก");
+      await press("คมแบบลายเส้น");
     },
   ],
   [

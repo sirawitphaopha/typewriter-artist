@@ -102,7 +102,8 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
   const { free, open, close, renew, sit } = useFree(stage, !!model && !error && !hidden, own, setTrouble);
   const glyphs = free?.glyphs ?? drawn;
   const sound = noise.on;
-  const speed = pace ?? Math.max(4, Math.round(count / 120)); // ตั้งต้นให้จบในราวสองนาที
+  const usual = Math.max(4, Math.round(count / 120)); // จบในราวสองนาที
+  const speed = pace ?? usual;
 
   const first = useRef(tones);
   useEffect(() => {
@@ -332,6 +333,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
               icon={FastForward}
               value={vOf(speed)}
               step={0.005}
+              home={vOf(usual)}
               disabled={off}
               show={off ? "" : t("{n} ครั้งต่อวินาที", { n: speed.toLocaleString() })}
               onChange={(v) => setPace(speedOf(v))}

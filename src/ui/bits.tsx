@@ -1,8 +1,10 @@
 // ชิ้นเล็กที่ใช้ทั้งหน้า
 import { ChevronDown, type LucideIcon, X } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { read, write } from "../lib/keep";
 import { t } from "../lib/lang";
+import type { TipId } from "../lib/tips";
+import { Info } from "./Info";
 
 /** หัวข้อกับไอคอนนำหน้า */
 export function Head({ icon: Icon, children }: { icon?: LucideIcon; children: ReactNode }) {
@@ -14,12 +16,16 @@ export function Head({ icon: Icon, children }: { icon?: LucideIcon; children: Re
   );
 }
 
-export function Section({ title, icon, children }: { title: string; icon?: LucideIcon; children: ReactNode }) {
+type SectionProps = { title: string; icon?: LucideIcon; tip?: TipId; children: ReactNode };
+export function Section({ title, icon, tip, children }: SectionProps) {
   return (
     <section className="space-y-2.5 border-b border-line px-4 py-4 last:border-0">
-      <h2>
-        <Head icon={icon}>{title}</Head>
-      </h2>
+      <div className="flex items-center gap-1.5">
+        <h2>
+          <Head icon={icon}>{title}</Head>
+        </h2>
+        {tip && <Info id={tip} />}
+      </div>
       {children}
     </section>
   );
@@ -63,8 +69,12 @@ type SlideProps = {
   hint?: string;
   min?: number;
   max?: number;
-  step?: number;
+  step?: number | "any";
   disabled?: boolean;
+  /** กดสองครั้งแล้วกลับมาค่านี้ */
+  home?: number;
+  /** ปุ่ม ⓘ ข้างชื่อ */
+  tip?: TipId;
   onChange: (v: number) => void;
 };
 export function Slide({
@@ -77,21 +87,35 @@ export function Slide({
   max = 1,
   step = 0.01,
   disabled,
+  home,
+  tip,
   onChange,
 }: SlideProps) {
+  const id = useId();
+  /** ค่าปกติอยู่ตรงกลาง สีในแถบจึงเริ่มจากกลาง ไม่ใช่จากซ้าย */
+  const mid = home !== undefined && Math.abs(home - (min + max) / 2) < 1e-6;
   return (
-    <label className="block" title={hint}>
+    <label
+      className="block"
+      htmlFor={id}
+      title={hint}
+      onDoubleClick={() => home !== undefined && !disabled && onChange(home)}
+    >
       <span className="flex justify-between gap-3">
         <span className="flex items-center gap-1.5">
           {Icon && <Icon size={16} className="shrink-0 text-soft" />}
           {name}
+          {tip && <Info id={tip} />}
         </span>
         <span className="text-soft tabular-nums">{show ?? `${Math.round(value * 100)}%`}</span>
       </span>
       <input
+        id={id}
         type="range"
         aria-label={name}
         {...{ min, max, step, value, disabled }}
+        data-mid={mid || undefined}
+        style={mid ? ({ "--v": `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties) : undefined}
         onChange={(e) => onChange(Number(e.target.value))}
       />
     </label>

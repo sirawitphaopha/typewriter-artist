@@ -1,12 +1,13 @@
 // งานที่กำลังทำ รูป สูตรที่ใช้วาด ภาพที่ได้ และ seed ที่เก็บไว้
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { takeCut } from "../lib/cut";
 import type { Glyphs } from "../lib/ink";
-import { addSeed, newSeed, putBack, read, readSeeds, type Seed, wipeKept, write } from "../lib/keep";
+import { addSeed, newest, newSeed, onOther, putBack, read, readSeeds, type Seed, wipeKept, write } from "../lib/keep";
 import { t } from "../lib/lang";
 import { countFor, type LevelId } from "../lib/level";
 import { place, sheetOf } from "../lib/paper";
 import { hasThai, idOf, type Recipe, recipeOf, same, START } from "../lib/recipe";
-import { dropWorks, guidedWork, keepGuided, keepWork, lastWork, type Work } from "../lib/vault";
+import { guidedWork, keepGuided, keepWork, lastWork, takeWorks, type Work } from "../lib/vault";
 import { loadGlyphs } from "./glyphs";
 import { type Art, openPhoto, type Photo, thumbOf, useArt } from "./useArt";
 
@@ -35,6 +36,9 @@ export function useStudio() {
     loadGlyphs(false).then(setGlyphs, (e: Error) => setError(`${t("เปิดตัววาดไม่ได้")} ${t(e.message)}`));
   }, [setError]);
 
+  // อีกแท็บวาดหรือล้าง รายการ seed ในแท็บนี้ตามไปด้วย
+  useEffect(() => onOther("seeds", () => setSeeds((old) => newest("seeds", old, readSeeds))), []);
+
   /** เลือกรูปเองแล้วไม่ต้องเอางานเก่ามาทับ */
   const touched = useRef(false);
   const show = useCallback(
@@ -56,16 +60,23 @@ export function useStudio() {
         photo: ph,
         recipe: r,
       });
+      return ph.key;
     },
     [setArt],
   );
   // เปิดเว็บมาได้งานเดิม ไม่ต้องหารูปและวาดใหม่
   useEffect(() => {
+    const cut = takeCut();
+    if (cut) setError("ครั้งก่อนหน้านี้ถูกปิดระหว่างวาด แรมน่าจะไม่พอ ปิดโปรแกรมอื่นก่อนวาดใหม่ หรือเลือกตัวอักษรใหญ่ขึ้น");
     lastWork()
-      .then((w) => (w && !touched.current ? show(w) : undefined))
+      .then(async (w) => {
+        if (!w || touched.current) return;
+        const key = await show(w);
+        if (cut?.key === key) setRecipe(recipeOf(cut.recipe));
+      })
       .catch(() => undefined) // เบราว์เซอร์ไม่ให้เก็บ หรือของที่เก็บไว้เสีย เริ่มใหม่ได้ตามปกติ
       .finally(() => setReady(true));
-  }, [show]);
+  }, [show, setError]);
 
   /** เก็บภาพที่วาดเสร็จไว้เปิดต่อครั้งหน้า และใส่ในรายการ seed */
   const settle = useCallback(
@@ -86,7 +97,7 @@ export function useStudio() {
       };
       setNow(id);
       setSeeds((old) => {
-        const next = addSeed(old, entry);
+        const next = addSeed(newest("seeds", old, readSeeds), entry);
         if (!write("seeds", next)) setError(t("เบราว์เซอร์เก็บ seed ไม่ได้ จดเลข {n} ไว้ก่อน", { n: r.seed }));
         return next;
       });
@@ -137,13 +148,18 @@ export function useStudio() {
   );
 
   /** ล้างทั้งหมด รูป ภาพที่วาด ค่าที่ตั้ง seed แผ่นที่พิมพ์เอง และใบคำสั่งที่ค้าง สีกับภาษายังอยู่ */
-  const wipe = useCallback(async () => {
+  const wiping = useRef(false);
+  const wipe = useCallback(() => {
+    if (wiping.current) return; // กดซ้ำได้ถุงเปล่ามาแทนถุงแรกที่มีของ
+    wiping.current = true;
     touched.current = true;
     stop();
     const old = { photo, recipe, seeds, now, level, share, art };
-    const [work, guided] = await Promise.all([lastWork(), guidedWork()]).catch(() => [undefined, undefined]);
     const kept = wipeKept();
-    await dropWorks().catch(() => undefined); // ที่เก็บเปิดไม่ได้ ก็ไม่มีอะไรให้ลบ
+    // เปลี่ยนจอเลย ไม่รอที่เก็บ ที่เก็บเปิดไม่ได้ก็ไม่มีอะไรให้ลบ
+    const works = takeWorks()
+      .catch(() => ({}) as Awaited<ReturnType<typeof takeWorks>>)
+      .finally(() => (wiping.current = false));
     setPhoto(null);
     setArt(null);
     setRecipe({ ...START, seed: newSeed() });
@@ -154,17 +170,18 @@ export function useStudio() {
     setError("");
     setEpoch((n) => n + 1);
     const back = async () => {
+      setBin(null);
+      const { last, guide } = await works;
       putBack(kept);
-      if (work) await keepWork(work).catch(() => undefined);
-      if (guided) await keepGuided(guided).catch(() => undefined);
+      if (last) await keepWork(last).catch(() => undefined);
+      if (guide) await keepGuided(guide).catch(() => undefined);
       setPhoto(old.photo);
       setArt(old.art);
       setRecipe(old.recipe);
-      setSeeds(old.seeds);
+      setSeeds(newest("seeds", old.seeds, readSeeds));
       setNow(old.now);
       setLevel(old.level);
       setShareNow(old.share);
-      setBin(null);
       setEpoch((n) => n + 1);
     };
     setBin(() => back);
@@ -173,7 +190,7 @@ export function useStudio() {
 
   const drop = useCallback((id: string) => {
     setSeeds((old) => {
-      const next = old.filter((s) => s.id !== id);
+      const next = newest("seeds", old, readSeeds).filter((s) => s.id !== id);
       write("seeds", next);
       return next;
     });

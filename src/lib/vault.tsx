@@ -19,7 +19,7 @@ function open() {
     ask.onerror = () => fail(ask.error ?? new Error("เปิดที่เก็บงานไม่ได้"));
   });
 }
-async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBRequest<T>) {
+async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => Pick<IDBRequest<T>, "result">) {
   const db = await open();
   try {
     return await new Promise<T>((ok, fail) => {
@@ -37,6 +37,15 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
 export const keepWork = (w: Work) => run("readwrite", (s) => s.put(w, "last"));
 export const lastWork = () => run<Work | undefined>("readonly", (s) => s.get("last"));
 export const keepGuided = (w: Guided) => run("readwrite", (s) => s.put(w, "guide"));
-/** ลบงานที่เก็บไว้ทั้งหมด */
-export const dropWorks = () => run("readwrite", (s) => s.clear());
+/** หยิบงานที่เก็บไว้ออกมาทั้งหมด หยิบกับลบเป็นจังหวะเดียว งานที่เก็บทีหลังจึงไม่โดนลบไปด้วย */
+export const takeWorks = () =>
+  run("readwrite", (s) => {
+    const [last, guide] = [s.get("last"), s.get("guide")];
+    s.clear();
+    return {
+      get result(): { last?: Work; guide?: Guided } {
+        return { last: last.result, guide: guide.result };
+      },
+    };
+  });
 export const guidedWork = () => run<Guided | undefined>("readonly", (s) => s.get("guide"));

@@ -1,8 +1,11 @@
-use crate::{artist::*, export::*, font::*, grid::Grid, keys::Keys, photo::*, plan::*, rng::Rng, tint::Tint};
+use crate::{
+    artist::*, develop::Develop, export::*, font::*, grid::Grid, keys::Keys, photo::*, plan::*, rng::Rng, tint::Tint,
+};
 
 const DATA: &[u8] = include_bytes!("../../src/fonts/CourierPrime.ttf");
 const THAI_DATA: &[u8] = include_bytes!("../../src/fonts/TlwgTypist.ttf");
-const LOOK: Look = Look { bright: 0.5, contrast: 0.5, edges: 0.5, local: 0.5, depth: 0.8, tones: [0.5; 3] };
+const LOOK: Look =
+    Look { bright: 0.5, contrast: 0.5, edges: 0.5, local: 0.5, depth: 0.8, tones: [0.5; 3], develop: Develop::NONE };
 
 fn font() -> Font {
     Font::load(DATA, None, 10.0).unwrap()
@@ -119,21 +122,21 @@ fn หยุดเมื่อครบเพดาน() {
 
 #[test]
 fn ขนาดไม่ตรงหรือเล็กเกินต้องบอก() {
-    let bad = |n, size, taste| Artist::new(font(), &vec![0.0; n], size, taste, Keys::all()).is_err();
+    let bad = |n, size, taste| Artist::new(font(), vec![0.0; n], size, taste, Keys::all()).is_err();
     assert!(bad(10, (100, 100), TASTE));
     assert!(bad(25, (5, 5), TASTE));
     assert!(bad(10_000, (100, 100), Taste { hand: Hand::Fit(f32::NAN), ..TASTE }));
     let a = Area { x: 0, y: 0, w: 4, h: 4 };
-    assert!(darkness(&[0; 10], 4, 4, a, LOOK, Tint::OFF).is_err());
-    assert!(darkness(&[0; 64], 4, 4, Area { w: 5, ..a }, LOOK, Tint::OFF).is_err());
-    assert!(darkness(&[0; 64], 4, 4, Area { w: 0, ..a }, LOOK, Tint::OFF).is_err());
+    assert!(darkness([0; 10], 4, 4, a, LOOK, Tint::OFF).is_err());
+    assert!(darkness([0; 64], 4, 4, Area { w: 5, ..a }, LOOK, Tint::OFF).is_err());
+    assert!(darkness([0; 64], 4, 4, Area { w: 0, ..a }, LOOK, Tint::OFF).is_err());
 }
 
 #[test]
 fn รูปสีเดียว_ขาวไม่พิมพ์_มืดพิมพ์เต็ม() {
     let area = Area { x: 0, y: 0, w: 100, h: 100 };
     let count = |v: u8| {
-        let want = darkness(&[v; 100 * 100 * 4], 100, 100, area, LOOK, Tint::OFF).unwrap();
+        let want = darkness([v; 100 * 100 * 4], 100, 100, area, LOOK, Tint::OFF).unwrap();
         draw(&want, 100, 100, 1, 5000).len()
     };
     assert_eq!(count(255), 0);
@@ -146,7 +149,8 @@ fn แถบสุดด้านไหนก็ยังมีอะไรใ�
     let rgba: Vec<u8> = (0..120 * 120).flat_map(|i| [(i % 120 * 2) as u8, 0, 0, 255]).collect();
     let area = Area { x: 0, y: 0, w: 120, h: 120 };
     for v in [0.0, 1.0] {
-        let look = Look { bright: 0.55, contrast: v, edges: v, local: v, depth: v, tones: [0.5; 3] };
+        let look =
+            Look { bright: 0.55, contrast: v, edges: v, local: v, depth: v, tones: [0.5; 3], develop: Develop::NONE };
         let want = darkness(&rgba, 120, 120, area, look, Tint::OFF).unwrap();
         assert!(draw(&want, 120, 120, 1, 5000).len() > 50, "แถบสุดที่ {v}");
     }
@@ -301,7 +305,7 @@ fn เบลอแบบเร็วได้เท่าคิดทีละ�
 
 #[test]
 fn รอบแรกหยุดพักได้_และบอกว่าดูรูปไปถึงไหน() {
-    let mut a = Artist::new(font(), &half(200, 200), (200, 200), TASTE, Keys::all()).unwrap();
+    let mut a = Artist::new(font(), half(200, 200), (200, 200), TASTE, Keys::all()).unwrap();
     assert_eq!(a.looked(), 0.0);
     a.work(100);
     assert!(a.looked() > 0.2 && a.looked() < 0.5 && a.strikes.is_empty(), "{}", a.looked());
@@ -541,7 +545,7 @@ mod letters {
 
 mod likeness {
     use super::*;
-    use crate::like::{Page, curve};
+    use crate::like::{Mark, Page};
 
     const ALL: Area = Area { x: 0, y: 0, w: 200, h: 200 };
 
@@ -550,7 +554,11 @@ mod likeness {
         let want = slope(200, 200);
         let s = draw(&want, 200, 200, 1, 20_000);
         let n = s.len() as u32;
-        let c = curve(Page { want: &want, w: 200, h: 200, area: ALL }, &font(), &s, &[0, n / 4, n / 2, n, n + 99]);
+        let c = Mark::new(Page { want: &want, w: 200, h: 200, area: ALL }, &font()).curve(
+            &font(),
+            &s,
+            &[0, n / 4, n / 2, n, n + 99],
+        );
         assert!(c[0] < 0.2, "กระดาษเปล่า {}", c[0]);
         assert!(c.is_sorted() && c[3] > c[0] + 0.3, "{c:?}");
         assert_eq!(c[3], c[4], "เกินจำนวนที่มีต้องได้เท่าครั้งสุดท้าย");
@@ -562,12 +570,15 @@ mod likeness {
         let s = draw(&want, 200, 200, 1, 20_000);
         let other: Vec<f32> = want.iter().rev().copied().collect();
         let of = |want: &[f32], s: &[Strike]| {
-            curve(Page { want, w: 200, h: 200, area: ALL }, &font(), s, &[s.len() as u32])[0]
+            Mark::new(Page { want, w: 200, h: 200, area: ALL }, &font()).curve(&font(), s, &[s.len() as u32])[0]
         };
         assert!(of(&want, &s) > of(&other, &s) + 0.3);
         assert!(of(&vec![0.0; 40_000], &[]) > 0.999);
         let tiny = Area { x: 5, y: 5, w: 7, h: 3 };
-        assert!(curve(Page { want: &want, w: 200, h: 200, area: tiny }, &font(), &s, &[9])[0].is_finite());
+        assert!(
+            Mark::new(Page { want: &want, w: 200, h: 200, area: tiny }, &font()).curve(&font(), &s, &[9])[0]
+                .is_finite()
+        );
     }
 }
 
@@ -695,8 +706,7 @@ mod thai {
     #[test]
     fn วาดด้วยไทยล้วนกับไทยปนอังกฤษ() {
         let run = |list: Vec<u8>| {
-            let mut a =
-                Artist::new(both(), &half(200, 200), (200, 200), TASTE, Keys::new(&list, 0.1).unwrap()).unwrap();
+            let mut a = Artist::new(both(), half(200, 200), (200, 200), TASTE, Keys::new(&list, 0.1).unwrap()).unwrap();
             while a.work(500) {}
             a.strikes
         };
@@ -712,7 +722,7 @@ mod thai {
     #[test]
     fn เปิดตัวไทยโดยไม่มีฟอนต์ไทยต้องบอก() {
         let keys = Keys::new(&[5, 120], 1.0).unwrap();
-        assert!(Artist::new(font(), &half(100, 100), (100, 100), TASTE, keys).is_err());
+        assert!(Artist::new(font(), half(100, 100), (100, 100), TASTE, keys).is_err());
         assert!(Font::load(DATA, Some(&THAI_DATA[..90]), 10.0).is_err());
         assert!(Font::load(DATA, Some(DATA), 10.0).is_err(), "ฟอนต์ที่ไม่มีตัวไทยต้องใช้ไม่ได้");
     }
@@ -775,4 +785,10 @@ mod touch {
         assert_eq!(want, kept);
         assert!(brush(&mut want, &[128; 4], 0.8).is_err());
     }
+}
+
+#[test]
+fn จองแรมได้บอกว่าได้_เกินไหวบอกว่าไม่ได้_ไม่ล้ม() {
+    assert!(crate::web::reserve(1 << 20));
+    assert!(!crate::web::reserve(usize::MAX));
 }

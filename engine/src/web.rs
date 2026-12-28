@@ -2,11 +2,12 @@
 
 use crate::{
     artist::{Artist, Hand, Strike, Taste},
+    develop::{Develop, colours},
     export::{self, Sheet},
     font::Font,
     grid::{self, Grid},
     keys::{COUNT, Keys},
-    like::{Page, curve},
+    like::{Mark, Page},
     photo::{Area, Look, brush, darkness},
     plan::{Pitch, Way, order},
     tint::{Tint, grey, mix, shift},
@@ -31,10 +32,10 @@ fn unpack(raw: &[u16]) -> Result<Vec<Strike>, JsError> {
 /// ค่าที่หน้าเว็บส่งมา เรียงตามนี้
 /// ช่องกว้างกี่พิกเซล · สว่าง คอนทราสต์ เส้น แสงเงาเฉพาะที่ เข้มสุด เงา หลากหลาย · ดูความต่างสี แดง เขียว น้ำเงิน ·
 /// แบบน้ำหนักมือ (0 สุ่ม 1 ตามภาพ 2 หนักกับเบา) เบาสุด · เพดานต่อหนึ่งตัว · ระยะบรรทัดเครื่องจริง (0 คือวางอิสระ) ·
-/// ส่วนมืด ส่วนกลาง ส่วนสว่าง
+/// ส่วนมืด ส่วนกลาง ส่วนสว่าง · ต่อท้ายด้วยค่าของ [`Develop`] ว่างได้
 const KNOBS: usize = 19;
-/// พิมพ์ได้มากสุดกี่ครั้งต่อหนึ่งภาพ ตัวเล็กจิ๋วเต็ม A3 ยังไม่ถึง
-const LIMIT: usize = 1_000_000;
+/// พิมพ์ได้มากสุดกี่ครั้งต่อหนึ่งภาพ กระดาษใหญ่สุดกับตัวเล็กสุดที่หน้าเว็บยอมให้เลือกยังไม่ถึง
+const LIMIT: usize = 2_000_000;
 
 fn finite(v: &[f32]) -> Result<(), JsError> {
     if v.iter().all(|v| v.is_finite()) {
@@ -52,22 +53,28 @@ struct Goal {
     area: Area,
 }
 
-fn goal(rgba: &[u8], sheet: &[u32], knobs: &[f32; KNOBS], paint: &[u8]) -> Result<Goal, JsError> {
+fn goal(
+    rgba: impl AsRef<[u8]>,
+    sheet: &[u32],
+    (knobs, develop): &([f32; KNOBS], Develop),
+    paint: &[u8],
+) -> Result<Goal, JsError> {
     let &[w, h, x, y, aw, ah] = sheet else {
         return Err(bad("ขนาดกระดาษไม่ครบ".into()));
     };
-    finite(knobs)?;
     let [_, bright, contrast, edges, local, depth, _, _, split, red, green, blue, _, _, _, _, tones @ ..] = *knobs;
     let [w, h] = [w, h].map(|v| v as usize);
     let area = Area { x: x as usize, y: y as usize, w: aw as usize, h: ah as usize };
-    let look = Look { bright, contrast, edges, local, depth, tones };
+    let look = Look { bright, contrast, edges, local, depth, tones, develop: *develop };
     let mut want = darkness(rgba, w, h, area, look, Tint { split, lean: [red, green, blue] }).map_err(bad)?;
     brush(&mut want, paint, look.deepest()).map_err(bad)?;
     Ok(Goal { want, w, h, area })
 }
 
-fn all_knobs(knobs: &[f32]) -> Result<[f32; KNOBS], JsError> {
-    <[f32; KNOBS]>::try_from(knobs).map_err(|_| bad("ค่าที่ส่งมาไม่ครบ".into()))
+fn all_knobs(raw: &[f32]) -> Result<([f32; KNOBS], Develop), JsError> {
+    finite(raw)?;
+    let (knobs, rest) = raw.split_first_chunk().ok_or_else(|| bad("ค่าที่ส่งมาไม่ครบ".into()))?;
+    Ok((*knobs, Develop::read(rest).map_err(bad)?))
 }
 
 /// ความเข้มที่ตัววาดตั้งใจจะทำให้ได้ เป็นรูปขาวดำทั้งแผ่น `paint` คือรอยแปรงที่ระบายเอง ว่างคือไม่มี
@@ -77,18 +84,25 @@ pub fn want_photo(rgba: &[u8], sheet: &[u32], knobs: &[f32], paint: &[u8]) -> Re
     Ok(goal.want.iter().map(|v| ((1.0 - v) * 255.0).round() as u8).flat_map(|v| [v, v, v, 255]).collect())
 }
 
+/// จองแรมที่ภาพนี้ต้องใช้ให้ครบก่อนเริ่ม คืนว่าได้ไหม แรมที่จองไว้ตัววาดเอาไปใช้ต่อ
+/// ไม่จองก่อนแล้วแรมหมดกลางทาง งานที่วาดไปหลายนาทีจะเสียเปล่า
+#[wasm_bindgen]
+pub fn reserve(bytes: usize) -> bool {
+    Vec::<u8>::new().try_reserve_exact(bytes).is_ok()
+}
+
 #[wasm_bindgen]
 pub struct Studio {
     artist: Artist,
-    goal: Goal,
+    mark: Mark,
 }
 
 #[wasm_bindgen]
 impl Studio {
-    /// `sheet` คือ กระดาษกว้าง สูง แล้ว x y กว้าง สูง ของรูปบนกระดาษ · `keys` คือเลขตัวอักษรที่เปิดไว้ · `thai` คือไฟล์ฟอนต์ไทย
+    /// `rgba` ยกมาทั้งก้อน อ่านสีเสร็จแล้วคืนแรม · `sheet` คือ กระดาษกว้าง สูง แล้ว x y กว้าง สูง ของรูปบนกระดาษ · `keys` คือเลขตัวอักษรที่เปิดไว้ · `thai` คือไฟล์ฟอนต์ไทย
     #[wasm_bindgen(constructor)]
     pub fn new(
-        rgba: &[u8],
+        rgba: Box<[u8]>,
         sheet: &[u32],
         knobs: &[f32],
         paint: &[u8],
@@ -98,7 +112,7 @@ impl Studio {
     ) -> Result<Studio, JsError> {
         let knobs = all_knobs(knobs)?;
         let goal = goal(rgba, sheet, &knobs, paint)?;
-        let [cell, _, _, _, _, _, tone, variety, _, _, _, _, hand, light, cap, line, ..] = knobs;
+        let [cell, _, _, _, _, _, tone, variety, _, _, _, _, hand, light, cap, line, ..] = knobs.0;
         let hand = match hand as u8 {
             0 => Hand::Random,
             1 => Hand::Fit(light),
@@ -109,13 +123,15 @@ impl Studio {
         let taste = Taste { tone, variety, limit: LIMIT, seed, hand, grid };
         let font = Font::load(FONT, thai.as_deref(), cell).map_err(bad)?;
         let keys = Keys::new(keys, cap).map_err(bad)?;
-        let artist = Artist::new(font, &goal.want, (goal.w, goal.h), taste, keys).map_err(bad)?;
-        Ok(Studio { artist, goal })
+        let Goal { want, w, h, area } = goal;
+        let mark = Mark::new(Page { want: &want, w, h, area }, &font);
+        let artist = Artist::new(font, want, (w, h), taste, keys).map_err(bad)?;
+        Ok(Studio { artist, mark })
     }
-    /// ความเหมือนเมื่อพิมพ์ไปแล้วเท่ากับแต่ละเลขใน `marks`
-    pub fn like(&self, marks: &[u32]) -> Vec<f32> {
-        let page = Page { want: &self.goal.want, w: self.goal.w, h: self.goal.h, area: self.goal.area };
-        curve(page, self.artist.font(), &self.artist.strikes, marks)
+    /// ความเหมือนเมื่อพิมพ์ไปแล้วเท่ากับแต่ละเลขใน `marks` เรียกหลังวาดเสร็จ คืนแรมของกระดาษก่อนวัด
+    pub fn like(&mut self, marks: &[u32]) -> Vec<f32> {
+        self.artist.finish();
+        self.mark.curve(self.artist.font(), &self.artist.strikes, marks)
     }
     /// วาดต่ออีกช่วงหนึ่ง คืนว่ายังไม่เสร็จใช่ไหม
     pub fn work(&mut self, count: usize) -> bool {
@@ -157,11 +173,17 @@ pub fn real_sequence(raw: &[u16], cell: u16, line: f32) -> Result<Vec<u32>, JsEr
     Ok(grid::order(&unpack(raw)?, Grid::new(cell, line).map_err(bad)?))
 }
 
-/// รูปขาวดำที่ได้จากส่วนผสมสีนี้ ไว้ให้ดูก่อนวาด `tint` คือ ดูความต่างสี แดง เขียว น้ำเงิน
+/// รูปขาวดำที่ได้จากส่วนผสมสีนี้ ไว้ให้ดูก่อนวาด `tint` คือ ดูความต่างสี แดง เขียว น้ำเงิน แล้วแถบแปดสีหรือไม่มีก็ได้
 #[wasm_bindgen]
 pub fn grey_photo(rgba: &[u8], w: usize, tint: &[f32]) -> Result<Vec<u8>, JsError> {
     finite(tint)?;
-    let &[split, red, green, blue] = tint else { return Err(bad("ค่าสีไม่ครบ".into())) };
+    let &[split, red, green, blue, ref mix_by @ ..] = tint else {
+        return Err(bad("ค่าสีไม่ครบ".into()));
+    };
+    let mix_by = match mix_by {
+        [] => &[0.0; 8],
+        some => <&[f32; 8]>::try_from(some).map_err(|_| bad("ค่าสีไม่ครบ".into()))?,
+    };
     let h = rgba.len() / 4 / w.max(1);
     if w == 0 || h == 0 || rgba.len() != w * h * 4 {
         return Err(bad("ขนาดรูปไม่ตรง".into()));
@@ -169,7 +191,7 @@ pub fn grey_photo(rgba: &[u8], w: usize, tint: &[f32]) -> Result<Vec<u8>, JsErro
     let all = Area { x: 0, y: 0, w, h };
     let blend = mix(rgba, w, all, Tint { split, lean: [red, green, blue] });
     let mut light = grey(rgba, w, all, &blend);
-    if let Some(shift) = shift(rgba, w, all, &blend) {
+    for shift in [shift(rgba, w, all, &blend), colours(rgba, w, all, mix_by)].into_iter().flatten() {
         light.iter_mut().zip(shift).for_each(|(v, s)| *v = (*v + s).clamp(0.0, 1.0));
     }
     let pixel = |(px, v): (&[u8; 4], f32)| {

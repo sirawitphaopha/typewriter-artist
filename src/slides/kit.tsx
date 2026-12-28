@@ -7,7 +7,7 @@ import { H, lighthouse, W } from "../explain/lighthouse";
 import { type Glyphs, makeStamps, parseGlyphs, type Stamps, stamp } from "../lib/ink";
 import type { Curve } from "../lib/level";
 import { CELL, type Sheet } from "../lib/paper";
-import { hasThai, knobsOf, openKeys, type Recipe, START } from "../lib/recipe";
+import { hasThai, knobsOf, openKeys, type Recipe, START, CRISP } from "../lib/recipe";
 
 export { ease, H, INK, part, RED, say, sheet, W };
 export const PALE = "#e6e6ea";
@@ -50,10 +50,11 @@ export function tools(thai = false) {
 export type Change = Partial<Omit<Recipe, "knobs">> & { knobs?: Partial<Recipe["knobs"]> };
 const recipe = (c: Change): Recipe => ({
   ...START,
+  ...CRISP,
   seed: 7,
   letters: { off: "", cap: 100, script: "en" },
   ...c,
-  knobs: { ...START.knobs, ...c.knobs },
+  knobs: { ...CRISP.knobs, ...c.knobs },
 });
 
 /** วาดรายการเคาะแป้นลงกระดาษ */

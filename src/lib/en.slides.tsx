@@ -225,7 +225,7 @@ export const SLIDES: Record<string, string> = {
   วาดด้วยอักษรไทย: "Draw in Thai",
   "ไทยล้วนหรือไทยปนอังกฤษก็ได้ ตัวไทย 83 ตัวครบทั้งแป้นเกษมณี สระบนล่างกับวรรณยุกต์ใช้ลงรายละเอียดเล็ก ๆ ได้ดี":
     "All Thai, or Thai mixed with English. All 83 Thai characters on the Kedmanee keyboard are there, and the vowels and tone marks above and below are great for fine detail.",
-  "พิมพ์ดีดไทยเคาะสระบนล่างกับวรรณยุกต์แล้วแคร่ไม่เลื่อน ใบคำสั่งพิมพ์จึงบอกให้กดคานเว้นวรรคตาม":
+  "พิมพ์ดีดไทยเคาะสระบนล่างกับวรรณยุกต์แล้วแคร่ไม่เลื่อน ใบคำสั่งพิมพ์จึงบอกว่าต้องกดคานเว้นวรรคตอนไหน":
     "On a Thai typewriter those marks are dead keys: the carriage doesn’t move. The typing sheet tells you when to tap the space bar.",
   "ทุกช่องแข่งกันทั้งแผ่น ใครคะแนนถึงเกณฑ์ได้พิมพ์ก่อน หมดแล้วลดเกณฑ์ลงทีละ 18%":
     "Every cell on the page competes. Anything above the bar gets typed. When nothing is left, the bar drops 18%.",

@@ -1,5 +1,7 @@
 // กระดาษ ขนาดตัวอักษร และค่าที่ใช้วาด
 
+import { gigs } from "./room";
+
 export const CELL = 10; // หนึ่งช่องพิมพ์กว้าง 10 พิกเซลตอนคำนวณ
 
 export type PaperId = "a5" | "a4" | "a3" | "square" | "photo" | "custom";
@@ -23,6 +25,7 @@ export type Paper = {
 
 /** real คือขนาดที่มีในพิมพ์ดีดจริง */
 export const SIZES = [
+  { id: 60, name: "จิ๋วสุด", real: false },
   { id: 30, name: "จิ๋ว", real: false },
   { id: 20, name: "เล็กมาก", real: false },
   { id: 12, name: "เล็ก", real: true },
@@ -37,31 +40,48 @@ export const nearMachine = (cpi: number) => (cpi >= 11 ? 12 : 10);
 /** ตัวหนึ่งกว้างกี่ mm */
 export const wideOf = (cpi: number) => 25.4 / cpi;
 /** กระดาษที่คิดไหว เกินนี้หน่วยความจำของเบราว์เซอร์ไม่พอ */
-const MOST = 30e6;
+const MOST = 60e6;
 export const tooBig = (s: Sheet) => s.w * s.h > MOST;
+/** ตัวเล็กสุดที่กระดาษนี้คิดไหว เป็นกี่ตัวต่อนิ้ว ปัดลงให้เหลือเผื่อ */
+export const finest = ([w, h]: readonly [number, number]) =>
+  Math.floor((25.4 / CELL) * Math.sqrt(MOST / (w * h)) * 10 - 1) / 10;
+/** ภาพนี้ใช้แรมกี่ GB และวาดราวกี่นาที วัดจาก A4 ขนาดจิ๋วสุดบนคอมบ้าน */
+export const costOf = (s: Sheet) => {
+  const mega = (s.w * s.h) / 1e6;
+  return { mega, gb: gigs(s.w, s.h), minutes: Math.max(1, Math.round(mega / 16)) };
+};
 export type Crop = { mode: "fit" | "fill"; margin: number; zoom: number; x: number; y: number };
 
 export const KNOBS = [
-  { id: "bright", name: "ความสว่าง", hint: "มากขึ้นแล้วส่วนมืดน้อยลง" },
-  { id: "contrast", name: "ความต่างของมืดกับสว่าง", hint: "มากขึ้นแล้วเหลือแต่ดำกับขาว" },
-  { id: "edges", name: "ความชัดของเส้น", hint: "เน้นขอบและรายละเอียดเล็ก" },
-  { id: "local", name: "ดึงแสงเงาที่ซ่อนอยู่", hint: "เห็นรายละเอียดในส่วนที่มืดจัดหรือสว่างจัด" },
-  { id: "depth", name: "ความเข้มของส่วนมืด", hint: "น้อยลงแล้วส่วนมืดยังเห็นเป็นตัวอักษร" },
-  { id: "tone", name: "เน้นแสงเงามากกว่าเส้น", hint: "มากขึ้นแล้วภาพนุ่ม น้อยลงแล้วเส้นคม" },
-  { id: "variety", name: "ความหลากหลายของตัวอักษร", hint: "มากขึ้นแล้วใช้ตัวอักษรหลายแบบขึ้น" },
+  { id: "bright", name: "ความสว่าง" },
+  { id: "contrast", name: "ความต่างของมืดกับสว่าง" },
+  { id: "edges", name: "ความชัดของเส้น" },
+  { id: "local", name: "ดึงแสงเงาที่ซ่อนอยู่" },
+  { id: "depth", name: "ความเข้มของส่วนมืด" },
+  { id: "tone", name: "เน้นแสงเงามากกว่าเส้น" },
+  { id: "variety", name: "ความหลากหลายของตัวอักษร" },
 ] as const;
 export type KnobId = (typeof KNOBS)[number]["id"];
 export type Knobs = Record<KnobId, number>;
 
-export const PRESETS: { id: string; name: string; knobs: Knobs }[] = [
+/** split คือดูความต่างสีแรงแค่ไหน · ตัวแรกคือค่าตั้งต้นของภาพใหม่ */
+export const PRESETS: { id: string; name: string; split: number; knobs: Knobs }[] = [
+  {
+    id: "soft",
+    name: "นุ่มแบบรูปถ่าย",
+    split: 0,
+    knobs: { bright: 0.5, contrast: 0.5, edges: 0.1, local: 0.1, depth: 0.85, tone: 0.7, variety: 0.5 },
+  },
   {
     id: "view",
-    name: "วิวและตึก",
+    name: "คมแบบลายเส้น",
+    split: 1,
     knobs: { bright: 0.55, contrast: 0.5, edges: 0.5, local: 0.5, depth: 0.7, tone: 0.6, variety: 0.5 },
   },
   {
     id: "face",
     name: "คน",
+    split: 1,
     knobs: { bright: 0.3, contrast: 0.4, edges: 0.7, local: 0.2, depth: 0.55, tone: 0.5, variety: 0.5 },
   },
 ];

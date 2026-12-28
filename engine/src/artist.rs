@@ -115,12 +115,12 @@ impl Artist {
     /// `want` คือความเข้มที่อยากได้ของทั้งแผ่น ขนาด `paper_w` × `paper_h`
     pub fn new(
         font: Font,
-        want: &[f32],
+        want: impl AsRef<[f32]>,
         (paper_w, paper_h): (usize, usize),
         taste: Taste,
         keys: Keys,
     ) -> Result<Self, String> {
-        if want.len() != paper_w * paper_h {
+        if want.as_ref().len() != paper_w * paper_h {
             return Err("ขนาดแผนที่ความเข้มไม่ตรงกับกระดาษ".into());
         }
         let small = paper_w < font.tile_w || paper_h < font.tile_h;
@@ -161,6 +161,12 @@ impl Artist {
             paper_w,
             paper_h,
         })
+    }
+
+    /// วาดเสร็จแล้ว คืนแรมของกระดาษ วาดต่อไม่ได้อีก
+    pub fn finish(&mut self) {
+        self.done = true;
+        self.paper.clear();
     }
 
     pub fn font(&self) -> &Font {

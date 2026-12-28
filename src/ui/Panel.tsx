@@ -1,6 +1,5 @@
 // แผงซ้าย ตั้งค่าก่อนวาด
 import {
-  Building2,
   Clock,
   CloudRain,
   Contrast,
@@ -8,7 +7,6 @@ import {
   Dices,
   Droplet,
   Eraser,
-  File,
   Flame,
   Grid3x3,
   Hand,
@@ -17,39 +15,33 @@ import {
   Moon,
   Move,
   Palette,
-  RectangleHorizontal,
-  RectangleVertical,
-  Ruler,
   SlidersHorizontal,
   Sprout,
-  Square,
   SunMoon,
   Type,
   type LucideIcon,
-  User,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { COLORS, resetTones, newSeed, type Seed, type Tones } from "../lib/keep";
 import { t } from "../lib/lang";
 import { lettersOf } from "../lib/letters";
-import { clamp, KNOBS, onMachine, PAPERS, type Paper, PRESETS, sheetOf, SIZES, tooBig } from "../lib/paper";
-import { openLetters, type Recipe } from "../lib/recipe";
+import { KNOBS, onMachine } from "../lib/paper";
+import { openLetters, type Recipe, START } from "../lib/recipe";
 import type { Glyphs } from "../lib/ink";
 import { INK_KINDS } from "../lib/ink";
 import { Fold, Pick, Section, Slide } from "./bits";
-import { BEDS, type Noise } from "../scene/sound";
+import { BEDS, type Noise, QUIET } from "../scene/sound";
+import { Info } from "./Info";
 import { InkPick } from "./InkPick";
 import { Letters } from "./Letters";
+import { Num, namedBy } from "./parts";
+import { PaperPart } from "./PaperPart";
+import { Presets } from "./Presets";
 import { Seeds } from "./Seeds";
 import { Tint } from "./Tint";
 import type { Photo } from "./useArt";
 
-const TURNS = [
-  { id: "auto", name: "ตามรูป", icon: Image },
-  { id: "tall", name: "ตั้ง", icon: RectangleVertical },
-  { id: "wide", name: "นอน", icon: RectangleHorizontal },
-] as const;
 const PLACES = [
   { id: 0, name: "วางอิสระ", icon: Move },
   { id: 1, name: "พิมพ์ตามได้จริง", icon: Grid3x3 },
@@ -87,26 +79,17 @@ type Props = {
 };
 /** ไอคอนของตัวเลือกที่รายการอยู่ไฟล์อื่น */
 const ICONS: Record<string, LucideIcon> = {
-  square: Square,
-  photo: Image,
-  custom: Ruler,
-  view: Building2,
-  face: User,
   rain: CloudRain,
   fire: Flame,
   clock: Clock,
   night: Moon,
 };
-/** ชื่อของตัวเลือกตามภาษาที่ใช้ กับไอคอนถ้ามี */
-const named = <T extends { id: string | number; name: string; icon?: LucideIcon }>(list: readonly T[]) =>
-  list.map((x) => ({ ...x, name: t(x.name), icon: x.icon ?? ICONS[x.id] }));
+const named = namedBy(ICONS);
 
 export function Panel(p: Props) {
   const { photo, recipe, set, tones, noise } = p;
-  const paper = (v: Partial<Paper>) => set((r) => ({ paper: { ...r.paper, ...v } }));
   const hand = (v: Partial<Recipe["hand"]>) => set((r) => ({ hand: { ...r.hand, ...v } }));
   const machine = onMachine(recipe.paper);
-  const preset = PRESETS.find((x) => KNOBS.every((k) => x.knobs[k.id] === recipe.knobs[k.id]))?.id ?? "";
   return (
     <>
       <Section icon={Image} title={t("รูป")}>
@@ -143,106 +126,17 @@ export function Panel(p: Props) {
         {!photo && <p className="text-soft">{t("ลากรูปมาวางบนหน้านี้ หรือกด Ctrl V วางรูปที่คัดลอกไว้ก็ได้")}</p>}
       </Section>
 
-      <Section icon={File} title={t("กระดาษ")}>
-        <Pick
-          label={t("ขนาดกระดาษ")}
-          value={recipe.paper.id}
-          items={named(PAPERS)}
-          onChange={(id) =>
-            set((r) => ({
-              paper: { ...r.paper, id },
-              // กระดาษตามรูปไม่ต้องมีขอบขาว กลับมากระดาษปกติก็คืนขอบให้
-              crop:
-                (id === "photo") !== (r.paper.id === "photo") && r.crop.mode === "fit"
-                  ? { ...r.crop, margin: id === "photo" ? 0 : 10 }
-                  : r.crop,
-            }))
-          }
-        />
-        {recipe.paper.id === "custom" && (
-          <div className="grid grid-cols-2 gap-2">
-            {(["กว้าง (mm)", "สูง (mm)"] as const).map((name, i) => (
-              <label key={name}>
-                {t(name)}
-                <Num
-                  label={t(name)}
-                  value={recipe.paper.custom[i]!}
-                  min={60}
-                  max={600}
-                  onChange={(v) =>
-                    paper({ custom: i === 0 ? [v, recipe.paper.custom[1]] : [recipe.paper.custom[0], v] })
-                  }
-                />
-              </label>
-            ))}
-          </div>
-        )}
-        {recipe.paper.id === "photo" && (
-          <label className="flex items-center justify-between gap-3">
-            <span className="whitespace-nowrap">{t("ด้านยาว (mm)")}</span>
-            <span className="w-28">
-              <Num
-                label={t("ด้านยาว (mm)")}
-                value={recipe.paper.long}
-                min={60}
-                max={600}
-                onChange={(long) => paper({ long })}
-              />
-            </span>
-          </label>
-        )}
-        {["a5", "a4", "a3"].includes(recipe.paper.id) && (
-          <Pick
-            label={t("แนวกระดาษ")}
-            value={recipe.paper.turn}
-            items={named(TURNS)}
-            onChange={(turn) => paper({ turn })}
-          />
-        )}
-        <span className="block">{t("ขนาดตัวอักษร")}</span>
-        <div role="group" aria-label={t("ขนาดตัวอักษร")} className="grid grid-cols-3 gap-2">
-          {SIZES.map((s) => {
-            const full = tooBig(sheetOf({ ...recipe.paper, cpi: s.id }, photo?.bitmap));
-            return (
-              <button
-                key={s.id}
-                type="button"
-                className="btn px-1"
-                aria-pressed={recipe.paper.cpi === s.id}
-                disabled={full}
-                title={
-                  full ? t("กระดาษใหญ่เกินไปสำหรับตัวเล็กขนาดนี้") : t("กว้างตัวละ {mm} mm", { mm: (25.4 / s.id).toFixed(1) })
-                }
-                onClick={() =>
-                  set((r) => ({ paper: { ...r.paper, cpi: s.id }, ...(s.real ? {} : { real: false as const }) }))
-                }
-              >
-                {t(s.name)}
-              </button>
-            );
-          })}
-        </div>
-        {!machine && (
-          <p className="text-soft" data-size-note>
-            {t("ตัวขนาดนี้ไม่มีในพิมพ์ดีดจริง วาดแล้วดูที่หน้าภาพที่พิมพ์ และส่งออกได้ตามปกติ")}
-            {recipe.paper.cpi > 12 && ` ${t("ตัวยิ่งเล็กยิ่งวาดนาน")}`}
-          </p>
-        )}
-      </Section>
+      <PaperPart {...{ photo, recipe, set }} />
 
-      <Section icon={SlidersHorizontal} title={t("หน้าตาภาพ")}>
-        <Pick
-          label={t("ค่าสำเร็จรูป")}
-          value={preset}
-          items={named(PRESETS)}
-          onChange={(id) => set(() => ({ knobs: { ...PRESETS.find((x) => x.id === id)!.knobs } }))}
-        />
+      <Section icon={SlidersHorizontal} title={t("หน้าตาภาพ")} tip="presets">
+        <Presets value={recipe} set={(v) => set((r) => ({ ...v, color: { ...r.color, ...v.color } }))} />
         {KNOBS.map((k) => (
           <Slide
             key={k.id}
             name={t(k.name)}
-            hint={t(k.hint)}
+            tip={k.id}
             value={recipe.knobs[k.id]}
+            home={START.knobs[k.id]}
             onChange={(v) => set((r) => ({ knobs: { ...r.knobs, [k.id]: v } }))}
           />
         ))}
@@ -264,13 +158,16 @@ export function Panel(p: Props) {
             </button>
           ))}
         </div>
-        <p className="text-soft">
-          {t(
-            recipe.real
-              ? "วางได้เฉพาะตำแหน่งที่คนพิมพ์ตามได้ เยื้องครั้งละครึ่งช่องหรือครึ่งบรรทัด ทับได้ไม่เกินสองครั้ง ภาพหยาบลงแลกกับพิมพ์ได้จริง วาดแล้วเปิดใบคำสั่งพิมพ์ที่มุมขวาบน"
-              : "วางตรงไหนก็ได้ละเอียดทีละจุด ภาพละเอียดที่สุด แต่ถ้าพิมพ์กับเครื่องจริงต้องจัดกระดาษใหม่เป็นร้อยรอบ",
-          )}
-        </p>
+        <div className="flex items-start gap-1.5 text-soft">
+          <p>
+            {t(
+              recipe.real
+                ? "วางได้เฉพาะตำแหน่งที่คนพิมพ์ตามได้ เยื้องครั้งละครึ่งช่องหรือครึ่งบรรทัด ทับได้ไม่เกินสองครั้ง ภาพหยาบลงแลกกับพิมพ์ได้จริง วาดแล้วเปิดใบคำสั่งพิมพ์ที่มุมขวาบน"
+                : "วางตรงไหนก็ได้ละเอียดทีละจุด ภาพละเอียดที่สุด แต่ถ้าพิมพ์กับเครื่องจริงต้องจัดกระดาษใหม่เป็นร้อยรอบ",
+            )}
+          </p>
+          <Info id="place" />
+        </div>
       </Fold>
 
       <Fold
@@ -278,7 +175,7 @@ export function Panel(p: Props) {
         title="แปลงสีเป็นขาวดำ"
         now={t("ดูความต่างสี {n}%", { n: Math.round(recipe.color.split * 100) })}
       >
-        <Tint photo={photo} color={recipe.color} set={(v) => set((r) => ({ color: { ...r.color, ...v } }))} />
+        <Tint photo={photo} value={recipe} set={(v) => set(() => v)} />
       </Fold>
 
       <Fold
@@ -301,6 +198,8 @@ export function Panel(p: Props) {
           hint={t("น้อยลงแล้วส่วนสว่างไล่เนียนขึ้น มากขึ้นแล้วทุกตัวเข้มชัด")}
           value={recipe.hand.light}
           min={0.1}
+          tip="hand"
+          home={START.hand.light}
           disabled={!recipe.real && recipe.hand.mode === "random"}
           show={!recipe.real && recipe.hand.mode === "random" ? t("ใช้กับแบบเข้ากับภาพ") : undefined}
           onChange={(light) => hand({ light })}
@@ -337,6 +236,7 @@ export function Panel(p: Props) {
           name={t("เสียงเครื่อง")}
           value={noise.machine}
           disabled={!noise.on}
+          home={QUIET.machine}
           onChange={(machine) => p.setNoise({ ...noise, machine })}
         />
         <span>{t("เสียงคลอ")}</span>
@@ -350,12 +250,13 @@ export function Panel(p: Props) {
           name={t("ความดังเสียงคลอ")}
           value={noise.level}
           disabled={!noise.on || !noise.bed}
+          home={QUIET.level}
           onChange={(level) => p.setNoise({ ...noise, level })}
         />
         <p className="text-soft">{t("ตั้งความเร็วไม่เกิน 60 ครั้งต่อวินาที จะได้ยินครบทุกจังหวะ เคาะ เว้นวรรค ปัดแคร่ และใส่กระดาษ")}</p>
       </Fold>
 
-      <Section icon={Sprout} title="Seed">
+      <Section icon={Sprout} title="Seed" tip="seed">
         <div className="flex gap-2">
           <Num
             label={t("เลข seed")}
@@ -400,38 +301,5 @@ export function Panel(p: Props) {
         </button>
       </Section>
     </>
-  );
-}
-
-/** ช่องตัวเลข พิมพ์เกินช่วงแล้วปรับเข้าช่วงตอนออกจากช่อง */
-function Num({
-  label,
-  value,
-  min,
-  max,
-  onChange,
-}: {
-  label: string;
-  value: number;
-  min: number;
-  max: number;
-  onChange: (v: number) => void;
-}) {
-  return (
-    <input
-      key={value}
-      type="number"
-      aria-label={label}
-      className="field"
-      defaultValue={value}
-      {...{ min, max }}
-      onBlur={(e) => {
-        const v = Math.round(Number(e.target.value));
-        const next = e.target.value.trim() && Number.isFinite(v) ? clamp(v, min, max) : value;
-        e.target.value = String(next);
-        if (next !== value) onChange(next);
-      }}
-      onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-    />
   );
 }

@@ -52,6 +52,7 @@ export const craft: Test[] = [
       give(await twoColors());
       await crop();
       await drawn();
+      await press("คมแบบลายเส้น");
       await until(() => greys() > 50, "ขาวดำที่แยกสองสี", 4000);
       await slide("ดูความต่างสี", 0);
       await until(() => greys() < 12, "ปิดแล้วต้องกลืนกันแบบเดิม", 4000);

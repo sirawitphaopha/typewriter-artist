@@ -23,8 +23,9 @@ import {
   Moon,
 } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FIRST_TONES, flipNight, isDark, read, readable, type Tones, write } from "./lib/keep";
+import { FIRST_TONES, flipNight, isDark, read, onOther, readable, type Tones, write } from "./lib/keep";
 import { LANGS, setLang, t, useLang, useTitle } from "./lib/lang";
+import { gigs, isTight } from "./lib/room";
 import { charOf, LETTERS } from "./lib/letters";
 import { LEVELS, likeAt } from "./lib/level";
 import { onMachine, sheetOf } from "./lib/paper";
@@ -96,6 +97,7 @@ export function App() {
   const view = flat && tab === "type" ? "art" : tab;
   /** ใบคำสั่งที่ทำค้างไว้ตั้งแต่เปิดเว็บครั้งก่อน */
   const [left, setLeft] = useState<Progress | null>(readProgress);
+  useEffect(() => onOther("guide-now", () => setLeft(readProgress())), []);
 
   const vars = {
     "--screen": tones.screen,
@@ -174,7 +176,7 @@ export function App() {
             wipe={() => {
               setLeft(null);
               setTab("type");
-              void s.wipe();
+              s.wipe();
             }}
             reroll={(seed) => {
               const r = { ...recipe, seed };
@@ -195,7 +197,8 @@ export function App() {
               />
               <Slide
                 name={t("ความเหมือน")}
-                hint={t("คะแนนโครงภาพ (SSIM) เทียบกับรูปขาวดำที่ใช้วาด ดูจากไกลเท่าหนึ่งตัวอักษรเหลือสองจุด")}
+                tip="like"
+                home={1}
                 value={count / art.count}
                 min={0.005}
                 step={0.005}
@@ -206,6 +209,14 @@ export function App() {
                 onChange={s.setShare}
               />
             </>
+          )}
+          {(stale || !art) && !busy && photo && isTight(blank.w, blank.h) && (
+            <p className="flex items-start gap-2 rounded-md bg-tint px-2.5 py-1.5" data-tight>
+              <TriangleAlert size={18} className="mt-0.5 shrink-0 text-accent" />
+              {t("ขนาดนี้ใช้แรมราว {gb} GB เครื่องนี้อาจไม่พอ ปิดโปรแกรมอื่นก่อน แล้วเปิดหน้านี้ค้างไว้จนวาดเสร็จ", {
+                gb: gigs(blank.w, blank.h).toFixed(1),
+              })}
+            </p>
           )}
           <button
             type="button"

@@ -3,17 +3,21 @@ import { Circle, type LucideIcon, type LucideProps, RotateCcw } from "lucide-rea
 import { useEffect, useMemo, useRef } from "react";
 import { engine } from "../engine/client";
 import { shrink } from "../lib/brush";
+import { EVEN, HUES } from "../lib/develop";
 import { t } from "../lib/lang";
-import { type Color, START } from "../lib/recipe";
+import { type Color, type Recipe, START } from "../lib/recipe";
 import { Slide } from "./bits";
 import type { Photo } from "./useArt";
 
+type Part = Pick<Recipe, "color" | "fine">;
 const dot = (color: string) =>
   ((p: LucideProps) => <Circle {...p} fill={color} stroke="none" />) as unknown as LucideIcon;
+const MIXES = HUES.map((h) => ({ name: h.name, icon: dot(h.dot) }));
+/** แถบสามสีของภาพที่วาดไว้ถึงรุ่น 0.2.2 ภาพใหม่ใช้แปดสีแทน */
 const LEANS = [
-  { id: "red", name: "สีแดง", icon: dot("#d32f2f") },
-  { id: "green", name: "สีเขียว", icon: dot("#2e9e44") },
-  { id: "blue", name: "สีน้ำเงิน", icon: dot("#2f4fe0") },
+  { id: "red", name: "สีแดงแบบเดิม", icon: dot("#d32f2f") },
+  { id: "green", name: "สีเขียวแบบเดิม", icon: dot("#2e9e44") },
+  { id: "blue", name: "สีน้ำเงินแบบเดิม", icon: dot("#2f4fe0") },
 ] as const;
 /** 0.5 คือไม่แตะ */
 export const sayTone = (v: number) => {
@@ -22,16 +26,17 @@ export const sayTone = (v: number) => {
 };
 const WIDE = 280;
 
-export function Tint({ photo, color, set }: { photo: Photo | null; color: Color; set: (c: Partial<Color>) => void }) {
+export function Tint({ photo, value, set }: { photo: Photo | null; value: Part; set: (v: Part) => void }) {
   const el = useRef<HTMLCanvasElement>(null);
   const bitmap = photo?.bitmap;
   const small = useMemo(() => bitmap && shrink(bitmap, WIDE), [bitmap]);
 
-  const { split, red, green, blue } = color;
+  const { split, red, green, blue } = value.color;
+  const mix = value.fine?.mix ?? EVEN.mix;
   useEffect(() => {
     if (!small) return;
     let live = true;
-    void engine.grey(small.rgba, small.w, [split, red, green, blue]).then((out) => {
+    void engine.grey(small.rgba, small.w, [split, red, green, blue, ...mix]).then((out) => {
       const c = el.current;
       if (!live || !c) return;
       [c.width, c.height] = [small.w, small.h];
@@ -40,7 +45,7 @@ export function Tint({ photo, color, set }: { photo: Photo | null; color: Color;
     return () => {
       live = false;
     };
-  }, [small, split, red, green, blue]);
+  }, [small, split, red, green, blue, mix]);
 
   return (
     <>
@@ -56,36 +61,58 @@ export function Tint({ photo, color, set }: { photo: Photo | null; color: Color;
           <span>{t("ขาวดำที่ใช้วาด")}</span>
         </div>
       )}
-      <TintSlides {...{ color, set }} />
+      <TintSlides {...{ value, set }} />
     </>
   );
 }
 
 /** แถบปรับอย่างเดียว ใช้ทั้งในแผงซ้ายและหน้าปรับโทน */
-export function TintSlides({ color, set }: { color: Color; set: (c: Partial<Color>) => void }) {
+export function TintSlides({ value, set }: { value: Part; set: (v: Part) => void }) {
+  const { color, fine = EVEN } = value;
   const first = START.color;
-  const changed = color.split !== first.split || LEANS.some((l) => color[l.id] !== first[l.id]);
+  const lean = (c: Partial<Color>) => set({ color: { ...color, ...c }, fine });
+  const old = LEANS.filter((l) => color[l.id] !== first[l.id]);
+  const changed = color.split !== first.split || old.length > 0 || fine.mix.some((v) => v !== 0);
+  const hint = (name: string) => t("เลื่อนขวาแล้วส่วนที่เป็น{color}สว่างขึ้น เลื่อนซ้ายแล้วเข้มขึ้น", { color: t(name) });
   return (
     <>
-      {LEANS.map((l) => (
+      {MIXES.map((m, i) => (
+        <Slide
+          key={m.name}
+          name={t(m.name)}
+          icon={m.icon}
+          hint={hint(m.name)}
+          value={fine.mix[i]!}
+          min={-1}
+          home={0}
+          show={sayTone((fine.mix[i]! + 1) / 2)}
+          onChange={(v) => set({ color, fine: { ...fine, mix: fine.mix.map((was, k) => (k === i ? v : was)) } })}
+        />
+      ))}
+      {old.map((l) => (
         <Slide
           key={l.id}
           name={t(l.name)}
           icon={l.icon}
-          hint={t("เลื่อนขวาแล้วส่วนที่เป็น{color}สว่างขึ้น เลื่อนซ้ายแล้วเข้มขึ้น", { color: t(l.name) })}
           value={color[l.id]}
+          home={first[l.id]}
           show={sayTone(color[l.id])}
-          onChange={(v) => set({ [l.id]: v })}
+          onChange={(v) => lean({ [l.id]: v })}
         />
       ))}
       <Slide
         name={t("ดูความต่างสี")}
-        hint={t("สีต่างกันแต่สว่างเท่ากัน ได้เทาคนละระดับ เลื่อนซ้ายสุดคือแปลงแบบธรรมดา")}
+        tip="split"
         value={color.split}
-        onChange={(v) => set({ split: v })}
+        home={first.split}
+        onChange={(split) => lean({ split })}
       />
       {changed && (
-        <button type="button" className="btn w-full" onClick={() => set(first)}>
+        <button
+          type="button"
+          className="btn w-full"
+          onClick={() => set({ color: first, fine: { ...fine, mix: EVEN.mix } })}
+        >
           <RotateCcw size={18} /> {t("คืนค่าการแปลงสี")}
         </button>
       )}

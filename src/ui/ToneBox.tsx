@@ -7,6 +7,10 @@ import {
   Image,
   Moon,
   Palette,
+  History,
+  ScanLine,
+  Sparkles,
+  Spline,
   PenLine,
   RotateCcw,
   Sun,
@@ -18,20 +22,25 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import { blank, clean, dab, type Dab, pack, type Paint, type Pixels, reopen, shrink } from "../lib/brush";
+import { EVEN, FINES, isEven } from "../lib/develop";
 import { t } from "../lib/lang";
-import { sheetOf } from "../lib/paper";
+import { type KnobId, KNOBS, sheetOf } from "../lib/paper";
 import { FLAT, knobsOf, type Recipe, START } from "../lib/recipe";
 import { Head, Pick, Sheet, Slide } from "./bits";
+import { CurveBox } from "./CurveBox";
+import { Info } from "./Info";
+import { Presets } from "./Presets";
 import { sayTone, TintSlides } from "./Tint";
 import type { Photo } from "./useArt";
 
 const RANGES = [
-  { id: "dark", name: "ส่วนมืดและเงา", icon: Moon, hint: "เลื่อนขวาแล้วที่ดำจัดจางลง เลื่อนซ้ายแล้วเงาเข้มขึ้น" },
-  { id: "mid", name: "ส่วนกลาง", icon: SunMedium, hint: "ผิวหน้า ผนัง และของที่ไม่มืดไม่สว่าง" },
-  { id: "light", name: "ส่วนสว่าง", icon: Sun, hint: "เลื่อนซ้ายแล้วที่ขาวโพลนมีรายละเอียดมากขึ้น" },
+  { id: "dark", name: "ส่วนมืดและเงา", icon: Moon },
+  { id: "mid", name: "ส่วนกลาง", icon: SunMedium },
+  { id: "light", name: "ส่วนสว่าง", icon: Sun },
 ] as const;
 const VIEWS = [
   { id: "grey", name: "ขาวดำที่จะวาด", icon: Contrast },
+  { id: "before", name: "ก่อนปรับ", icon: History },
   { id: "photo", name: "รูปสี", icon: Image },
 ] as const;
 const WAYS = [
@@ -40,18 +49,25 @@ const WAYS = [
   { id: "down", name: "เข้มขึ้น", icon: Moon },
   { id: "off", name: "ลบรอยแปรง", icon: Eraser },
 ] as const;
+const BRUSH = { r: 26, force: 0.35, edge: true };
 type Way = Dab["way"] | "none";
-type Draft = Pick<Recipe, "color" | "tone">;
+type View = (typeof VIEWS)[number]["id"];
+type Draft = Pick<Recipe, "color" | "tone" | "knobs" | "fine">;
+/** แถบของหน้าตาภาพที่อยู่ในหน้านี้ด้วย ที่เหลือเป็นเรื่องเลือกตัวอักษร อยู่แผงซ้ายที่เดียว */
+const LIGHT: KnobId[] = ["bright", "contrast"];
+const DETAIL: KnobId[] = ["edges", "local", "depth"];
+const signed = (v: number) => `${v > 0 ? "+" : ""}${Math.round(v * 100)}`;
 type Props = { photo: Photo; recipe: Recipe; onDone: (d: Draft) => void; onClose: () => void };
 
 export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
-  const [d, setD] = useState<Draft>({ color: recipe.color, tone: recipe.tone });
+  const [d, setD] = useState<Draft>({ color: recipe.color, tone: recipe.tone, knobs: recipe.knobs, fine: recipe.fine });
   const small = useMemo(() => shrink(photo.bitmap), [photo]);
   const [paint, setPaint] = useState<Paint>(() => blank(small));
   const [past, setPast] = useState<Paint[]>([]);
   const [way, setWay] = useState<Way>("none");
-  const [brush, setBrush] = useState({ r: 26, force: 0.35, edge: true });
-  const [view, setView] = useState<(typeof VIEWS)[number]["id"]>("grey");
+  const [brush, setBrush] = useState(BRUSH);
+  const [view, setView] = useState<View>("grey");
+  const [bins, setBins] = useState<number[]>([]);
 
   const saved = recipe.tone.paint;
   useEffect(() => {
@@ -73,14 +89,44 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
     mark();
     setPaint(blank(small));
   };
-  const { tone } = d;
+  const { tone, knobs, fine = EVEN } = d;
+  const nudge = (v: Partial<typeof fine>) => setD((o) => ({ ...o, fine: { ...(o.fine ?? EVEN), ...v } }));
+  const knobSlides = (ids: KnobId[]) =>
+    KNOBS.filter((k) => ids.includes(k.id)).map((k) => (
+      <Slide
+        key={k.id}
+        name={t(k.name)}
+        tip={k.id}
+        value={knobs[k.id]}
+        home={START.knobs[k.id]}
+        onChange={(v) => setD((o) => ({ ...o, knobs: { ...o.knobs, [k.id]: v } }))}
+      />
+    ));
+  const fineSlides = (part: (typeof FINES)[number]["part"]) =>
+    FINES.filter((x) => x.part === part).map((x) => (
+      <Slide
+        key={x.id}
+        name={t(x.name)}
+        tip={x.id}
+        value={fine[x.id]}
+        min={x.min}
+        home={0}
+        show={signed(fine[x.id])}
+        onChange={(v) => nudge({ [x.id]: v })}
+      />
+    ));
   const plain =
-    clean(paint) && RANGES.every((x) => tone[x.id] === 0.5) && JSON.stringify(d.color) === JSON.stringify(START.color);
+    clean(paint) &&
+    isEven(fine) &&
+    KNOBS.every((k) => knobs[k.id] === START.knobs[k.id]) &&
+    RANGES.every((x) => tone[x.id] === 0.5) &&
+    JSON.stringify(d.color) === JSON.stringify(START.color);
   return (
     <Sheet title={t("ปรับสีและแสงเงา")} wide="full" onClose={onClose}>
       <div className="grid h-[86dvh] min-h-0 grid-cols-[minmax(0,1fr)_400px] max-md:grid-cols-1 min-[2000px]:grid-cols-[minmax(0,1fr)_560px]">
         <Canvas
           {...{ small, photo, recipe, d, paint, view }}
+          onBins={setBins}
           ring={way === "none" ? 0 : brush.r}
           onStart={() => way !== "none" && mark()}
           onDrag={(a, b, from) => {
@@ -100,28 +146,58 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
               items={VIEWS.map((x) => ({ ...x, name: t(x.name) }))}
               onChange={setView}
             />
-            <section className="space-y-2.5">
-              <h3>
-                <Head icon={Palette}>{t("ปรับสี")}</Head>
-              </h3>
-              <p className="text-soft">{t("ฉากหลังหรือเสื้อเป็นสีไหน เลื่อนสีนั้น ขวาจางลง ซ้ายเข้มขึ้น ดำ เทา ขาวไม่เปลี่ยน")}</p>
-              <TintSlides color={d.color} set={(c) => setD((o) => ({ ...o, color: { ...o.color, ...c } }))} />
-            </section>
+            <Presets value={d} set={(v) => setD((o) => ({ ...o, ...v, color: { ...o.color, ...v.color } }))} />
+            <p className="text-soft">{t("ดับเบิลคลิกที่แถบไหน แถบนั้นกลับไปค่าตั้งต้น")}</p>
             <section className="space-y-2.5">
               <h3>
                 <Head icon={SunMoon}>{t("แสงเงาทั้งภาพ")}</Head>
               </h3>
+              {knobSlides(LIGHT)}
               {RANGES.map((x) => (
                 <Slide
                   key={x.id}
                   name={t(x.name)}
                   icon={x.icon}
-                  hint={t(x.hint)}
+                  tip={x.id}
                   value={tone[x.id]}
                   show={sayTone(tone[x.id])}
+                  home={0.5}
                   onChange={(v) => setD((o) => ({ ...o, tone: { ...o.tone, [x.id]: v } }))}
                 />
               ))}
+              {fineSlides("light")}
+            </section>
+            <section className="space-y-2.5">
+              <div className="flex items-center gap-1.5">
+                <h3>
+                  <Head icon={Spline}>Tone Curve</Head>
+                </h3>
+                <Info id="curve" />
+              </div>
+              <CurveBox points={fine.curve} bins={bins} set={(curve) => nudge({ curve })} />
+            </section>
+            <section className="space-y-2.5">
+              <div className="flex items-center gap-1.5">
+                <h3>
+                  <Head icon={Palette}>{t("ปรับสี")}</Head>
+                </h3>
+                <Info id="mix" />
+              </div>
+              <p className="text-soft">{t("ฉากหลังหรือเสื้อเป็นสีไหน เลื่อนสีนั้น ขวาจางลง ซ้ายเข้มขึ้น ดำ เทา ขาวไม่เปลี่ยน")}</p>
+              <TintSlides value={d} set={(v) => setD((o) => ({ ...o, ...v }))} />
+            </section>
+            <section className="space-y-2.5">
+              <h3>
+                <Head icon={Sparkles}>{t("รายละเอียด")}</Head>
+              </h3>
+              {fineSlides("detail")}
+              {knobSlides(DETAIL)}
+            </section>
+            <section className="space-y-2.5">
+              <h3>
+                <Head icon={ScanLine}>{t("รอบภาพ")}</Head>
+              </h3>
+              {fineSlides("rim")}
             </section>
             <section className="space-y-2.5">
               <h3>
@@ -142,6 +218,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
                     value={brush.r}
                     min={3}
                     max={120}
+                    home={BRUSH.r}
                     step={1}
                     show={`${Math.round((brush.r * 200) / Math.max(small.w, small.h))}%`}
                     onChange={(v) => setBrush({ ...brush, r: v })}
@@ -150,6 +227,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
                     name={t("ความแรง")}
                     value={brush.force}
                     min={0.05}
+                    home={BRUSH.force}
                     onChange={(force) => setBrush({ ...brush, force })}
                   />
                   <label className="flex cursor-pointer items-center gap-2.5">
@@ -200,7 +278,12 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
               title={plain ? t("ยังไม่ได้ปรับอะไร") : undefined}
               onClick={() => {
                 wipe();
-                setD({ color: START.color, tone: FLAT });
+                setD({
+                  color: START.color,
+                  tone: FLAT,
+                  knobs: START.knobs,
+                  fine: undefined,
+                });
               }}
             >
               <RotateCcw size={18} /> {t("คืนค่าตั้งต้นทั้งหมด")}
@@ -212,19 +295,28 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
   );
 }
 
+/** แบ่งความสว่างเป็น 64 ช่อง */
+const countLight = (rgba: Uint8Array) => {
+  const n = Array<number>(64).fill(0);
+  for (let i = 0; i < rgba.length; i += 4) n[rgba[i]! >> 2]!++;
+  return n;
+};
+
 type CanvasProps = {
   small: Pixels;
   photo: Photo;
   recipe: Recipe;
   d: Draft;
   paint: Paint;
-  view: "grey" | "photo";
+  view: View;
+  /** นับว่าแต่ละความสว่างมีกี่จุดในภาพ */
+  onBins: (n: number[]) => void;
   /** รัศมีแปรง 0 คือไม่ได้ใช้แปรง */
   ring: number;
   onStart: () => void;
   onDrag: (a: [number, number], b: [number, number], from: number) => void;
 };
-function Canvas({ small, photo, recipe, d, paint, view, ring, onStart, onDrag }: CanvasProps) {
+function Canvas({ small, photo, recipe, d, paint, view, onBins, ring, onStart, onDrag }: CanvasProps) {
   const room = useRef<HTMLDivElement>(null);
   const el = useRef<HTMLCanvasElement>(null);
   const [k, setK] = useState(1);
@@ -245,14 +337,17 @@ function Canvas({ small, photo, recipe, d, paint, view, ring, onStart, onDrag }:
   // คิดทีละรูป ระหว่างคิดอยู่มีค่าใหม่มากี่ครั้งก็คิดแค่ค่าล่าสุด
   const job = useRef({ busy: false, next: null as (() => Promise<void>) | null });
   useEffect(() => {
+    const before = view === "before";
     const run = async () => {
-      const knobs = knobsOf({ ...recipe, ...d }, sheetOf(recipe.paper, photo.bitmap));
+      const now = before ? { color: START.color, tone: FLAT, knobs: START.knobs, fine: undefined } : d;
+      const knobs = knobsOf({ ...recipe, ...now }, sheetOf(recipe.paper, photo.bitmap));
       const out = await engine.want(
         small.rgba,
         [small.w, small.h, 0, 0, small.w, small.h],
         knobs,
-        new Uint8Array(paint),
+        before ? new Uint8Array() : new Uint8Array(paint),
       );
+      onBins(countLight(out));
       setGrey(new ImageData(new Uint8ClampedArray(out), small.w));
     };
     const j = job.current;
@@ -268,7 +363,7 @@ function Canvas({ small, photo, recipe, d, paint, view, ring, onStart, onDrag }:
       j.busy = false;
     };
     void go();
-  }, [small, photo, recipe, d, paint]);
+  }, [small, photo, recipe, d, paint, view, onBins]);
 
   useEffect(() => {
     const c = el.current;
@@ -276,7 +371,7 @@ function Canvas({ small, photo, recipe, d, paint, view, ring, onStart, onDrag }:
     if (!c || !ctx || !grey) return;
     [c.width, c.height] = [small.w, small.h];
     const img =
-      view === "grey" ? new ImageData(grey.data.slice(), small.w) : new ImageData(small.rgba.slice(), small.w);
+      view === "photo" ? new ImageData(small.rgba.slice(), small.w) : new ImageData(grey.data.slice(), small.w);
     ctx.putImageData(img, 0, 0);
   }, [grey, view, small]);
 
