@@ -3,6 +3,7 @@ name = "typist"
 version = "0.2.0"
 edition = "2024"
 publish = false
+license = "MIT OR Apache-2.0"
 description = "วาดรูปด้วยตัวอักษรพิมพ์ดีด แล้วส่งให้หน้าเว็บผ่าน WebAssembly"
 
 [lib]

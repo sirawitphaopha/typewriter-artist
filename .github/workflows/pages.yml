@@ -1,0 +1,78 @@
+# ตรวจตัววาด สร้างเว็บ แล้วเอาขึ้น https://sirawitphaopha.github.io/typewriter-artist/ ทุกครั้งที่ push ขึ้น main
+# ครั้งแรกต้องเปิดเองที่ Settings > Pages > Source เลือก GitHub Actions
+name: Site
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+# อ่านโค้ดอย่างเดียว งานที่เอาขึ้นเว็บขอสิทธิ์เพิ่มของมันเอง
+permissions:
+  contents: read
+
+# push ติดกันหลายครั้ง ให้รอบที่กำลังขึ้นเว็บอยู่ทำจนจบก่อน
+concurrency:
+  group: site-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # รันบน Windows เหมือนเครื่องที่เขียน เพราะเทสลายนิ้วมือของ seed เทียบเลขตรงทุกตัว
+  test:
+    name: Engine tests and clippy
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: engine
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      - run: cargo test --release --locked
+      - run: cargo clippy --all-targets --locked
+
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: engine
+      # รุ่นต้องตรงกับ wasm-bindgen ใน engine/Cargo.toml
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.130
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run wasm
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: dist
+
+  deploy:
+    name: Publish to github.io
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [test, build]
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    steps:
+      - id: site
+        uses: actions/deploy-pages@v5

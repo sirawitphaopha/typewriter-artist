@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
@@ -27,10 +27,36 @@ function devshot() {
   };
 }
 
+// สัญญาของฟอนต์ เสียง และตัวเปิดโมเดล ต้องไปกับเว็บด้วย ของแพ็กเกจ npm ที่เหลือ vite รวมให้ใน licenses/packages.md
+const LICENSES = {
+  "typewriter-artist-MIT.txt": "LICENSE-MIT",
+  "typewriter-artist-and-draco-Apache-2.0.txt": "LICENSE-APACHE",
+  "courier-prime.txt": "src/fonts/CourierPrime-LICENSE.txt",
+  "tlwg-typist.txt": "src/fonts/TlwgTypist-LICENSE.txt",
+  "th-sarabun-new.txt": "src/fonts/THSarabunNew-LICENSE.txt",
+  "sarabun.txt": "node_modules/@fontsource/sarabun/LICENSE",
+  "platen.txt": "src/vendor/platen/LICENSE.txt",
+};
+function licenses() {
+  return {
+    name: "licenses",
+    apply: "build",
+    generateBundle() {
+      for (const [name, from] of Object.entries(LICENSES))
+        this.emitFile({ type: "asset", fileName: `licenses/${name}`, source: readFileSync(from) });
+    },
+  };
+}
+
 export default defineConfig({
   base: "./",
   // โค้ดทุกไฟล์ใช้นามสกุล .tsx เพราะ IDM ดัก .ts ไปโหลดเป็นวิดีโอ จึงต้องบอกว่าไฟล์ไหนเป็นหน้าจอจริง
-  plugins: [react({ include: /\/src\/(ui\/.+|(explain|slides)\/[A-Z].+|App|main)\.tsx$/ }), tailwindcss(), devshot()],
+  plugins: [
+    react({ include: /\/src\/(ui\/.+|(explain|slides)\/[A-Z].+|App|main)\.tsx$/ }),
+    tailwindcss(),
+    devshot(),
+    licenses(),
+  ],
   server: {
     port: 3920,
     strictPort: true,
@@ -41,6 +67,7 @@ export default defineConfig({
   worker: { format: "es" },
   build: {
     target: "es2023",
+    license: { fileName: "licenses/packages.md" },
     chunkSizeWarningLimit: 1200,
     rollupOptions: { input: ["index.html", "explain.html", "slides.html"] },
   },

@@ -27,6 +27,7 @@ export const EN: Record<string, string> = {
     "No real typewriter has type this size. Pick Normal or Small and redraw",
   วาดภาพก่อน: "Draw a picture first",
   ดูว่าทำงานยังไง: "How it works",
+  "พัฒนาโดย สิรวิชญ์ เผ่าผา": "Made by Sirawit Phaopha",
   "เลือก พิมพ์ตามได้จริง ในหัวข้อวิธีวางตัวอักษร แล้ววาดก่อน": "Turn on “For a real typewriter” under Letter placement, then redraw",
   ใบคำสั่งพิมพ์: "Typing sheet",
   ส่งออก: "Export",

@@ -112,7 +112,10 @@ export function App() {
     >
       <aside className="flex h-full min-h-0 flex-col border-r border-line bg-panel min-[2000px]:[zoom:1.4]">
         <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
-          <h1 className="text-lg font-semibold">{t("วาดภาพด้วยพิมพ์ดีด")}</h1>
+          <div>
+            <h1 className="text-lg font-semibold">{t("วาดภาพด้วยพิมพ์ดีด")}</h1>
+            <p className="text-[13px] text-soft">{t("พัฒนาโดย สิรวิชญ์ เผ่าผา")}</p>
+          </div>
           <div role="group" aria-label={t("ภาษาของหน้าเว็บ")} className="flex items-center gap-1">
             <Languages size={17} className="mr-0.5 text-soft" />
             {LANGS.map((l) => (
