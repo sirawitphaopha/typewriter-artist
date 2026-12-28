@@ -1,7 +1,8 @@
 // ตรวจ ลากดูภาพใหญ่ลื่น ฉากระหว่างวาด หน้าส่งออกสูงเท่ากัน และปุ่มล้างทั้งหมด
+import { engine } from "../engine/client";
 import { loadGlyphs } from "../ui/glyphs";
 import { sheetOf } from "../lib/paper";
-import { START } from "../lib/recipe";
+import { knobsOf, openKeys, START } from "../lib/recipe";
 import { Tiles } from "../ui/tiles";
 import { close, crop, open, type Test } from "./steps";
 import { all, button, dialog, drawn, give, must, photo, press, strikes, text, until, wait } from "./tools";
@@ -58,12 +59,50 @@ export const view: Test[] = [
         for (let i = 0; i < d.length; i += 4) if (d[i]! < 140) n++;
         return n;
       };
+      const say = () => document.querySelector("[data-making] p:last-child")?.textContent ?? "";
+      must(/เตรียมรูป|\d+%|เลือกไปแล้ว [1-9]/.test(say()), `ใต้ฉากต้องบอกว่าถึงไหน ได้ ${say()}`);
+      must(!text().includes("กำลังวาด 0"), "ปุ่มวาดห้ามขึ้นว่าวาดไป 0 ตัว");
       await until(() => dark() > 60, "ตัวอักษรแรก", 5000);
       const n = dark();
       await wait(500);
       if (c.isConnected) must(dark() > n, "ตัวอักษรต้องเพิ่มขึ้นเรื่อย ๆ");
       await drawn();
       must(!document.querySelector("[data-making]"), "วาดเสร็จแล้วฉากต้องหาย");
+    },
+  ],
+  [
+    "ก่อนตัวอักษรตัวแรก บอกว่าดูแสงเงาไปแล้วกี่ส่วน และสั่งวาดซ้อนแล้วงานเก่าไม่ทำต่อ",
+    async () => {
+      const sheet = sheetOf({ ...START.paper, cpi: 20 });
+      const rgba = Uint8ClampedArray.from({ length: sheet.w * sheet.h * 4 }, (_, i) =>
+        i % 4 === 3 ? 255 : ((i >> 2) % sheet.w) / 8,
+      );
+      const job = (seed: number) => ({
+        rgba,
+        sheet: [sheet.w, sheet.h, 0, 0, sheet.w, sheet.h],
+        knobs: knobsOf(START, sheet),
+        paint: new Uint8Array(),
+        keys: openKeys(START.letters),
+        seed,
+        thai: false,
+      });
+      const seen: number[] = [];
+      const skipped: number[] = [];
+      let first = 0;
+      // งานแรกทำให้เธรดวาดยุ่งอยู่ สองงานหลังจึงต่อคิวพร้อมกัน เหมือนกดสุ่มใหม่รัว ๆ
+      void engine.draw(job(9), () => undefined);
+      await wait(120);
+      const old = engine.draw(job(1), (n) => skipped.push(n));
+      const done = engine.draw(job(2), (count, looked) => {
+        if (!count) seen.push(looked);
+        else first ||= looked;
+      });
+      await until(() => first, "ตัวอักษรตัวแรก", 20_000);
+      void engine.draw({ ...job(3), rgba: new Uint8ClampedArray(rgba.length).fill(255) }, () => undefined);
+      must((await old) === null && skipped.length === 0, "งานที่โดนแทนต้องไม่เตรียมรูปเลย");
+      must((await done) === null, "งานที่โดนแทนกลางทางต้องหยุด");
+      must(seen.length > 3 && seen.every((v, i) => v > (seen[i - 1] ?? 0)), `ส่วนที่ดูแล้วต้องเพิ่มขึ้น ${seen}`);
+      must(first === 1, "เริ่มเลือกตัวอักษรเมื่อดูครบแล้ว");
     },
   ],
   [

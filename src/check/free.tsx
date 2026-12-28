@@ -197,7 +197,9 @@ export const free: Test[] = [
         new WheelEvent("wheel", { deltaY: 100, clientX: knob[0], clientY: knob[1], bubbles: true, cancelable: true }),
       );
       must(desk().y > y, "ล้อเมาส์บนลูกบิดต้องเลื่อนกระดาษ");
-      const eye = JSON.stringify(stage().eye);
+      // กล้องคำนวณตำแหน่งใหม่ทุกเฟรม ทศนิยมหลักที่สิบสี่ขยับเองได้ ปัดก่อนเทียบ
+      const eyeNow = () => JSON.stringify(stage().eye, (_, v) => (typeof v === "number" ? v.toFixed(6) : v));
+      const eye = eyeNow();
       const x = desk().x;
       const at = await spot("carriage", "carriage");
       point("pointerdown", at);
@@ -205,7 +207,7 @@ export const free: Test[] = [
       point("pointerup", [at[0] - 90, at[1]]);
       await wait(500);
       must(desk().x > x + CELL, "ลากแคร่ไปซ้าย หัวพิมพ์ต้องไปทางขวาของกระดาษ");
-      must(JSON.stringify(stage().eye) === eye, "ลากแคร่แล้วกล้องต้องอยู่นิ่ง");
+      must(eyeNow() === eye, "ลากแคร่แล้วกล้องต้องอยู่นิ่ง");
       const was = [desk().x, desk().y].join();
       await click(await spot("paper", "paper"));
       must([desk().x, desk().y].join() !== was, `กดกระดาษแล้วหัวพิมพ์ต้องไปที่จุดนั้น ${was}`);

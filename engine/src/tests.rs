@@ -1,4 +1,4 @@
-use crate::{artist::*, export::*, font::*, grid::Grid, keys::Keys, photo::*, plan::*, tint::Tint};
+use crate::{artist::*, export::*, font::*, grid::Grid, keys::Keys, photo::*, plan::*, rng::Rng, tint::Tint};
 
 const DATA: &[u8] = include_bytes!("../../src/fonts/CourierPrime.ttf");
 const THAI_DATA: &[u8] = include_bytes!("../../src/fonts/TlwgTypist.ttf");
@@ -242,6 +242,73 @@ fn seed_ของรุ่นแรกยังได้ภาพเดิมท
     let want = darkness(&rgba, 180, 160, area, LOOK, Tint::OFF).unwrap();
     let s = draw(&want, 180, 160, 77, 20_000);
     assert_eq!((s.len(), print_of(&s)), (414, 908_588_272_390_932_084));
+}
+
+/// เลขพวกนี้มาจากตัววาดรุ่น 0.2.1 ก่อนทำให้เร็วขึ้น แก้ให้เร็วแล้วภาพต้องเหมือนเดิมทุกตัว
+#[test]
+fn เร็วขึ้นแล้วทุกแบบยังได้ภาพเดิม() {
+    let rgba: Vec<u8> = (0..231 * 190)
+        .flat_map(|i| {
+            let (x, y) = (i % 231, i / 231);
+            [(x * 255 / 231) as u8, ((x * 3 + y * 7) % 256) as u8, (y * 255 / 190) as u8, 255]
+        })
+        .collect();
+    let area = Area { x: 7, y: 5, w: 211, h: 177 };
+    let tint = Tint { split: 1.0, lean: [0.8, 0.5, 0.2] };
+    let want = darkness(&rgba, 231, 190, area, LOOK, tint).unwrap();
+    let thai: Vec<u8> = (0..177).collect();
+    let run = |taste: Taste, keys: Keys, thai: Option<&[u8]>| {
+        let font = Font::load(DATA, thai, 10.0).unwrap();
+        let mut a = Artist::new(font, &want, (231, 190), taste, keys).unwrap();
+        while a.work(37) {}
+        (a.strikes.len(), print_of(&a.strikes))
+    };
+    let fit = Taste { hand: Hand::Fit(0.3), seed: 5, ..TASTE };
+    let real = Taste { hand: Hand::Two(0.3), grid: Some(Grid::new(10, 16.7).unwrap()), ..fit };
+    let got = [
+        run(fit, Keys::all(), None),
+        run(Taste { tone: 0.0, variety: 1.0, ..fit }, Keys::new(&[0, 5, 9, 40, 77], 0.3).unwrap(), None),
+        run(real, Keys::all(), None),
+        run(fit, Keys::new(&thai, 0.05).unwrap(), Some(THAI_DATA)),
+    ];
+    let old = [
+        (744, 6_955_276_430_457_690_442),
+        (1054, 4_438_245_817_026_811_665),
+        (816, 5_364_890_242_813_036_036),
+        (789, 13_424_192_586_596_468_277),
+    ];
+    assert_eq!(got, old);
+}
+
+/// เบลอแบบคิดทีละจุดตามสูตรตรง ๆ
+fn blur_slowly(src: &[f32], w: usize, h: usize, sigma: f32) -> Vec<f32> {
+    let kernel = gauss(sigma);
+    let r = kernel.len() / 2;
+    let sum = |at: &dyn Fn(usize) -> f32| kernel.iter().enumerate().fold(0.0, |s, (k, g)| s + g * at(k));
+    let near = |at: usize, k: usize, long: usize| (at + k).saturating_sub(r).min(long - 1);
+    let mid: Vec<f32> = (0..w * h).map(|i| sum(&|k| src[i / w * w + near(i % w, k, w)])).collect();
+    (0..w * h).map(|i| sum(&|k| mid[near(i / w, k, h) * w + i % w])).collect()
+}
+
+#[test]
+fn เบลอแบบเร็วได้เท่าคิดทีละจุดทุกบิต() {
+    for (w, h, sigma) in [(1, 1, 1.0), (3, 50, 9.0), (32, 16, 1.2), (33, 17, 2.4), (97, 5, 20.0)] {
+        let mut rng = Rng::new(3);
+        let src: Vec<f32> = (0..w * h).map(|_| rng.unit()).collect();
+        assert_eq!(blur(&src, w, h, sigma), blur_slowly(&src, w, h, sigma), "{w} × {h}");
+    }
+}
+
+#[test]
+fn รอบแรกหยุดพักได้_และบอกว่าดูรูปไปถึงไหน() {
+    let mut a = Artist::new(font(), &half(200, 200), (200, 200), TASTE, Keys::all()).unwrap();
+    assert_eq!(a.looked(), 0.0);
+    a.work(100);
+    assert!(a.looked() > 0.2 && a.looked() < 0.5 && a.strikes.is_empty(), "{}", a.looked());
+    while a.strikes.is_empty() {
+        a.work(100);
+    }
+    assert_eq!(a.looked(), 1.0);
 }
 
 /// หมึกบนกระดาษหลังพิมพ์ครบ

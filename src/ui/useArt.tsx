@@ -1,6 +1,6 @@
 // งานวาดหนึ่งชิ้น ตั้งแต่รูปที่อัปจนได้รายการเคาะแป้น
 import { useCallback, useRef, useState } from "react";
-import { engine } from "../engine/client";
+import { engine, type Step } from "../engine/client";
 import { unpack } from "../lib/brush";
 import { type Glyphs, makeStamps, stamp } from "../lib/ink";
 import { t } from "../lib/lang";
@@ -22,7 +22,8 @@ export type Art = {
   photo: Photo;
   recipe: Recipe;
 };
-export type Busy = { count: number } | null;
+/** looked คือดูแสงเงาของรูปไปแล้วกี่ส่วน ครบแล้วค่อยเริ่มเลือกตัวอักษร */
+export type Busy = { count: number; looked: number } | null;
 
 export async function openPhoto(file: File): Promise<Photo> {
   if (!file.type.startsWith("image/")) throw new Error(t("{name} ไม่ใช่ไฟล์รูป", { name: file.name }));
@@ -74,7 +75,7 @@ export function thumbOf(art: Pick<Art, "raw" | "sheet" | "count" | "glyphs">) {
 }
 
 /** วาดหนึ่งภาพ ได้ null เมื่อมีการวาดอื่นแทรกเข้ามา */
-export async function makeArt(photo: Photo, recipe: Recipe, step: (count: number) => void): Promise<Art | null> {
+export async function makeArt(photo: Photo, recipe: Recipe, step: Step): Promise<Art | null> {
   const sheet = sheetOf(recipe.paper, photo.bitmap);
   if (tooBig(sheet)) throw new Error("กระดาษใหญ่ขนาดนี้กับตัวอักษรเล็กขนาดนี้ เบราว์เซอร์คิดไม่ไหว ลดกระดาษหรือเพิ่มขนาดตัว");
   const at = place(sheet, recipe.crop, photo.bitmap);
@@ -105,9 +106,11 @@ export function useArt() {
   const draw = useCallback(async (photo: Photo, recipe: Recipe): Promise<Art | null> => {
     const mine = ++turn.current;
     setError("");
-    setBusy({ count: 0 });
+    setBusy({ count: 0, looked: 0 });
     try {
-      const done = await makeArt(photo, recipe, (count) => turn.current === mine && setBusy({ count }));
+      const done = await makeArt(photo, recipe, (count, looked) => {
+        if (turn.current === mine) setBusy({ count, looked });
+      });
       if (!done || turn.current !== mine) return null;
       setArt(done);
       return done;

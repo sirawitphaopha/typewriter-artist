@@ -38,12 +38,16 @@ export function Typeable({ art, count, tones, countOf, onUse, onClose }: Props) 
   const { photo, recipe } = art;
   const [cpi, setCpi] = useState(() => nearMachine(recipe.paper.cpi));
   // ผลของขนาดที่เลือกอยู่เท่านั้น เปลี่ยนขนาดแล้วผลเก่าไม่นับ
-  const [made, setMade] = useState<{ cpi: number; done: number; art?: Art; error?: string } | null>(null);
+  const [made, setMade] = useState<{ cpi: number; done: number; looked?: number; art?: Art; error?: string } | null>(
+    null,
+  );
   const [link] = useState(newLink);
   useEffect(() => {
     let live = true;
-    const put = (m: { done: number; art?: Art; error?: string }) => live && setMade({ cpi, ...m });
-    makeArt(photo, { ...recipe, paper: { ...recipe.paper, cpi }, real: true }, (done) => put({ done })).then(
+    const put = (m: { done: number; looked?: number; art?: Art; error?: string }) => live && setMade({ cpi, ...m });
+    makeArt(photo, { ...recipe, paper: { ...recipe.paper, cpi }, real: true }, (done, looked) =>
+      put({ done, looked }),
+    ).then(
       (a) => a && put({ done: a.count, art: a }),
       (e: Error) => put({ done: 0, error: t(e.message) }),
     );
@@ -51,7 +55,7 @@ export function Typeable({ art, count, tones, countOf, onUse, onClose }: Props) 
       live = false;
     };
   }, [photo, recipe, cpi]);
-  const { done, art: next, error } = made?.cpi === cpi ? made : { done: 0 };
+  const { done, looked = 0, art: next, error } = made?.cpi === cpi ? made : { done: 0 };
 
   const grown = recipe.paper.cpi / cpi;
   return (
@@ -100,7 +104,7 @@ export function Typeable({ art, count, tones, countOf, onUse, onClose }: Props) 
             ) : next ? (
               <Compare art={next} count={countOf(next)} {...{ tones, link }} look="art" />
             ) : (
-              <Making {...{ photo, recipe, tones }} count={done} />
+              <Making {...{ photo, recipe, tones, looked }} count={done} />
             )}
           </div>
         </section>
@@ -111,7 +115,11 @@ export function Typeable({ art, count, tones, countOf, onUse, onClose }: Props) 
         </button>
         <button type="button" className="btn-main" disabled={!next} onClick={() => next && onUse(next)}>
           {next || error ? <ListChecks size={18} /> : <LoaderCircle size={18} className="animate-spin" />}
-          {next || error ? t("ใช้ภาพทางขวา แล้วเปิดใบคำสั่ง") : t("กำลังวาด {n} ตัวอักษร", { n: done.toLocaleString() })}
+          {next || error
+            ? t("ใช้ภาพทางขวา แล้วเปิดใบคำสั่ง")
+            : done
+              ? t("กำลังวาด {n} ตัวอักษร", { n: done.toLocaleString() })
+              : t("กำลังวาด ดูแสงเงาก่อน {n}%", { n: Math.floor(looked * 100) })}
           {next && <ArrowRight size={18} />}
         </button>
       </footer>

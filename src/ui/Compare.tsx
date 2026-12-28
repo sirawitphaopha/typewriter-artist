@@ -202,14 +202,14 @@ export function Compare({ art, count, tones, look, link }: Props) {
           <span className="rounded-full bg-panel/90 px-3 py-0.5 shadow">{t("ภาพที่พิมพ์")}</span>
         </div>
       )}
-      <div className="absolute right-4 bottom-4 flex gap-1.5">
-        <button type="button" className="btn px-2 shadow" aria-label={t("ขยาย")} onClick={() => zoom(1.5)}>
+      <div className="absolute right-4 bottom-4 flex gap-2">
+        <button type="button" className="btn px-2" aria-label={t("ขยาย")} onClick={() => zoom(1.5)}>
           <ZoomIn size={18} />
         </button>
-        <button type="button" className="btn px-2 shadow" aria-label={t("ย่อ")} onClick={() => zoom(1 / 1.5)}>
+        <button type="button" className="btn px-2" aria-label={t("ย่อ")} onClick={() => zoom(1 / 1.5)}>
           <ZoomOut size={18} />
         </button>
-        <button type="button" className="btn shadow" onClick={fit}>
+        <button type="button" className="btn" onClick={fit}>
           <Maximize size={18} /> {t("เห็นทั้งแผ่น")}
         </button>
       </div>

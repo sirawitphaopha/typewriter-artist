@@ -212,13 +212,13 @@ def disc(r, seg=32, start=0.0):
 
 @lru_cache(maxsize=None)
 def tooth(r, teeth, deep, thick, hook=0.0):
-    """ฟันหนึ่งซี่ของเฟืองตรง โคนกว้างปลายแคบแบบฟันจริง hook คือเอียงไปทางเดียวแบบฟันกันย้อน"""
+    """ฟันหนึ่งซี่ของเฟืองตรง โคนกว้างปลายแคบแบบฟันจริง แคบกว่าร่องนิดหน่อยให้หมุนผ่านกันได้ hook คือเอียงไปทางเดียวแบบฟันกันย้อน"""
     step = TAU / teeth
     low, mid, top = r - deep, r - deep * 0.45, r
     if hook:
         side = [(low, -0.36), (top, 0.3), (top, 0.4), (low, 0.42)]
     else:
-        side = [(low, -0.34), (mid, -0.25), (top - deep * 0.1, -0.15), (top, -0.11), (top, 0.11), (top - deep * 0.1, 0.15), (mid, 0.25), (low, 0.34)]
+        side = [(low, -0.3), (mid, -0.215), (top - deep * 0.1, -0.12), (top, -0.08), (top, 0.08), (top - deep * 0.1, 0.12), (mid, 0.215), (low, 0.3)]
     out = [(q * math.cos(a * step), q * math.sin(a * step)) for q, a in side]
     return plate(out, thick, bevel=min(0.012, deep * 0.12), seg=1)
 
@@ -256,7 +256,7 @@ def miter(s, node, mat, m, r, teeth, deep, phase=0.0, face=0.34):
     step = TAU / teeth
     ends = []
     for k in (1.0, 1 - face):
-        for up, a in ((-1, -0.34), (0.15, -0.19), (0.75, -0.1), (0.75, 0.1), (0.15, 0.19), (-1, 0.34)):
+        for up, a in ((-1, -0.31), (0.1, -0.17), (0.6, -0.08), (0.6, 0.08), (0.1, 0.17), (-1, 0.31)):
             rad, y = (r + up * deep * q) * k, (r - up * deep * q) * k
             ends.append((rad * math.sin(a * step), y, rad * math.cos(a * step)))
     n = 6

@@ -4,7 +4,7 @@
 
 **[Try it in your browser](https://sirawitphaopha.github.io/typewriter-artist/)**: drop in a photo and watch a 3D typewriter type it. Your photo stays on your computer.
 
-Made by **Sirawit Phaopha** | Version 0.2.1
+Made by **Sirawit Phaopha** | Version 0.2.2
 
 Give it one picture. It redraws that picture using nothing but typewriter characters, then a 3D typewriter types the whole thing in front of you, one strike at a time. There is no line-by-line ASCII grid here: each letter goes exactly where the picture needs it, upright, all the same size, and dark areas are built the way a typist builds them, by striking over the same spot again.
 
@@ -97,6 +97,7 @@ typewriter-artist/
 │   ├── src/
 │   │   ├── photo.rs       # photo to gray, light and shadow
 │   │   ├── artist.rs      # chooses each letter, spot and strike force
+│   │   ├── paper.rs       # what the page still needs, and how much a strike helps
 │   │   ├── grid.rs        # positions a real typewriter can reach
 │   │   ├── like.rs        # how close the page is to the photo
 │   │   ├── plan.rs        # puts the strikes in typing order

@@ -107,7 +107,7 @@ export function Pick<V extends string | number>(p: {
   pairs?: boolean;
 }) {
   return (
-    <div role="group" aria-label={p.label} className={p.pairs ? "grid grid-cols-2 gap-1.5" : "flex flex-wrap gap-1.5"}>
+    <div role="group" aria-label={p.label} className={p.pairs ? "grid grid-cols-2 gap-2" : "flex flex-wrap gap-2"}>
       {p.items.map(({ icon: Icon, ...i }) => (
         <button
           key={i.id}

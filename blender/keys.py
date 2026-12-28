@@ -85,15 +85,17 @@ def bar(s, i, pair, pivot, rest, aim, heel, font):
     """ก้านพิมพ์ ปั้นในท่าที่กำลังตีกระดาษ หน้าเว็บหมุนกลับไปท่านอนเอง"""
     d, n = aim.normalized(), aim.length
     node = s.node(f"bar_{i}", pivot, rest=rest[:], hit=d[:])
-    flat = Vector((0, 0, 1)).cross(d).normalized()  # ด้านแบนของก้านหันไปตามแนวแกว่ง
+    flat = rest.cross(d).normalized()  # ด้านแบนของก้านอยู่ในระนาบที่มันเหวี่ยง จึงลอดร่องได้
     face = d.cross(flat)
     frame = Matrix((flat, d, face)).transposed().to_4x4()
     m = at(*pivot) @ frame
     w = 0.21
     shape = fillet([(-w, -0.18), (w, -0.18), (w * 0.8, n * 0.45), (w * 0.5, n * 0.8), (w * 0.42, n - 0.5), (-w * 0.42, n - 0.5), (-w * 0.5, n * 0.8), (-w * 0.8, n * 0.45)], 0.06, 2)
     s.add(node, "steel", plate(shape, 0.075, [disc(0.05, 10)], 0.012, 1), m @ spin("Y", math.pi / 2))
-    s.add(node, "steel", strap([(0, 0, 0), (heel * 1.12)[:]], 0.07, 0.2), at(*pivot))
-    s.add(node, "steel", cyl(0.055, 0.14, 8, 0.01), at(*(pivot + heel)) @ turn(flat))
+    down = heel.normalized()
+    tail = Matrix((flat, down, flat.cross(down))).transposed().to_4x4()
+    s.add(node, "steel", box(0.06, heel.length * 1.12, 0.2, 0.015), at(*(pivot + heel * 0.56)) @ tail)
+    s.add(node, "steel", cyl(0.055, 0.09, 8, 0.01), at(*(pivot + heel)) @ turn(flat))
     # หัวตัวอักษร ตั้งตรงเสมอไม่ว่าก้านจะเอียงแค่ไหน
     s.add(node, "steel", box(0.27, 1.14, 0.2, 0.03, 2), at(0, HIT.y + LIFT / 2, 0.2))
     s.add(node, "steel", box(0.12, 0.62, 0.17, 0.02), at(0, HIT.y - 0.3, 0.3) @ turn(Vector((d.x, d.y, 0)).normalized()))
@@ -113,11 +115,14 @@ def segment(s):
         q = [a0 + (a1 - a0) * k / seg for k in range(seg + 1)]
         return [(math.sin(a) * r1, math.cos(a) * r1) for a in q] + [(math.sin(a) * r0, math.cos(a) * r0) for a in q[::-1]]
 
-    s.add("body", "steel", plate(arc(1.55, 3.0), 0.5, bevel=0.05), at(0, 6.75, ARC.z) @ lay)
-    s.add("body", "steel", plate(arc(1.55, 1.95), 1.0, bevel=0.04), at(0, 7.4, ARC.z) @ lay)
+    s.add("body", "steel", plate(arc(2.0, 3.0), 0.5, bevel=0.05), at(0, 6.4, ARC.z) @ lay)  # ต่ำกว่าส้นก้านที่กวาดลงมา
+    s.add("body", "steel", plate(arc(1.35, 1.65), 1.7, bevel=0.04), at(0, 7.05, ARC.z) @ lay)
+    for a in (-1.5, 1.5):  # ปิดหัวท้ายให้ผนังในติดกับฐาน
+        s.add("body", "steel", box(0.12, 1.7, 1.6, 0.03), at(math.sin(a) * 2.15, 7.05, ARC.z + math.cos(a) * 2.15) @ spin("Y", a))
     for k in range(n + 1):
         a = ((k - 0.5) / (n - 1) * 2 - 1) * 1.36
-        s.add("body", "steel", box(0.045, 0.95, 1.05, 0.012), at(math.sin(a) * 2.45, 7.4, ARC.z + math.cos(a) * 2.45) @ spin("Y", a))
+        lean = math.atan2(ARC.z * math.sin(a), HIT.y - ARC.y)  # ก้านข้าง ๆ เหวี่ยงเอียงเข้าหาจุดตี ร่องต้องเอียงตาม
+        s.add("body", "steel", box(0.03, 1.15, 0.78, 0.008), at(math.sin(a) * 2.6, ARC.y, ARC.z + math.cos(a) * 2.6) @ spin("Y", a) @ spin("Z", -lean) @ at(0, -0.3, 0))
     axle = [(math.sin(a) * ARC_R, ARC.y, ARC.z + math.cos(a) * ARC_R) for a in np.linspace(-1.45, 1.45, 50)]
     s.add("body", "nickel", wire(axle, 0.045, 8))
     # ที่พักหัวก้าน หุ้มสักหลาด
@@ -128,7 +133,7 @@ def segment(s):
         q = Vector((math.sin(a) * 6.05, 0, ARC.z + math.cos(a) * 6.05))
         s.add("body", "steel", rod((q.x, 5.3, q.z), (q.x, 7.0, q.z), 0.13))
     for x in (-2.2, -0.75, 0.75, 2.2):
-        s.add("body", "steel", screw(0.17), at(x, 7.0, ARC.z + 0.9 + (2.6 - abs(x)) * 0.35 - 0.6))
+        s.add("body", "steel", screw(0.17), at(x, 6.64, ARC.z + math.sqrt(2.78**2 - x * x)))
     # หวีนำคันโยก สองแถว
     for z, y, h in ((3.6, 2.6, 1.5), (-3.6, 2.15, 1.2)):
         for k in range(n + 1):

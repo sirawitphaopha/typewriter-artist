@@ -101,7 +101,7 @@ export function buildMachine({ nodes, pieces }: Model, paperW: number, color: st
     new T.PlaneGeometry(half * 2, 0.56),
     new T.MeshStandardMaterial({ map: ruler(half * 2), roughness: 0.42, metalness: 0.5 }),
   );
-  scale.position.set(0, 9.72, 0.02);
+  scale.position.set(0, 9.9, 0.02); // ขอบล่างพ้นฝาบนกับหัวสกรู
   scale.rotation.x = -0.25;
   carriage.add(scale);
   const rolls = (["turn_l", "turn_r"] as const).map((name, i) => {

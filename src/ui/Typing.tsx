@@ -221,24 +221,18 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
       <div className="relative min-h-0 flex-1">
         <div ref={host} data-stage className="absolute inset-0 cursor-grab active:cursor-grabbing" />
         {hover && <Tip hover={hover} thai={thai} />}
-        <div className="absolute top-3 left-3 flex gap-1.5">
-          <button
-            type="button"
-            className="btn shadow-sm"
-            aria-pressed={!!free}
-            disabled={!model}
-            onClick={free ? leave : start}
-          >
+        <div className="absolute top-3 left-3 flex gap-2">
+          <button type="button" className="btn" aria-pressed={!!free} disabled={!model} onClick={free ? leave : start}>
             <PencilLine size={17} /> {t("พิมพ์เอง")}
           </button>
-          <button type="button" className="btn shadow-sm" onClick={() => setHelp(true)}>
+          <button type="button" className="btn" onClick={() => setHelp(true)}>
             <CircleHelp size={17} /> {t("วิธีใช้")}
           </button>
         </div>
         <div className="absolute top-3 right-3">
-          <div role="group" aria-label={t("มุมกล้อง")} className="flex gap-1.5">
+          <div role="group" aria-label={t("มุมกล้อง")} className="flex gap-2">
             {SHOTS.map((s) => (
-              <button key={s.id} type="button" className="btn shadow-sm" onClick={() => stage.current?.look(s.id)}>
+              <button key={s.id} type="button" className="btn" onClick={() => stage.current?.look(s.id)}>
                 <s.icon size={17} /> {t(s.name)}
               </button>
             ))}
@@ -288,7 +282,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
         />
       ) : (
         <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-5 gap-y-2 border-t border-line bg-panel px-4 py-3">
-          <div className="flex gap-1.5">
+          <div className="flex gap-2">
             <button type="button" className="btn-main w-28" disabled={off} onClick={() => play(!playing)}>
               {playing ? <Pause size={18} /> : <Play size={18} />} {playing ? t("หยุด") : t("พิมพ์")}
             </button>

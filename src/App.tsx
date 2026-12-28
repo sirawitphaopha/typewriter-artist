@@ -20,9 +20,10 @@ import {
   type LucideIcon,
   Undo2,
   X,
+  Moon,
 } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { FIRST_TONES, read, readable, type Tones, write } from "./lib/keep";
+import { FIRST_TONES, flipNight, isDark, read, readable, type Tones, write } from "./lib/keep";
 import { LANGS, setLang, t, useLang, useTitle } from "./lib/lang";
 import { charOf, LETTERS } from "./lib/letters";
 import { LEVELS, likeAt } from "./lib/level";
@@ -106,6 +107,7 @@ export function App() {
 
   return (
     <div
+      data-dark={isDark(tones) || undefined}
       className="grid h-full grid-cols-[330px_minmax(0,1fr)] min-[2000px]:grid-cols-[660px_minmax(0,1fr)] bg-screen text-ink"
       style={vars}
       onDragOver={(e) => {
@@ -130,19 +132,29 @@ export function App() {
             </div>
             <p className="text-[13px] text-soft">{t("พัฒนาโดย สิรวิชญ์ เผ่าผา")}</p>
           </div>
-          <div role="group" aria-label={t("ภาษาของหน้าเว็บ")} className="flex items-center gap-1">
-            <Languages size={17} className="mr-0.5 text-soft" />
-            {LANGS.map((l) => (
-              <button
-                key={l.id}
-                type="button"
-                className="btn min-h-7 px-1.5 py-0 text-[13px]"
-                aria-pressed={speak === l.id}
-                onClick={() => setLang(l.id)}
-              >
-                {l.name}
-              </button>
-            ))}
+          <div className="flex flex-col items-end gap-2">
+            <div role="group" aria-label={t("ภาษาของหน้าเว็บ")} className="flex items-center gap-1.5">
+              <Languages size={15} className="text-soft" />
+              {LANGS.map((l) => (
+                <button
+                  key={l.id}
+                  type="button"
+                  className="btn min-h-7 px-1.5 py-0 text-[13px]"
+                  aria-pressed={speak === l.id}
+                  onClick={() => setLang(l.id)}
+                >
+                  {l.name}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              className="btn min-h-7 px-2 py-0 text-[13px]"
+              aria-pressed={!!tones.night}
+              onClick={() => setTones(flipNight(tones))}
+            >
+              <Moon size={15} /> {t("โหมดมืด")}
+            </button>
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
@@ -203,7 +215,9 @@ export function App() {
           >
             {busy ? <LoaderCircle size={18} className="animate-spin" /> : <PenLine size={18} />}
             {busy
-              ? t("กำลังวาด {n} ตัวอักษร", { n: busy.count.toLocaleString() })
+              ? busy.count
+                ? t("กำลังวาด {n} ตัวอักษร", { n: busy.count.toLocaleString() })
+                : t("กำลังวาด ดูแสงเงาก่อน {n}%", { n: Math.floor(busy.looked * 100) })
               : !photo
                 ? t("เลือกรูปก่อนวาด")
                 : !art
@@ -216,8 +230,8 @@ export function App() {
       </aside>
 
       <main className="flex min-h-0 min-w-0 flex-col">
-        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel px-4 py-2">
-          <div role="tablist" aria-label={t("มุมมอง")} className="flex gap-1.5">
+        <header className="max-[1400px]:[&_.btn]:px-2 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel px-4 py-2">
+          <div role="tablist" aria-label={t("มุมมอง")} className="flex gap-2">
             {TABS.map((x) => {
               const why =
                 x.id === "type" ? flat && t("ตัวขนาดนี้ไม่มีในพิมพ์ดีดจริง เลือกขนาดปกติหรือเล็กแล้ววาดใหม่") : !art && t("วาดภาพก่อน");
@@ -237,7 +251,7 @@ export function App() {
               );
             })}
           </div>
-          <div className="flex gap-1.5">
+          <div className="flex gap-2">
             <a href="slides.html" target="_blank" rel="noreferrer" className="btn">
               <CircleHelp size={18} /> {t("ดูว่าทำงานยังไง")}
             </a>
@@ -321,7 +335,7 @@ export function App() {
           </p>
         )}
         <div className="relative min-h-0 flex-1">
-          {busy && photo && <Making {...{ photo, recipe, tones }} count={busy.count} />}
+          {busy && photo && <Making {...{ photo, recipe, tones }} {...busy} />}
           {glyphs && !flat && (
             <Typing
               key={s.epoch}

@@ -77,7 +77,12 @@ function strikesOf(photo: Photo, recipe: Recipe, glyphs: Glyphs, s: Stamps, rows
 }
 
 /** เดินฉาก คืนตัวหยุด */
-function film(c: HTMLCanvasElement, box: HTMLElement, { photo, recipe, tones }: Omit<Props, "count">, glyphs: Glyphs) {
+function film(
+  c: HTMLCanvasElement,
+  box: HTMLElement,
+  { photo, recipe, tones }: Omit<Props, "count" | "looked">,
+  glyphs: Glyphs,
+) {
   const ctx = c.getContext("2d")!;
   const sheet = sheetOf(recipe.paper, photo.bitmap);
   const ratio = sheet.w / sheet.h;
@@ -136,8 +141,8 @@ function film(c: HTMLCanvasElement, box: HTMLElement, { photo, recipe, tones }: 
   return () => cancelAnimationFrame(frame);
 }
 
-type Props = { photo: Photo; recipe: Recipe; tones: Tones; count: number };
-export function Making({ photo, recipe, tones, count }: Props) {
+type Props = { photo: Photo; recipe: Recipe; tones: Tones; count: number; looked: number };
+export function Making({ photo, recipe, tones, count, looked }: Props) {
   const el = useRef<HTMLCanvasElement>(null);
   const [on, setOn] = useState(false);
   useEffect(() => {
@@ -172,7 +177,11 @@ export function Making({ photo, recipe, tones, count }: Props) {
       <div className="text-center">
         <p className="text-lg font-semibold">{t("กำลังสร้างภาพจากตัวอักษร")}</p>
         <p className="text-soft tabular-nums">
-          {count ? t("เลือกไปแล้ว {n} ตัวอักษร", { n: count.toLocaleString() }) : t("กำลังดูแสงเงาของรูป")}
+          {count
+            ? t("เลือกไปแล้ว {n} ตัวอักษร", { n: count.toLocaleString() })
+            : looked
+              ? t("กำลังดูแสงเงาของรูป {n}%", { n: Math.floor(looked * 100) })
+              : t("กำลังเตรียมรูป")}
         </p>
       </div>
     </div>

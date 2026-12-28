@@ -61,7 +61,7 @@ export function FreeBar(p: Props) {
 
   return (
     <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-line bg-panel px-4 py-3" data-freebar>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="flex flex-wrap gap-2">
         <button type="button" className="btn" onClick={p.onClose}>
           <Undo2 size={18} /> {t("เลิกพิมพ์เอง")}
         </button>

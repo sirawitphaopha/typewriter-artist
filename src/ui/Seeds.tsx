@@ -13,7 +13,7 @@ export function Seeds({ list, now, photoKey, onOpen, onDrop }: Props) {
       {list.map((s) => {
         const other = s.photoKey !== photoKey;
         return (
-          <li key={s.id} className="flex items-stretch gap-1.5">
+          <li key={s.id} className="flex items-stretch gap-2">
             <button
               type="button"
               className="btn min-w-0 grow justify-start gap-3 py-1.5 text-left"

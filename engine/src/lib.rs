@@ -6,6 +6,7 @@ pub mod font;
 pub mod grid;
 pub mod keys;
 pub mod like;
+pub mod paper;
 pub mod photo;
 pub mod plan;
 pub mod rng;

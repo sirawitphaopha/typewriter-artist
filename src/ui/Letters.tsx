@@ -100,7 +100,7 @@ export function Letters({ letters, set, most }: Props) {
         ))}
       </div>
       {way === "many" && (
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label={t("เปิดเป็นชุด")}>
+        <div className="flex flex-wrap gap-2" role="group" aria-label={t("เปิดเป็นชุด")}>
           {SETS.filter((s) => !s.only || s.only === letters.script).map((s) => (
             <button
               key={s.name}

@@ -41,7 +41,7 @@ export function InkPick({ glyphs, tones, set }: Props) {
   if (!glyphs) return null;
   return (
     <>
-      <div role="group" aria-label={t("แบบหมึก")} className="grid grid-cols-2 gap-1.5">
+      <div role="group" aria-label={t("แบบหมึก")} className="grid grid-cols-2 gap-2">
         {INK_KINDS.map((k) => (
           <button
             key={k.id}
@@ -66,7 +66,7 @@ export function InkPick({ glyphs, tones, set }: Props) {
           </button>
         ))}
       </div>
-      <div role="group" aria-label={t("สีหมึก")} className="grid grid-cols-4 gap-1.5">
+      <div role="group" aria-label={t("สีหมึก")} className="grid grid-cols-4 gap-2">
         {INK_COLORS.map((c) => (
           <button
             key={c.hex}

@@ -30,7 +30,7 @@ import {
   Volume2,
   VolumeX,
 } from "lucide-react";
-import { COLORS, FIRST_COLORS, newSeed, type Seed, type Tones } from "../lib/keep";
+import { COLORS, resetTones, newSeed, type Seed, type Tones } from "../lib/keep";
 import { t } from "../lib/lang";
 import { lettersOf } from "../lib/letters";
 import { clamp, KNOBS, onMachine, PAPERS, type Paper, PRESETS, sheetOf, SIZES, tooBig } from "../lib/paper";
@@ -120,7 +120,7 @@ export function Panel(p: Props) {
             {photo.name} {photo.bitmap.width.toLocaleString()} × {photo.bitmap.height.toLocaleString()}
           </p>
         )}
-        <div className="grid grid-cols-2 gap-1.5">
+        <div className="grid grid-cols-2 gap-2 [&_.btn]:px-2">
           <button type="button" className={photo ? "btn" : "btn-main col-span-2"} onClick={p.pickFile}>
             <ImageUp size={18} /> {photo ? t("เปลี่ยนรูป") : t("เลือกรูป")}
           </button>
@@ -200,7 +200,7 @@ export function Panel(p: Props) {
           />
         )}
         <span className="block">{t("ขนาดตัวอักษร")}</span>
-        <div role="group" aria-label={t("ขนาดตัวอักษร")} className="grid grid-cols-3 gap-1.5">
+        <div role="group" aria-label={t("ขนาดตัวอักษร")} className="grid grid-cols-3 gap-2">
           {SIZES.map((s) => {
             const full = tooBig(sheetOf({ ...recipe.paper, cpi: s.id }, photo?.bitmap));
             return (
@@ -249,7 +249,7 @@ export function Panel(p: Props) {
       </Section>
 
       <Fold icon={Grid3x3} title="วิธีวางตัวอักษร" now={recipe.real ? t("พิมพ์ตามได้จริง") : t("วางอิสระ")}>
-        <div role="group" aria-label={t("วิธีวางตัวอักษร")} className="flex flex-wrap gap-1.5">
+        <div role="group" aria-label={t("วิธีวางตัวอักษร")} className="flex flex-wrap gap-2">
           {PLACES.map((x) => (
             <button
               key={x.id}
@@ -356,7 +356,7 @@ export function Panel(p: Props) {
       </Fold>
 
       <Section icon={Sprout} title="Seed">
-        <div className="flex gap-1.5">
+        <div className="flex gap-2">
           <Num
             label={t("เลข seed")}
             value={recipe.seed}
@@ -395,7 +395,7 @@ export function Panel(p: Props) {
             </label>
           ))}
         </div>
-        <button type="button" className="btn w-full" onClick={() => p.setTones({ ...tones, ...FIRST_COLORS })}>
+        <button type="button" className="btn w-full" onClick={() => p.setTones(resetTones(tones))}>
           <Palette size={18} /> {t("คืนสีตั้งต้น")}
         </button>
       </Section>

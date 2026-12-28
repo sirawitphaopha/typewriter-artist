@@ -56,21 +56,41 @@ pub struct Area {
     pub h: usize,
 }
 
+/// เบลอทีละกี่จุดพร้อมกัน และกลับแถวเป็นหลักทีละกี่แถว
+const LANES: usize = 32;
+const BAND: usize = 16;
+
 pub fn blur(src: &[f32], w: usize, h: usize, sigma: f32) -> Vec<f32> {
     let kernel = gauss(sigma);
-    let r = kernel.len() / 2;
-    let mut mid = vec![0.0; src.len()];
-    for (row, out) in src.chunks_exact(w).zip(mid.chunks_exact_mut(w)) {
-        for (x, o) in out.iter_mut().enumerate() {
-            *o = kernel.iter().enumerate().map(|(k, g)| g * row[(x + k).saturating_sub(r).min(w - 1)]).sum();
-        }
-    }
+    smear(&smear(src, w, &kernel), h, &kernel)
+}
+
+/// เบลอตามแนวนอน แล้วคืนภาพที่กลับแถวเป็นหลัก ทำสองรอบจึงได้ครบสองแนวและกลับมาตั้งตรงเหมือนเดิม
+/// อ่านข้อมูลเรียงกันทั้งสองแนว เร็วกว่ากระโดดอ่านตามแนวตั้งมาก ลำดับการบวกเหมือนคิดทีละจุด ผลจึงเท่ากันทุกบิต
+fn smear(src: &[f32], w: usize, kernel: &[f32]) -> Vec<f32> {
+    let (r, h) = (kernel.len() / 2, src.len() / w);
+    let wide = w.next_multiple_of(LANES);
+    let mut line = vec![0.0; wide + r * 2];
+    let mut band = vec![0.0; wide * BAND];
     let mut out = vec![0.0; src.len()];
-    for (y, row) in out.chunks_exact_mut(w).enumerate() {
-        for (k, g) in kernel.iter().enumerate() {
-            let from = (y + k).saturating_sub(r).min(h - 1) * w;
-            for (o, v) in row.iter_mut().zip(&mid[from..from + w]) {
-                *o += g * v;
+    for (b, rows) in src.chunks(w * BAND).enumerate() {
+        for (row, done) in rows.chunks_exact(w).zip(band.chunks_exact_mut(wide)) {
+            line[..r].fill(row[0]);
+            line[r..r + w].copy_from_slice(row);
+            line[r + w..].fill(row[w - 1]);
+            for (x, spot) in done.as_chunks_mut::<LANES>().0.iter_mut().enumerate() {
+                let mut sum = [0.0_f32; LANES];
+                for (g, near) in kernel.iter().zip(line[x * LANES..].windows(LANES)) {
+                    for (s, v) in sum.iter_mut().zip(near) {
+                        *s += g * v;
+                    }
+                }
+                *spot = sum;
+            }
+        }
+        for (x, column) in out.chunks_exact_mut(h).enumerate() {
+            for (o, row) in column[b * BAND..].iter_mut().zip(band.chunks_exact(wide)).take(BAND) {
+                *o = row[x];
             }
         }
     }

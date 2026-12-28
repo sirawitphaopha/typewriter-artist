@@ -121,6 +121,10 @@ impl Studio {
     pub fn work(&mut self, count: usize) -> bool {
         self.artist.work(count)
     }
+    /// ดูรูปรอบแรกไปแล้วกี่ส่วน 1 คือเริ่มพิมพ์แล้ว
+    pub fn looked(&self) -> f32 {
+        self.artist.looked()
+    }
     pub fn count(&self) -> usize {
         self.artist.strikes.len()
     }

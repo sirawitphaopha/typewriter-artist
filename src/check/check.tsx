@@ -36,6 +36,8 @@ export async function runChecks() {
   const kept = { ...localStorage };
   setLang("th");
   await openAll(); // หัวข้อที่คนใช้พับไว้ ปุ่มข้างในจะไม่ถูกนับว่าลองแล้ว
+  if (button("โหมดมืด")?.ariaPressed === "true") button("โหมดมืด")!.click(); // ทุกข้อเริ่มจากโหมดสว่าง ของเดิมคืนให้ตอนจบ
+  await wait(100);
   watch();
   const [url, click] = [URL.createObjectURL, HTMLAnchorElement.prototype.click];
   URL.createObjectURL = (b: Blob) => {

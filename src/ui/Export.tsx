@@ -188,7 +188,7 @@ export function Export({ art, count, tones, onClose }: Props) {
             disabled={flat}
             onChange={change(setMega)}
           />
-          <div className="mt-1 grid grid-cols-4 gap-1.5">
+          <div className="mt-1 grid grid-cols-4 gap-2">
             {[8, 16, 50, MOST].map((m) => (
               <button
                 key={m}

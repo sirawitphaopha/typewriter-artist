@@ -54,7 +54,8 @@ export type Ask =
   | { id: number; do: "file"; job: FileJob };
 /** real คือลำดับของแบบพิมพ์ตามได้จริง line ต้องเป็นค่าที่ยังไม่ปัด */
 export type Way = "main" | "down" | "real";
-export type Reply = { id: number; ok?: unknown; error?: string; progress?: number };
+/** looked คือดูแสงเงาของรูปไปแล้วกี่ส่วน 1 คือเริ่มเลือกตัวอักษรแล้ว */
+export type Reply = { id: number; ok?: unknown; error?: string; progress?: number; looked?: number };
 
 const ready = init();
 let thaiFont: Promise<Uint8Array> | undefined;
@@ -78,6 +79,8 @@ const rest = () => new Promise((r) => setTimeout(r));
 async function draw(id: number, job: DrawJob): Promise<Drawn | null> {
   latestDraw = id;
   const thai = await thaiOf(job.thai);
+  await rest(); // สั่งวาดติดกันหลายครั้ง เตรียมรูปแค่ครั้งสุดท้าย
+  if (latestDraw !== id) return null;
   const s = new Studio(
     new Uint8Array(job.rgba.buffer),
     new Uint32Array(job.sheet),
@@ -91,7 +94,7 @@ async function draw(id: number, job: DrawJob): Promise<Drawn | null> {
     let more = true;
     while (more) {
       more = s.work(1500);
-      say({ id, progress: s.count() });
+      say({ id, progress: s.count(), looked: s.looked() });
       await rest(); // ให้รับคำสั่งใหม่ได้ระหว่างวาด
       if (latestDraw !== id) return null;
     }

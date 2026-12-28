@@ -55,66 +55,117 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
+  /* โหมดมืด ข้อความเตือนกับข้อดีข้อเสียต้องสว่างพออ่านบนพื้นมืด */
+  [data-dark] {
+    color-scheme: dark;
+    --color-red-50: #45282a;
+    --color-red-100: #5b3537;
+    --color-red-700: #ff9f98;
+    --color-red-800: #ffc9c4;
+    --color-green-700: #86d8a0;
+  }
   dialog::backdrop {
     background: rgb(20 20 24 / 0.45);
   }
 }
 
 @layer components {
+  /* ปุ่มแบบแป้นคีย์บอร์ด ขอบคม เงาแข็งเยื้องลงขวา กดแล้วจมลงทับเงา ปล่อยแล้วเด้งคืนเลยที่เดิมนิดหนึ่ง */
   .btn,
   .btn-main {
-    @apply inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-lg border border-line bg-panel px-3 py-1 font-medium whitespace-nowrap transition-colors;
+    --edge: color-mix(in oklab, var(--accent) 72%, var(--text));
+    --under: color-mix(in oklab, var(--accent) 42%, var(--panel));
+    --deep: 3px;
+    @apply relative inline-flex min-h-9 cursor-pointer items-center justify-center gap-2 rounded-[3px] border-[1.5px] px-3 py-1 font-medium whitespace-nowrap;
+    border-color: var(--edge);
+    background-color: color-mix(in oklab, var(--accent) 5%, var(--panel));
+    box-shadow: var(--deep) var(--deep) 0 var(--under);
+    transition:
+      translate 0.38s var(--spring),
+      box-shadow 0.38s var(--spring),
+      background-color 0.12s ease,
+      color 0.12s ease;
+    --spring: linear(0, 0.55 12%, 1.24 28%, 1.3 34%, 0.9 54%, 0.95 62%, 1.04 76%, 1);
+  }
+  .btn > svg {
+    flex-shrink: 0;
   }
   .btn:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--accent) 12%, var(--panel));
-    border-color: color-mix(in oklab, var(--accent) 45%, var(--panel));
-  }
-  .btn:active:not(:disabled) {
-    background: color-mix(in oklab, var(--accent) 20%, var(--panel));
+    --under: var(--accent);
+    background-color: color-mix(in oklab, var(--accent) 17%, var(--panel));
   }
   .btn[aria-pressed="true"],
   .btn[aria-selected="true"] {
-    background: color-mix(in oklab, var(--accent) 14%, var(--panel));
-    border-color: var(--accent);
-    color: color-mix(in oklab, var(--accent) 80%, var(--text));
+    --under: var(--edge);
+    translate: 2px 2px;
+    background-color: color-mix(in oklab, var(--accent) 36%, var(--panel));
+    box-shadow: 1px 1px 0 var(--under);
+    color: color-mix(in oklab, var(--accent) 45%, var(--text));
   }
   .btn-main {
-    background: var(--accent);
-    border-color: var(--accent);
+    background-color: var(--accent);
     color: var(--onaccent);
   }
   .btn-main:hover:not(:disabled) {
-    background: color-mix(in oklab, var(--accent) 84%, black);
-    border-color: color-mix(in oklab, var(--accent) 84%, black);
+    --under: var(--edge);
+    background-color: color-mix(in oklab, var(--accent) 86%, black);
   }
+  .btn:active:not(:disabled),
   .btn-main:active:not(:disabled) {
-    background: color-mix(in oklab, var(--accent) 72%, black);
+    translate: var(--deep) var(--deep);
+    box-shadow: 0 0 0 var(--under);
+    transition-duration: 0.05s;
+    transition-timing-function: ease-out;
+  }
+  /* ปุ่มเลื่อนหนีเมาส์ตอนจม ถ้ากดริมซ้ายบนจะหลุดออกจากปุ่ม คลิกจึงไม่ติด ยืดพื้นที่รับไว้เท่าเดิม */
+  .btn:active::before,
+  .btn-main:active::before {
+    position: absolute;
+    inset: -5px 0 0 -5px;
+    content: "";
+  }
+  .btn:active:not(:disabled) {
+    background-color: color-mix(in oklab, var(--accent) 28%, var(--panel));
   }
   .btn:disabled,
   .btn-main:disabled {
     border-color: color-mix(in oklab, var(--text) 16%, var(--panel));
     cursor: not-allowed;
     color: color-mix(in oklab, var(--text) 45%, var(--panel));
-    background: color-mix(in oklab, var(--text) 4%, var(--panel));
+    background: color-mix(in oklab, var(--text) 4%, var(--panel)); /* กดไม่ได้จึงแบน ไม่มีเงาให้จม */
+    box-shadow: none;
   }
   .btn:disabled:hover,
   .btn-main:disabled:hover {
     background: color-mix(in oklab, var(--text) 8%, var(--panel));
   }
+  @media (prefers-reduced-motion: reduce) {
+    .btn,
+    .btn-main {
+      transition: none;
+    }
+  }
   .key {
     @apply grid h-6 w-[21px] cursor-pointer place-items-center rounded border border-line bg-panel font-mono text-[13px] leading-none transition-colors;
+    --glow: oklch(from var(--panel) calc(l + 0.07) c h / 0.7); /* แผงมืดจึงสว่างขึ้นนิดเดียว ไม่ขาวโพลน */
+    background-image: linear-gradient(
+      var(--glow),
+      transparent 45%,
+      color-mix(in oklab, var(--accent) 12%, transparent)
+    );
     color: color-mix(in oklab, var(--text) 38%, var(--panel));
     text-decoration: line-through;
   }
   .key[aria-pressed="true"] {
-    background: color-mix(in oklab, var(--accent) 14%, var(--panel));
+    box-shadow: 0 1px 1px color-mix(in oklab, var(--text) 22%, transparent);
+    background-color: color-mix(in oklab, var(--accent) 14%, var(--panel));
     border-color: color-mix(in oklab, var(--accent) 55%, var(--panel));
     color: var(--text);
     text-decoration: none;
   }
   .key:hover:not(:disabled) {
     border-color: var(--accent);
-    background: color-mix(in oklab, var(--accent) 26%, var(--panel));
+    background-color: color-mix(in oklab, var(--accent) 26%, var(--panel));
   }
   .key:disabled {
     cursor: not-allowed;

@@ -228,6 +228,91 @@ export const rest: Test[] = [
     },
   ],
   [
+    "ปุ่มแบบแป้นคีย์บอร์ด มีเงาให้จม ปุ่มที่เลือกอยู่จมค้าง กดไม่ได้ก็แบน กดแล้วเด้งคืน",
+    async () => {
+      const lift = (e: Element) => getComputedStyle(e).boxShadow;
+      const sunk = (e: Element) => getComputedStyle(e).translate !== "none";
+      const names = (list: Element[]) => list.map((e) => (e as HTMLElement).innerText || e.ariaLabel).join();
+      const on = all(".btn:enabled, .btn-main:enabled");
+      must(on.length > 20, `เห็นปุ่มแค่ ${on.length}`);
+      const flat = on.filter((e) => lift(e) === "none");
+      must(flat.length === 0, `ปุ่มที่ไม่มีเงา ${names(flat)}`);
+      const proud = all(".btn:disabled, .btn-main:disabled").filter((e) => lift(e) !== "none");
+      must(proud.length === 0, `ปุ่มที่กดไม่ได้แต่ยังมีเงา ${names(proud)}`);
+      const wrong = on.filter((e) => sunk(e) !== (e.ariaPressed === "true" || e.ariaSelected === "true"));
+      must(wrong.length === 0, `ปุ่มที่จมไม่ตรงกับสถานะ ${names(wrong)}`);
+      // กดปุ่มที่ยังไม่ได้เลือก ต้องวิ่งลงไปเลยที่ก่อนแล้วค่อยหยุด
+      const up = on.find((e) => e.ariaPressed === "false" && !e.closest("[aria-label='ภาษาของหน้าเว็บ']"))!;
+      const group = up.parentElement!;
+      const was = [...group.children].find((e) => e.ariaPressed === "true") as HTMLElement | undefined;
+      const from = up.getBoundingClientRect().left;
+      (up as HTMLElement).click();
+      let far = 0;
+      for (const t = performance.now(); performance.now() - t < 700; await new Promise(requestAnimationFrame))
+        far = Math.max(far, up.getBoundingClientRect().left - from);
+      const rest = up.getBoundingClientRect().left - from;
+      must(far > rest + 0.2 && rest > 1, `ปุ่มไม่เด้ง ไปไกลสุด ${far.toFixed(2)} หยุดที่ ${rest.toFixed(2)}`);
+      was?.click();
+    },
+  ],
+  [
+    "โหมดมืด ตัวหนังสืออ่านออกทุกปุ่ม สลับกลับแล้วได้สีที่แต่งไว้คืน",
+    async () => {
+      const seen = document.createElement("canvas").getContext("2d", { willReadFrequently: true })!;
+      /** ความสว่างตามสูตร WCAG ให้ผืนผ้าใบแปลงสีเป็นตัวเลข */
+      const bright = (...layers: string[]) => {
+        for (const c of layers) {
+          seen.fillStyle = c;
+          seen.fillRect(0, 0, 1, 1);
+        }
+        const [r, g, b] = [...seen.getImageData(0, 0, 1, 1).data].map((v) =>
+          v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4,
+        );
+        return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+      };
+      const accent = document.querySelector<HTMLInputElement>('input[type=color][aria-label="ปุ่มและแถบเลื่อน"]')!;
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      const was = accent.value;
+      set.call(accent, "#1f5f8b");
+      accent.dispatchEvent(new Event("input", { bubbles: true }));
+      await wait(100);
+      await press("โหมดมืด");
+      await wait(400);
+      must(document.querySelector("[data-dark]"), "กดแล้วไม่มืด");
+      for (const e of all("aside h1, aside .btn:enabled, .btn-main:enabled, header .btn:enabled")) {
+        const { color, backgroundColor } = getComputedStyle(e);
+        const [a, b] = [bright("#222328", backgroundColor, color), bright("#222328", backgroundColor)].sort(
+          (x, y) => y - x,
+        );
+        const ratio = (a! + 0.05) / (b! + 0.05);
+        must(ratio >= 4.5, `${(e as HTMLElement).innerText} ตัวหนังสือจางไป ${ratio.toFixed(2)}`);
+      }
+      await press("โหมดมืด");
+      await wait(100);
+      must(!document.querySelector("[data-dark]") && accent.value === "#1f5f8b", `สีที่แต่งไว้หาย ได้ ${accent.value}`);
+      set.call(accent, was);
+      accent.dispatchEvent(new Event("input", { bubbles: true }));
+    },
+  ],
+  [
+    "จอ 1280 ปุ่มแถวบนอยู่แถวเดียว หัวแถบซ้ายไม่ล้น",
+    async () => {
+      const frame = document.createElement("iframe");
+      frame.src = "/?check=view";
+      frame.style.cssText = "position:fixed;left:0;top:0;width:1280px;height:720px;opacity:0.01;pointer-events:none";
+      document.body.append(frame);
+      try {
+        const top = await until(() => frame.contentDocument?.querySelector("header"), "หน้าในจอ 1280", 15_000);
+        await wait(800);
+        const head = frame.contentDocument!.querySelector("aside > div")!;
+        must(head.scrollWidth <= head.clientWidth, `หัวแถบซ้ายล้น ${head.scrollWidth - head.clientWidth}`);
+        must(top.clientHeight < 70, `ปุ่มแถวบนตกบรรทัด สูง ${top.clientHeight}`);
+      } finally {
+        frame.remove();
+      }
+    },
+  ],
+  [
     "จอ 2K แถบซ้ายกว้างสองเท่า ไม่มีอะไรล้นหรือถูกตัด",
     async () => {
       const frame = document.createElement("iframe");
