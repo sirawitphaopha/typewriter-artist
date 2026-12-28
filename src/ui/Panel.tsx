@@ -7,6 +7,7 @@ import {
   Crop as CropIcon,
   Dices,
   Droplet,
+  Eraser,
   File,
   Flame,
   Grid3x3,
@@ -79,6 +80,7 @@ type Props = {
   pickFile: () => void;
   openCrop: () => void;
   openTone: () => void;
+  wipe: () => void;
   reroll: (seed: number) => void;
   /** ตัวที่ภาพนี้ใช้มากที่สุด */
   most: { ch: string; part: number } | null;
@@ -131,6 +133,11 @@ export function Panel(p: Props) {
                 <SunMoon size={18} /> {t("ปรับสีและแสงเงา")}
               </button>
             </>
+          )}
+          {(photo || p.seeds.length > 0) && (
+            <button type="button" className="btn col-span-2" onClick={p.wipe}>
+              <Eraser size={18} /> {t("ล้างทั้งหมด เริ่มใหม่")}
+            </button>
           )}
         </div>
         {!photo && <p className="text-soft">{t("ลากรูปมาวางบนหน้านี้ หรือกด Ctrl V วางรูปที่คัดลอกไว้ก็ได้")}</p>}

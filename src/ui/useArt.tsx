@@ -73,6 +73,29 @@ export function thumbOf(art: Pick<Art, "raw" | "sheet" | "count" | "glyphs">) {
   return c.toDataURL("image/webp", 0.7);
 }
 
+/** วาดหนึ่งภาพ ได้ null เมื่อมีการวาดอื่นแทรกเข้ามา */
+export async function makeArt(photo: Photo, recipe: Recipe, step: (count: number) => void): Promise<Art | null> {
+  const sheet = sheetOf(recipe.paper, photo.bitmap);
+  if (tooBig(sheet)) throw new Error("กระดาษใหญ่ขนาดนี้กับตัวอักษรเล็กขนาดนี้ เบราว์เซอร์คิดไม่ไหว ลดกระดาษหรือเพิ่มขนาดตัว");
+  const at = place(sheet, recipe.crop, photo.bitmap);
+  const thai = hasThai(recipe.letters);
+  const glyphs = await loadGlyphs(thai);
+  const job = {
+    rgba: compose(photo.bitmap, sheet, at),
+    paint: await paintOf(recipe.tone.paint, sheet, at),
+    thai,
+    sheet: [sheet.w, sheet.h, ...at.box],
+    knobs: knobsOf(recipe, sheet),
+    keys: openKeys(recipe.letters),
+    seed: recipe.seed,
+  };
+  const got = await engine.draw(job, step);
+  if (!got) return null;
+  const { raw, curve } = got;
+  if (raw.length === 0) throw new Error("รูปนี้สว่างเกินไปจนไม่มีอะไรให้พิมพ์ ลองลดความสว่าง");
+  return { glyphs, raw, curve, count: raw.length / 4, sheet, place: at, photo, recipe };
+}
+
 export function useArt() {
   const [art, setArt] = useState<Art | null>(null);
   const [busy, setBusy] = useState<Busy>(null);
@@ -84,25 +107,8 @@ export function useArt() {
     setError("");
     setBusy({ count: 0 });
     try {
-      const sheet = sheetOf(recipe.paper, photo.bitmap);
-      if (tooBig(sheet)) throw new Error("กระดาษใหญ่ขนาดนี้กับตัวอักษรเล็กขนาดนี้ เบราว์เซอร์คิดไม่ไหว ลดกระดาษหรือเพิ่มขนาดตัว");
-      const at = place(sheet, recipe.crop, photo.bitmap);
-      const thai = hasThai(recipe.letters);
-      const glyphs = await loadGlyphs(thai);
-      const job = {
-        rgba: compose(photo.bitmap, sheet, at),
-        paint: await paintOf(recipe.tone.paint, sheet, at),
-        thai,
-        sheet: [sheet.w, sheet.h, ...at.box],
-        knobs: knobsOf(recipe, sheet),
-        keys: openKeys(recipe.letters),
-        seed: recipe.seed,
-      };
-      const got = await engine.draw(job, (count) => turn.current === mine && setBusy({ count }));
-      if (!got || turn.current !== mine) return null;
-      const { raw, curve } = got;
-      if (raw.length === 0) throw new Error("รูปนี้สว่างเกินไปจนไม่มีอะไรให้พิมพ์ ลองลดความสว่าง");
-      const done = { glyphs, raw, curve, count: raw.length / 4, sheet, place: at, photo, recipe };
+      const done = await makeArt(photo, recipe, (count) => turn.current === mine && setBusy({ count }));
+      if (!done || turn.current !== mine) return null;
       setArt(done);
       return done;
     } catch (e) {
@@ -113,5 +119,11 @@ export function useArt() {
     }
   }, []);
 
-  return { art, setArt, busy, error, setError, draw };
+  /** เลิกงานที่กำลังวาด ผลที่มาทีหลังไม่เอาแล้ว */
+  const stop = useCallback(() => {
+    turn.current++;
+    setBusy(null);
+  }, []);
+
+  return { art, setArt, busy, error, setError, draw, stop };
 }

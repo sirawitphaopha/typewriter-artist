@@ -32,6 +32,10 @@ export const SIZES = [
 ] as const;
 /** พิมพ์ดีดจริงมีแค่ 10 กับ 12 ตัวต่อนิ้ว ขนาดอื่นดูกับส่งออกได้ แต่พิมพ์บนเครื่องไม่ได้ */
 export const onMachine = (p: Paper) => SIZES.some((s) => s.id === p.cpi && s.real);
+/** ขนาดตัวของเครื่องจริงที่ใกล้ขนาดนี้ที่สุด */
+export const nearMachine = (cpi: number) => (cpi >= 11 ? 12 : 10);
+/** ตัวหนึ่งกว้างกี่ mm */
+export const wideOf = (cpi: number) => 25.4 / cpi;
 /** กระดาษที่คิดไหว เกินนี้หน่วยความจำของเบราว์เซอร์ไม่พอ */
 const MOST = 30e6;
 export const tooBig = (s: Sheet) => s.w * s.h > MOST;

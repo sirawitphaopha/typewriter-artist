@@ -7,6 +7,7 @@ export class Rig {
   readonly root = new T.Group();
   private batches = new Map<SkinId, T.BatchedMesh>();
   private slots = new Map<string, { batch: T.BatchedMesh; id: number }[]>();
+  private names = new Map<T.Object3D, string[]>();
 
   constructor(nodes: [string, Node][], skin: Skin) {
     const bySkin = new Map<SkinId, { name: string; shape: T.BufferGeometry }[]>();
@@ -27,6 +28,9 @@ export class Rig {
       for (const { name, shape } of list) {
         const slot = { batch, id: batch.addInstance(batch.addGeometry(shape)) };
         this.slots.set(name, [...(this.slots.get(name) ?? []), slot]);
+        const names = this.names.get(batch) ?? [];
+        names[slot.id] = name;
+        this.names.set(batch, names);
       }
       this.batches.set(id, batch);
       this.root.add(batch);
@@ -42,6 +46,11 @@ export class Rig {
   at(name: string) {
     const s = this.slots.get(name)?.[0];
     return s && s.batch.getMatrixAt(s.id, new T.Matrix4());
+  }
+
+  /** ชิ้นที่ `id` ของก้อนนี้ชื่ออะไร */
+  nameOf(batch: T.Object3D, id = -1) {
+    return this.names.get(batch)?.[id];
   }
 
   free() {

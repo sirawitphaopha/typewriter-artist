@@ -5,6 +5,8 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 import { HIT } from "./machine";
 
 export type Shot = "whole" | "near" | "top" | "gear";
+/** ตำแหน่งกล้องกับจุดที่มอง */
+export type Eye = { at: T.Vector3Tuple; to: T.Vector3Tuple };
 
 const SHOTS: Record<Shot, [T.Vector3Tuple, T.Vector3Tuple]> = {
   whole: [
@@ -30,7 +32,7 @@ export class View {
   dirty = true;
   readonly gl: T.WebGLRenderer;
   readonly scene = new T.Scene();
-  private camera = new T.PerspectiveCamera(32, 1, 0.5, 400);
+  readonly camera = new T.PerspectiveCamera(32, 1, 0.5, 400);
   private orbit: OrbitControls;
   private watch: ResizeObserver;
 
@@ -95,6 +97,21 @@ export class View {
     this.orbit.maxDistance = 170;
     this.orbit.update();
     this.dirty = true;
+  }
+
+  get eye(): Eye {
+    return { at: this.camera.position.toArray(), to: this.orbit.target.toArray() };
+  }
+  set eye({ at, to }: Eye) {
+    this.camera.position.set(...at);
+    this.orbit.target.set(...to);
+    this.orbit.update();
+    this.dirty = true;
+  }
+
+  /** เมาส์จับเครื่องอยู่ กล้องต้องอยู่นิ่ง */
+  hold(on: boolean) {
+    this.orbit.enabled = !on;
   }
 
   draw() {

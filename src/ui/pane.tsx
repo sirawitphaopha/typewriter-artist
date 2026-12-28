@@ -1,35 +1,34 @@
 // วาดหนึ่งช่องของหน้าดูภาพ เป็นรูปต้นฉบับหรือภาพที่พิมพ์ ตามตำแหน่งและการขยาย
-import { type Glyphs, makeStamps, type Stamps, stamp } from "../lib/ink";
-import type { Moulds } from "../lib/inkmaker";
 import type { Tones } from "../lib/keep";
 import type { Sheet } from "../lib/paper";
+import type { Mips } from "./mips";
+import type { Tiles } from "./tiles";
 import type { Art } from "./useArt";
 
 export type Box = [number, number, number, number];
-/** ภาพสำเร็จที่เก็บไว้ ละเอียดเป็นสองเท่าของตอนคำนวณ แผ่นใหญ่มากลดลงให้หน่วยความจำพอ */
-export const baseOf = (s: Sheet) => Math.min(2, Math.sqrt(50e6 / (s.w * s.h)));
+/** ภาพสำเร็จทั้งแผ่นที่เก็บไว้ ใช้ตอนเห็นทั้งแผ่น ซูมใกล้กว่านี้ใช้แผ่นเล็ก จึงไม่ต้องละเอียดมาก แผ่นใหญ่ลดลงอีกให้หน่วยความจำพอ */
+export const baseOf = (s: Sheet) => Math.min(2, Math.sqrt(12e6 / (s.w * s.h)));
 type Job = {
   art: Art;
-  count: number;
-  glyphs: Glyphs;
   tones: Tones;
-  base: HTMLCanvasElement;
-  near: Stamps | null;
-  moulds: Moulds | null;
+  base: Mips;
+  photo: Mips;
+  tiles: Tiles;
 };
 
-/** คืนตราปั๊มของขนาดที่ซูมอยู่ ไว้ใช้ซ้ำรอบหน้า */
+/** คืนว่ายังมีส่วนที่ปั๊มไม่เสร็จ ต้องวาดอีกเฟรม */
 export function drawPane(
   ctx: CanvasRenderingContext2D,
-  { art, count, glyphs, tones, base, near, moulds }: Job,
+  { art, tones, base, photo, tiles }: Job,
   what: "photo" | "art",
   v: { k: number; x: number; y: number },
   p: Box,
   clip: Box,
-): Stamps | null {
-  const { sheet, place: at, photo } = art;
+): boolean {
+  const { sheet, place: at } = art;
   const { k } = v;
   const r = devicePixelRatio;
+  let busy = false;
   const ox = p[0] + p[2] / 2 + v.x * k - (sheet.w * k) / 2;
   const oy = p[1] + p[3] / 2 + v.y * k - (sheet.h * k) / 2;
   ctx.save();
@@ -46,21 +45,21 @@ export function drawPane(
     ctx.beginPath();
     ctx.rect(...at.box);
     ctx.clip();
-    ctx.drawImage(photo.bitmap, ...at.img);
+    ctx.drawImage(photo.pick(at.img[2] * k * r), ...at.img);
   } else if (k * r <= baseOf(sheet) * 1.1) {
-    ctx.drawImage(base, 0, 0, sheet.w, sheet.h);
+    ctx.drawImage(base.pick(sheet.w * k * r), 0, 0, sheet.w, sheet.h);
   } else {
-    // ซูมใกล้ ปั๊มใหม่เฉพาะตัวที่เห็น ขอบตัวอักษรจึงคมเสมอ
-    const s = k * r;
-    if (near?.scale !== s) near = makeStamps(glyphs, s, tones.ink, moulds);
-    ctx.setTransform(1, 0, 0, 1, Math.round(ox * r), Math.round(oy * r));
-    const [x0, y0] = [(clip[0] - ox) / k - glyphs.tileW, (clip[1] - oy) / k - glyphs.tileH];
-    const [x1, y1] = [(clip[0] + clip[2] - ox) / k, (clip[1] + clip[3] - oy) / k];
-    for (let i = 0; i < count; i++) {
-      const [x, y] = [art.raw[i * 4]!, art.raw[i * 4 + 1]!];
-      if (x > x0 && x < x1 && y > y0 && y < y1) stamp(ctx, near, art.raw, i);
-    }
+    // ซูมใกล้ ใช้แผ่นเล็กที่ปั๊มไว้พอดีขนาด ขอบตัวอักษรจึงคมเสมอ
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    const [x, y, scale] = [Math.round(ox * r), Math.round(oy * r), k * r];
+    const cut = clip.map((n) => n * r) as Box;
+    const { full } = base;
+    const zoom = full.width / sheet.w / scale;
+    busy = tiles.draw(ctx, { x, y, scale, clip: cut }, ([bx, by, bw, bh]) => {
+      const from: Box = [(bx - x) * zoom, (by - y) * zoom, bw * zoom, bh * zoom];
+      ctx.drawImage(full, ...from, bx, by, bw, bh);
+    });
   }
   ctx.restore();
-  return near;
+  return busy;
 }

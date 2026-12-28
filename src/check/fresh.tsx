@@ -331,6 +331,11 @@ export const fresh: Test[] = [
         const b = await go(kind);
         const inside = new TextDecoder().decode(await b.arrayBuffer());
         must(inside.includes(today) && inside.includes(seed) && inside.includes("knobs"), `${kind} ไม่มีข้อมูลติดไป`);
+        const version = document.querySelector("[data-version]")!.textContent;
+        must(
+          /^\d+\.\d+\.\d+$/.test(version) && inside.includes(`Typewriter Art ${version}`),
+          `${kind} เลขรุ่นไม่ตรงกับบนจอ`,
+        );
         must(names.at(-1)!.includes(`seed${seed}-${today.replaceAll("-", "")}`), `ชื่อไฟล์ ${names.at(-1)}`);
         if (kind === "SVG") {
           const doc = new DOMParser().parseFromString(inside, "image/svg+xml");

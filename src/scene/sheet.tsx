@@ -40,6 +40,7 @@ export function makeSheet(w: number, h: number, map: T.Texture): PaperMesh {
     );
   };
   const mesh = new T.Mesh(g, front);
+  mesh.name = "paper";
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   const pos = g.attributes.position as T.BufferAttribute;

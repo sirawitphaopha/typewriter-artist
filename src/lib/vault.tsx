@@ -37,4 +37,6 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => IDBReq
 export const keepWork = (w: Work) => run("readwrite", (s) => s.put(w, "last"));
 export const lastWork = () => run<Work | undefined>("readonly", (s) => s.get("last"));
 export const keepGuided = (w: Guided) => run("readwrite", (s) => s.put(w, "guide"));
+/** ลบงานที่เก็บไว้ทั้งหมด */
+export const dropWorks = () => run("readwrite", (s) => s.clear());
 export const guidedWork = () => run<Guided | undefined>("readonly", (s) => s.get("guide"));

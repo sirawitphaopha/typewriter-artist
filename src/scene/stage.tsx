@@ -1,16 +1,19 @@
 // เวทีสามมิติ เครื่องพิมพ์ดีดกำลังพิมพ์รูปลงกระดาษทีละตัว
 import * as T from "three";
+import type { Desk } from "../lib/desk";
 import type { Glyphs } from "../lib/ink";
 import type { Moulds } from "../lib/inkmaker";
 import { charOf, LATIN } from "../lib/letters";
 import { CELL, type Sheet } from "../lib/paper";
+import { type Act, Hands, type Note } from "./hands";
 import { keyOf, KEYS } from "./keys";
 import { buildMachine, type Machine } from "./machine";
 import type { Model } from "./model";
+import { type Hover, Mouse, type Move } from "./pick";
 import { Print } from "./print";
 import { makeSheet, type PaperMesh } from "./sheet";
 import * as sound from "./sound";
-import { type Shot, View } from "./view";
+import { type Eye, type Shot, View } from "./view";
 
 export type Work = { raw: Uint16Array; order: Uint32Array; sheet: Sheet; real?: boolean };
 export type Colors = { ink: string; paper: string; body: string; screen: string };
@@ -40,8 +43,15 @@ export class Stage {
   /** พิมพ์ไปแล้วกี่ครั้ง */
   at = 0;
   onStep: (at: number) => void = () => {};
+  /** มือที่พิมพ์เอง ว่างคือเครื่องพิมพ์ตามภาพ */
+  hands: Hands | null = null;
+  onNote: (n: Note) => void = () => {};
+  /** เมาส์กดเครื่องตอนที่ยังไม่ได้พิมพ์เอง */
+  onTouch: (m: Move) => void = () => {};
+  onHover: (h: Hover) => void = () => {};
 
   private view: View;
+  private mouse: Mouse;
   private machine: Machine | null = null;
   private paper: PaperMesh | null = null;
   private holder = new T.Group();
@@ -53,6 +63,8 @@ export class Stage {
   private setup = -1;
   private fuss = 0;
   private presses = new Float32Array(KEYS.length);
+  /** แป้นยุบอยู่เท่าไหร่ แยกจากก้านพิมพ์ เพราะกดค้างได้ */
+  private downs = new Float32Array(KEYS.length);
   private shift = 0;
   private moulds: Moulds | null = null;
   private space = 0;
@@ -62,6 +74,8 @@ export class Stage {
   private row = 0;
   private frame = 0;
   private last = performance.now();
+  /** เพิ่งคืนมุมกล้องเดิมมา ใส่กระดาษใหม่แล้วไม่ต้องขยับกล้อง */
+  private steady = false;
 
   constructor(
     host: HTMLElement,
@@ -70,12 +84,77 @@ export class Stage {
     private colors: Colors,
   ) {
     this.view = new View(host);
+    this.mouse = new Mouse(this.view.gl.domElement, {
+      find: (ray) => this.machine?.find(ray) ?? null,
+      camera: this.view.camera,
+      hold: (on) => this.view.hold(on),
+      ready: () => !!this.hands,
+      move: (m) => {
+        if (this.hands) this.hands.mouse(m);
+        else this.onTouch(m);
+      },
+      hover: (h) => this.onHover(h && { ...h, lock: !!this.hands?.lock }),
+    });
     this.paint(colors);
     this.loop();
   }
 
   look(shot: Shot) {
     this.view.look(shot, this.work?.sheet.mm);
+  }
+
+  /** กล้องอยู่ตรงไหน ใช้คืนมุมเดิมหลังสร้างเวทีใหม่ */
+  get eye(): Eye {
+    return this.view.eye;
+  }
+  set eye(e: Eye) {
+    this.steady = true;
+    this.view.eye = e;
+  }
+
+  /** ใส่กระดาษของคนพิมพ์เอง */
+  sit(desk: Desk) {
+    this.playing = false;
+    const out = {
+      print: (n: number) => {
+        if (n) this.catchUp();
+        this.reach();
+      },
+      key: (key: number, shift: boolean) => {
+        this.presses[key] = 1;
+        if (shift) this.shift = 1;
+      },
+      ring: () => (this.ring = 1),
+      lever: () => (this.back = 1),
+      note: (n: Note) => this.onNote(n),
+    };
+    this.hands = new Hands(desk, out);
+    this.at = desk.count;
+    this.load({ raw: desk.raw, order: desk.order, sheet: desk.sheet });
+  }
+
+  act(a: Act) {
+    this.hands?.act(a);
+    this.view.dirty = true;
+  }
+
+  /** พิมพ์ตัวที่เพิ่งเพิ่มลงกระดาษ รายการอาจย้ายที่เพราะขยายขนาด */
+  private catchUp() {
+    const desk = this.hands?.desk;
+    if (!desk || !this.print) return;
+    this.work = { raw: desk.raw, order: desk.order, sheet: desk.sheet };
+    this.print.add(desk.raw, desk.order, this.at, desk.count);
+    this.at = desk.count;
+    this.onStep(this.at);
+  }
+
+  /** เลื่อนแคร่ไปที่หัวพิมพ์ของคนพิมพ์เอง */
+  private reach() {
+    const desk = this.hands?.desk;
+    if (!desk) return;
+    const cm = 10 * desk.sheet.perMm;
+    this.goalX = (desk.sheet.w / 2 - desk.x - this.glyphs.tileW / 2) / cm;
+    this.goalY = (desk.y + this.glyphs.tileH / 2) / cm;
   }
 
   /** เปลี่ยนสี ภาพที่พิมพ์ไปแล้วถูกพิมพ์ใหม่ด้วยสีใหม่ */
@@ -112,7 +191,8 @@ export class Stage {
     this.holder = new T.Group();
     this.holder.add(this.paper.mesh);
     this.machine.carriage.add(this.holder);
-    this.look("whole");
+    if (!this.steady) this.look("whole");
+    this.steady = false;
   }
 
   private redraw() {
@@ -141,6 +221,7 @@ export class Stage {
 
   /** เลื่อนแคร่กับกระดาษให้จุดที่จะพิมพ์มาอยู่ตรงก้านพิมพ์ */
   private aim() {
+    if (this.hands) return this.reach();
     if (!this.work) return;
     const { x, y, id, col, row } = aimAt(this.work, this.at, this.glyphs);
     const calm = this.playing && this.speed <= SLOW && this.at < this.work.order.length;
@@ -212,7 +293,7 @@ export class Stage {
   private pose(dt = 0) {
     const m = this.machine;
     if (!m) return;
-    const pull = 1 - Math.exp(-dt * (this.speed > SLOW ? 9 : 16));
+    const pull = 1 - Math.exp(-dt * (this.hands ? 26 : this.speed > SLOW ? 9 : 16));
     this.x += (this.goalX - this.x) * pull;
     this.feed += (this.goalY - this.feed) * pull;
     this.paper?.feed(this.feed);
@@ -223,13 +304,23 @@ export class Stage {
     let peak = 0;
     for (let i = 0; i < this.presses.length; i++) {
       const p = this.presses[i] ?? 0;
-      m.pose(i, Math.min(1, p * 1.6), Math.max(0, p * 1.5 - 0.5));
+      const down = this.hands?.held.has(i) ? 1 : Math.max(0, this.downs[i]! - dt * 9, Math.min(1, p * 1.6));
+      this.downs[i] = down;
+      m.pose(i, down, Math.max(0, p * 1.5 - 0.5));
       peak = Math.max(peak, p);
       this.presses[i] = Math.max(0, p - dt * 9);
     }
+    const taps = this.hands?.taps;
+    for (const [name, p] of taps ?? []) {
+      if (name === "space") this.space = Math.max(this.space, p);
+      else m.tap(name, name === "lock" && this.hands?.lock ? 1 : Math.min(1, p * 1.6));
+      if (p > 0) taps!.set(name, Math.max(0, p - dt * 6));
+      else taps!.delete(name);
+    }
+    if (this.hands?.up) this.shift = Math.min(1, this.shift + dt * 14);
     const { x, feed, shift, space, back, ring, at: typed } = this;
     m.move({ x, feed, peak, shift, space, back: Math.sin(back * Math.PI), ring, typed });
-    this.shift = Math.max(0, shift - dt * 7);
+    if (!this.hands?.up) this.shift = Math.max(0, shift - dt * 7);
     this.space = Math.max(0, space - dt * 6);
     this.back = Math.max(0, back - dt * 2.4);
     this.ring = Math.max(0, ring - dt * 4);
@@ -240,8 +331,11 @@ export class Stage {
     return (
       this.playing ||
       off ||
-      this.fuss + this.shift + this.space + this.back + this.ring > 0 ||
-      this.presses.some((p) => p > 0)
+      this.fuss + this.space + this.back + this.ring > 0 ||
+      (this.hands?.up ? this.shift < 1 : this.shift > 0) ||
+      this.presses.some((p) => p > 0) ||
+      this.downs.some((d, i) => d > 0 !== !!this.hands?.held.has(i)) ||
+      !!this.hands?.taps.size
     );
   }
 
@@ -265,6 +359,7 @@ export class Stage {
 
   free() {
     cancelAnimationFrame(this.frame);
+    this.mouse.free();
     this.paper?.free();
     this.print?.free();
     this.machine?.free();

@@ -1,25 +1,35 @@
 // ดูภาพที่วาดแบบซูมได้ เทียบกับรูปต้นฉบับแบบคู่กันหรือเลื่อนเส้นแบ่ง
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
-import { FINE, makeStamps, SHARP, type Stamps, stamp } from "../lib/ink";
+import { FINE, makeStamps, SHARP, stamp } from "../lib/ink";
 import type { Tones } from "../lib/keep";
 import { t } from "../lib/lang";
 import { clamp } from "../lib/paper";
+import { Mips } from "./mips";
 import { baseOf, type Box, drawPane } from "./pane";
+import { Tiles } from "./tiles";
 import type { Art } from "./useArt";
 import { useMoulds } from "./useMoulds";
 
 export type Look = "art" | "pair" | "wipe";
-type Props = { art: Art; count: number; tones: Tones; look: Look };
+/** z คือขยายกี่เท่าของตอนเห็นทั้งแผ่น x y คือเลื่อนไปกี่ส่วนของความกว้างกระดาษ */
+type Eye = { z: number; x: number; y: number; split: number };
+/** ให้หลายภาพซูมและเลื่อนพร้อมกัน กระดาษแผ่นเดียวกันแต่ตัวอักษรคนละขนาดก็ตรงกัน */
+export type Link = { eye: Eye; asks: Set<() => void> };
+export const newLink = (): Link => ({ eye: { z: 1, x: 0, y: 0, split: 0.5 }, asks: new Set() });
+type Props = { art: Art; count: number; tones: Tones; look: Look; link?: Link };
 
-export function Compare({ art, count, tones, look }: Props) {
+export function Compare({ art, count, tones, look, link }: Props) {
   const { glyphs } = art;
   const el = useRef<HTMLCanvasElement>(null);
-  const view = useRef({ k: 0, x: 0, y: 0, split: 0.5 }); // k = 0 คือพอดีจอ
-  const base = useRef<HTMLCanvasElement | null>(null);
-  const near = useRef<Stamps | null>(null);
+  const shared = useRef(link ?? newLink());
+  const base = useRef<Mips | null>(null);
+  const photo = useRef<{ of: ImageBitmap; mips: Mips } | null>(null);
+  const tiles = useRef<Tiles | null>(null);
   const grab = useRef<{ x: number; y: number; line: boolean } | null>(null);
   const asked = useRef(0);
+  /** ขอวาดอีกเฟรม ใช้ตอนแผ่นเล็กยังปั๊มไม่ครบ */
+  const again = useRef<() => void>(() => {});
   const fine = useMoulds(glyphs, tones.kind, FINE);
   const sharp = useMoulds(glyphs, tones.kind, SHARP);
 
@@ -45,34 +55,31 @@ export function Compare({ art, count, tones, look }: Props) {
     asked.current = 0;
     const c = el.current;
     const ctx = c?.getContext("2d");
-    if (!c || !ctx || !base.current) return;
+    if (!c || !ctx || !base.current || !tiles.current) return;
     const r = devicePixelRatio;
     const [w, h] = [Math.round(c.clientWidth * r), Math.round(c.clientHeight * r)];
     if (c.width !== w || c.height !== h) [c.width, c.height] = [w, h];
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = `color-mix(in oklab, ${tones.text} 12%, ${tones.screen})`;
     ctx.fillRect(0, 0, w, h);
-    const v = view.current;
-    const k = v.k || fitK();
+    const { eye } = shared.current;
+    const k = eye.z * fitK();
+    const at = { k, x: eye.x * art.sheet.w, y: eye.y * art.sheet.w };
+    const { bitmap } = art.photo;
+    if (photo.current?.of !== bitmap) photo.current = { of: bitmap, mips: new Mips(bitmap) };
+    const job = { art, tones, base: base.current, photo: photo.current.mips, tiles: tiles.current };
+    let busy = false;
     const show = (what: "photo" | "art", p: Box, clip: Box) => {
-      if (base.current)
-        near.current = drawPane(
-          ctx,
-          { art, count, glyphs, tones, base: base.current, near: near.current, moulds: sharp ?? fine },
-          what,
-          { ...v, k },
-          p,
-          clip,
-        );
+      busy = drawPane(ctx, job, what, at, p, clip) || busy;
     };
     const ps = panes();
     if (look === "pair") {
       show("photo", ps[0]!, ps[0]!);
       show("art", ps[1]!, ps[1]!);
     } else {
-      show("art", ps[0]!, ps[0]!);
+      const cut = look === "wipe" ? ps[0]![2] * eye.split : 0;
+      show("art", ps[0]!, [cut, 0, ps[0]![2] - cut, ps[0]![3]]);
       if (look === "wipe") {
-        const cut = ps[0]![2] * v.split;
         show("photo", ps[0]!, [0, 0, cut, ps[0]![3]]);
         ctx.fillStyle = tones.accent;
         ctx.fillRect(cut * r - 1.5 * r, 0, 3 * r, h);
@@ -81,11 +88,22 @@ export function Compare({ art, count, tones, look }: Props) {
         ctx.fill();
       }
     }
-  }, [art, count, fine, fitK, glyphs, look, panes, sharp, tones]);
+    if (busy) again.current();
+  }, [art, fitK, look, panes, tones]);
 
   const ask = useCallback(() => {
     asked.current ||= requestAnimationFrame(paint);
   }, [paint]);
+  useEffect(() => {
+    const { asks } = shared.current;
+    again.current = ask;
+    asks.add(ask);
+    return () => void asks.delete(ask);
+  }, [ask]);
+  /** ขยับมุมมองแล้ว วาดใหม่ทุกภาพที่ดูพร้อมกัน */
+  const moved = useCallback(() => {
+    for (const f of shared.current.asks) f();
+  }, []);
 
   useEffect(() => {
     const c = document.createElement("canvas");
@@ -94,10 +112,13 @@ export function Compare({ art, count, tones, look }: Props) {
     const ctx = c.getContext("2d");
     const s = makeStamps(glyphs, k, tones.ink, fine);
     if (ctx) for (let i = 0; i < count; i++) stamp(ctx, s, art.raw, i);
-    base.current = c;
-    near.current = null;
+    base.current = new Mips(c);
   }, [art, count, glyphs, tones.ink, fine]);
-  useEffect(() => void (near.current = null), [sharp]);
+  useEffect(() => {
+    const { raw, sheet } = art;
+    tiles.current = new Tiles({ raw, count, sheet, glyphs, color: tones.ink, moulds: sharp ?? fine });
+    again.current();
+  }, [art, count, glyphs, tones.ink, sharp, fine]);
 
   useEffect(() => {
     ask();
@@ -115,19 +136,20 @@ export function Compare({ art, count, tones, look }: Props) {
   /** ขยายโดยให้จุดใต้เมาส์อยู่ที่เดิม */
   const zoom = useCallback(
     (by: number, px?: number, py?: number) => {
-      const v = view.current;
       const p = panes().find((b) => px === undefined || (px >= b[0] && px <= b[0] + b[2]));
-      const from = v.k || fitK();
-      const to = clamp(from * by, fitK() * 0.8, Math.max(16, fitK() * 8));
+      const { eye } = shared.current;
+      const fit = fitK();
+      const from = eye.z * fit;
+      const to = clamp(from * by, fit * 0.8, Math.max(16, fit * 8));
       if (p && px !== undefined && py !== undefined) {
         const [dx, dy] = [px - p[0] - p[2] / 2, py - p[1] - p[3] / 2];
-        v.x += dx / to - dx / from;
-        v.y += dy / to - dy / from;
+        eye.x += (dx / to - dx / from) / art.sheet.w;
+        eye.y += (dy / to - dy / from) / art.sheet.w;
       }
-      v.k = to;
-      ask();
+      eye.z = to / fit;
+      moved();
     },
-    [ask, fitK, panes],
+    [art, fitK, moved, panes],
   );
 
   useEffect(() => {
@@ -141,8 +163,8 @@ export function Compare({ art, count, tones, look }: Props) {
   }, [zoom]);
 
   const fit = () => {
-    Object.assign(view.current, { k: 0, x: 0, y: 0 });
-    ask();
+    Object.assign(shared.current.eye, { z: 1, x: 0, y: 0 });
+    moved();
   };
 
   return (
@@ -155,21 +177,21 @@ export function Compare({ art, count, tones, look }: Props) {
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           const x = e.nativeEvent.offsetX;
-          const line = look === "wipe" && Math.abs(x - e.currentTarget.clientWidth * view.current.split) < 18;
+          const line = look === "wipe" && Math.abs(x - e.currentTarget.clientWidth * shared.current.eye.split) < 18;
           grab.current = { x: e.clientX, y: e.clientY, line };
         }}
         onPointerMove={(e) => {
           const g = grab.current;
           if (!g) return;
-          const v = view.current;
-          const k = v.k || fitK();
-          if (g.line) v.split = clamp(v.split + (e.clientX - g.x) / e.currentTarget.clientWidth, 0.02, 0.98);
+          const { eye } = shared.current;
+          const wide = eye.z * fitK() * art.sheet.w;
+          if (g.line) eye.split = clamp(eye.split + (e.clientX - g.x) / e.currentTarget.clientWidth, 0.02, 0.98);
           else {
-            v.x += (e.clientX - g.x) / k;
-            v.y += (e.clientY - g.y) / k;
+            eye.x += (e.clientX - g.x) / wide;
+            eye.y += (e.clientY - g.y) / wide;
           }
           [g.x, g.y] = [e.clientX, e.clientY];
-          ask();
+          moved();
         }}
         onPointerUp={() => (grab.current = null)}
         onPointerCancel={() => (grab.current = null)}

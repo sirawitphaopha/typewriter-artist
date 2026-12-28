@@ -29,6 +29,20 @@ export function read<T>(key: string, other: T): T {
   }
 }
 
+/** ของที่เป็นความชอบ ล้างงานแล้วยังอยู่ */
+const TASTE = ["lang", "tones", "noise", "folds"].map((k) => NAME + k);
+/** ล้างทุกอย่างที่เป็นงาน คืนของเดิมไว้เผื่อเอากลับ */
+export function wipeKept(): Record<string, string> {
+  const old = Object.fromEntries(
+    Object.entries(localStorage).filter(([k]) => k.startsWith(NAME) && !TASTE.includes(k)),
+  ) as Record<string, string>;
+  for (const k of Object.keys(old)) localStorage.removeItem(k);
+  return old;
+}
+export function putBack(old: Record<string, string>) {
+  for (const [k, v] of Object.entries(old)) localStorage.setItem(k, v);
+}
+
 /** คืนว่าเก็บสำเร็จไหม */
 export function write(key: string, v: unknown): boolean {
   try {

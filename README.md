@@ -4,7 +4,7 @@
 
 **[Try it in your browser](https://sirawitphaopha.github.io/typewriter-artist/)**: drop in a photo and watch a 3D typewriter type it. Your photo stays on your computer.
 
-Made by **Sirawit Phaopha** | Version 0.2.0
+Made by **Sirawit Phaopha** | Version 0.2.1
 
 Give it one picture. It redraws that picture using nothing but typewriter characters, then a 3D typewriter types the whole thing in front of you, one strike at a time. There is no line-by-line ASCII grid here: each letter goes exactly where the picture needs it, upright, all the same size, and dark areas are built the way a typist builds them, by striking over the same spot again.
 
@@ -30,13 +30,15 @@ The lighthouse was drawn in code for this project, so no one else's picture is u
 - **Any paper.** A5, A4, A3, square, the shape of your photo, or your own size, with six letter sizes
 - **Four inks.** Typewriter ribbon, laser toner, pen, or flat digital
 - **A typewriter that works like one.** 2,730 parts modeled in Blender, with the typebars, carriage, ribbon and gears moving, and the sound to go with them
+- **Type on it yourself.** Press a key on your keyboard and the machine types it. Or work it with the mouse: left click a key for the lower character, right click for the upper one, pull the return lever, turn the knobs, slide the carriage. *How to use* in the app shows every part
 - **Export** as PNG, JPEG, WebP, SVG or HTML, up to 100 million pixels
 - **Close the page and come back later.** Your work is still there
+- **One button clears everything** so you can start on a new photo, and one more brings it back
 - The whole site is in English and Thai
 
 ### Type it yourself, on a real machine
 
-Choose *For a real typewriter* and the picture is planned using only positions a real typewriter can reach. You get a typing sheet that tells you what to type on every line, where to backspace, and which keys to hit lightly. Tick the lines off on screen, or print the sheet on A4.
+Press *Typing sheet* on any picture. If it uses letters or positions a real typewriter cannot manage, the app draws a version that can be typed and shows the two side by side, zooming together, so you see how much detail you give up before you choose. You then get a typing sheet that tells you what to type on every line, where to backspace, and which keys to hit lightly. Tick the lines off on screen, or print the sheet on A4.
 
 ![The typing sheet, listing what to type on each line](images/sheet.png)
 
@@ -137,7 +139,7 @@ Before building this, 23 similar projects were read one by one. No code was take
 
 | Project | By | Written in | The idea |
 | --- | --- | --- | --- |
-| [Platen](https://github.com/winchxyz/platen) | winch | JavaScript, three.js | How the typing sheet reads, ticking off lines, the estimate of hours, and ink that wears like a real ribbon |
+| [Platen](https://github.com/winchxyz/platen) | winch | JavaScript, three.js | How the typing sheet reads, ticking off lines, the estimate of hours, typing along with your keyboard, and ink that wears like a real ribbon |
 | [typewriter-art](https://github.com/juleskuehn/typewriter-art) | Jules Kuehn | Python, NumPy, Numba, OpenCV | Scoring likeness with SSIM, strike force that follows the picture, keeping one letter from taking over, and gray that keeps colors apart. Also typed a picture on a real Smith-Corona |
 | [kword](https://github.com/juleskuehn/kword) | Jules Kuehn | CoffeeScript, DocPad | Choosing how colors turn gray, and choosing which letters to use |
 | [primitive](https://github.com/fogleman/primitive) | Michael Fogleman | Go | Working out the best shade directly instead of trying them one by one |

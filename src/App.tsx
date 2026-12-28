@@ -3,6 +3,7 @@ import {
   CircleHelp,
   Columns2,
   Download,
+  Eraser,
   Eye,
   Image,
   Keyboard,
@@ -17,6 +18,7 @@ import {
   SquareSplitHorizontal,
   TriangleAlert,
   type LucideIcon,
+  Undo2,
   X,
 } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -24,16 +26,19 @@ import { FIRST_TONES, read, readable, type Tones, write } from "./lib/keep";
 import { LANGS, setLang, t, useLang, useTitle } from "./lib/lang";
 import { charOf, LETTERS } from "./lib/letters";
 import { LEVELS, likeAt } from "./lib/level";
-import { onMachine } from "./lib/paper";
+import { onMachine, sheetOf } from "./lib/paper";
 import { recipeOf } from "./lib/recipe";
+import { VERSION } from "./lib/version";
 import { type Noise, QUIET, tune } from "./scene/sound";
 import { Pick, Slide } from "./ui/bits";
 import { Compare, type Look } from "./ui/Compare";
 import { CropBox } from "./ui/CropBox";
 import { Export } from "./ui/Export";
 import { GuideView, type Progress, readProgress } from "./ui/GuideView";
+import { Making } from "./ui/Making";
 import { Panel } from "./ui/Panel";
 import { ToneBox } from "./ui/ToneBox";
+import { Typeable } from "./ui/Typeable";
 import { Typing } from "./ui/Typing";
 import { useStudio } from "./ui/useStudio";
 
@@ -83,6 +88,10 @@ export function App() {
 
   // ตัวเล็กจิ๋วหรือใหญ่มากไม่มีเครื่องจริง ดูเป็นภาพอย่างเดียว
   const flat = !!art && !onMachine(art.recipe.paper);
+  const own = useMemo(
+    () => sheetOf(onMachine(recipe.paper) ? recipe.paper : { ...recipe.paper, cpi: 10 }, photo?.bitmap),
+    [recipe.paper, photo],
+  );
   const view = flat && tab === "type" ? "art" : tab;
   /** ใบคำสั่งที่ทำค้างไว้ตั้งแต่เปิดเว็บครั้งก่อน */
   const [left, setLeft] = useState<Progress | null>(readProgress);
@@ -111,9 +120,14 @@ export function App() {
       }}
     >
       <aside className="flex h-full min-h-0 flex-col border-r border-line bg-panel min-[2000px]:[zoom:1.4]">
-        <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-2">
+        <div className="flex items-center justify-between gap-2 border-b border-line px-3 py-2">
           <div>
-            <h1 className="text-lg font-semibold">{t("วาดภาพด้วยพิมพ์ดีด")}</h1>
+            <div className="flex items-baseline gap-1.5 whitespace-nowrap">
+              <h1 className="text-lg font-semibold">{t("วาดภาพด้วยพิมพ์ดีด")}</h1>
+              <span className="text-[13px] text-soft tabular-nums" data-version>
+                {VERSION}
+              </span>
+            </div>
             <p className="text-[13px] text-soft">{t("พัฒนาโดย สิรวิชญ์ เผ่าผา")}</p>
           </div>
           <div role="group" aria-label={t("ภาษาของหน้าเว็บ")} className="flex items-center gap-1">
@@ -122,7 +136,7 @@ export function App() {
               <button
                 key={l.id}
                 type="button"
-                className="btn min-h-7 px-2 py-0 text-[13px]"
+                className="btn min-h-7 px-1.5 py-0 text-[13px]"
                 aria-pressed={speak === l.id}
                 onClick={() => setLang(l.id)}
               >
@@ -145,6 +159,11 @@ export function App() {
             pickFile={() => file.current?.click()}
             openCrop={() => setBox("crop")}
             openTone={() => setBox("tone")}
+            wipe={() => {
+              setLeft(null);
+              setTab("type");
+              void s.wipe();
+            }}
             reroll={(seed) => {
               const r = { ...recipe, seed };
               setRecipe(r);
@@ -225,8 +244,8 @@ export function App() {
             <button
               type="button"
               className="btn"
-              disabled={!art?.recipe.real}
-              title={art?.recipe.real ? undefined : t("เลือก พิมพ์ตามได้จริง ในหัวข้อวิธีวางตัวอักษร แล้ววาดก่อน")}
+              disabled={!art || !!busy}
+              title={!art ? t("วาดภาพก่อน") : busy ? t("รอวาดให้เสร็จก่อน") : undefined}
               onClick={() => setBox("guide")}
             >
               <ListChecks size={18} /> {t("ใบคำสั่งพิมพ์")}
@@ -251,6 +270,22 @@ export function App() {
               aria-label={t("ปิดข้อความนี้")}
               onClick={() => setError("")}
             >
+              <X size={16} />
+            </button>
+          </p>
+        )}
+        {s.bin && (
+          <p role="status" className="flex flex-wrap items-center gap-3 bg-tint px-4 py-2" data-bin>
+            <Eraser size={18} className="shrink-0" />
+            <span className="grow">{t("ล้างแล้ว รูป ภาพที่วาด ค่าที่ตั้ง และ seed ทั้งหมด เปิดรูปใหม่ได้เลย")}</span>
+            <button
+              type="button"
+              className="btn min-h-8 py-0"
+              onClick={() => void s.bin?.().then(() => setLeft(readProgress()))}
+            >
+              <Undo2 size={17} /> {t("เอากลับคืน")}
+            </button>
+            <button type="button" className="btn min-h-8 px-2 py-0" aria-label={t("ซ่อนไว้ก่อน")} onClick={s.forget}>
               <X size={16} />
             </button>
           </p>
@@ -285,10 +320,12 @@ export function App() {
             </button>
           </p>
         )}
-        <div className="min-h-0 flex-1">
+        <div className="relative min-h-0 flex-1">
+          {busy && photo && <Making {...{ photo, recipe, tones }} count={busy.count} />}
           {glyphs && !flat && (
             <Typing
-              {...{ art, count, blank, tones, noise, setNoise }}
+              key={s.epoch}
+              {...{ art, count, blank, own, tones, noise, setNoise }}
               glyphs={art?.glyphs ?? glyphs}
               hidden={view !== "type"}
             />
@@ -345,7 +382,10 @@ export function App() {
           }}
         />
       )}
-      {box === "guide" && art && (
+      {box === "guide" && art && !art.recipe.real && (
+        <Typeable {...{ art, count, tones }} countOf={s.countOf} onClose={() => setBox("")} onUse={s.adopt} />
+      )}
+      {box === "guide" && art?.recipe.real && (
         <GuideView
           {...{ art, count, tones }}
           onTick={s.keepGuide}

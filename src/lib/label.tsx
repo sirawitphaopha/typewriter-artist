@@ -1,4 +1,5 @@
 // ป้ายข้อมูลที่ติดไปกับไฟล์ส่งออก วันที่ seed และค่าที่ใช้วาด เก็บแบบมาตรฐาน XMP โปรแกรมดูรูปเปิดอ่านได้
+import { VERSION } from "./version";
 
 export type Label = {
   title: string;
@@ -9,7 +10,7 @@ export type Label = {
   /** สูตรทั้งชุด โปรแกรมอ่าน */
   recipe: string;
 };
-const TOOL = "Typewriter Art 0.2.0";
+const TOOL = `Typewriter Art ${VERSION}`;
 const esc = (s: string) =>
   s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 const two = (n: number) => String(n).padStart(2, "0");

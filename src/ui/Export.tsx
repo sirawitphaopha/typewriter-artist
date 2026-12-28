@@ -1,5 +1,5 @@
 // หน้าส่งออก ห้าชนิด รูปภาพละเอียดได้ถึง 100 ล้านพิกเซล
-import { Check, Download, FileCode, FileImage, LoaderCircle, PenTool, TriangleAlert } from "lucide-react";
+import { Check, Download, FileCode, FileImage, LoaderCircle, Minus, PenTool, TriangleAlert } from "lucide-react";
 import { useState } from "react";
 import { engine } from "../engine/client";
 import latinUrl from "../fonts/CourierPrime.ttf?url";
@@ -25,13 +25,60 @@ const KINDS = [
 ] as const;
 type Kind = (typeof KINDS)[number]["id"];
 const MOST = 100; // ล้านพิกเซล
-const NOTES: Record<Kind, string> = {
-  png: "ภาพคมที่สุด ไม่เสียรายละเอียด",
-  jpeg: "ไฟล์เล็ก เปิดได้ทุกที่ ทำพื้นหลังโล่งไม่ได้",
-  webp: "ไฟล์เล็กกว่า JPEG และทำพื้นหลังโล่งได้",
-  svg: "เก็บเส้นตัวอักษรจริง ขยายแค่ไหนก็ไม่แตก ได้สีหมึกกับน้ำหนักมือ แต่ไม่มีเนื้อหมึก",
-  html: "หน้าเว็บที่เป็นข้อความจริง ลากคลุมตัวอักษรได้ ได้สีหมึกกับน้ำหนักมือ แต่ไม่มีเนื้อหมึก",
+/** ข้อดีกับข้อเสียของแต่ละชนิด ขนาดไฟล์วัดจากภาพ 109,630 ครั้ง 16 ล้านพิกเซล PNG 26 · JPEG 7.2 · WebP 6.3 · SVG 5.3 · HTML 7.6 MB */
+const NOTES: Record<Kind, { good: string[]; bad: string[] }> = {
+  png: {
+    good: ["คมที่สุด ไม่เสียรายละเอียด", "ทำพื้นหลังโล่งได้", "เห็นเนื้อหมึกครบ"],
+    bad: ["ไฟล์ใหญ่สุด ราว 4 เท่าของ JPEG", "ขยายเกินความละเอียดที่เลือกแล้วแตก"],
+  },
+  jpeg: {
+    good: ["เปิดได้ทุกเครื่อง ทุกโปรแกรม", "ไฟล์เล็กกว่า PNG มาก", "เห็นเนื้อหมึกครบ"],
+    bad: ["ทำพื้นหลังโล่งไม่ได้", "บีบอัดแล้วรอบตัวอักษรมีรอยจาง ๆ"],
+  },
+  webp: {
+    good: ["ไฟล์รูปที่เล็กที่สุด", "ทำพื้นหลังโล่งได้", "เห็นเนื้อหมึกครบ"],
+    bad: ["โปรแกรมเก่าบางตัวเปิดไม่ได้", "ด้านยาวได้ไม่เกิน 16,383 พิกเซล"],
+  },
+  svg: {
+    good: ["ขยายแค่ไหนก็คม", "แก้ต่อในโปรแกรมวาดเส้นได้", "ทำพื้นหลังโล่งได้"],
+    bad: ["ไม่มีเนื้อหมึก ได้แค่สีกับน้ำหนักมือ", "ตัวอักษรหลักแสนตัวแล้วเปิดช้า"],
+  },
+  html: {
+    good: ["ลากคลุมและคัดลอกตัวอักษรได้", "เปิดในเบราว์เซอร์ได้เลย ฟอนต์อยู่ในไฟล์", "ทำพื้นหลังโล่งได้"],
+    bad: ["ไม่มีเนื้อหมึก ได้แค่สีกับน้ำหนักมือ", "ใช้เป็นรูปไม่ได้ ต้องเปิดด้วยเบราว์เซอร์"],
+  },
 };
+const POINTS = [
+  { id: "good", name: "ข้อดี", icon: Check, color: "text-green-700" },
+  { id: "bad", name: "ข้อเสีย", icon: Minus, color: "text-red-700" },
+] as const;
+/** ทุกชนิดซ้อนอยู่ที่เดียวกัน เห็นเฉพาะชนิดที่เลือก หน้าต่างจึงสูงเท่าเดิมไม่ว่าเลือกอะไร */
+function Notes({ kind }: { kind: Kind }) {
+  return (
+    <div className="grid" data-notes>
+      {KINDS.map((k) => (
+        <div
+          key={k.id}
+          aria-hidden={k.id !== kind}
+          className={`col-start-1 row-start-1 grid grid-cols-2 gap-4 rounded-lg border border-line px-4 py-3 ${k.id === kind ? "" : "invisible"}`}
+        >
+          {POINTS.map((p) => (
+            <div key={p.id}>
+              <p className={`font-semibold ${p.color}`}>{t(p.name)}</p>
+              <ul className="mt-1 space-y-1">
+                {NOTES[k.id][p.id].map((s) => (
+                  <li key={s} className="flex gap-1.5">
+                    <p.icon size={16} className={`mt-1 shrink-0 ${p.color}`} /> <span>{t(s)}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
 
 async function inline(url: string) {
   const blob = await (await fetch(url)).blob();
@@ -50,12 +97,12 @@ const sayDate = (d: Date) =>
   d.toLocaleString(lang() === "th" ? "th-TH" : "en-GB", { dateStyle: "long", timeStyle: "short" });
 
 /** ข้อมูลที่ติดไปกับไฟล์ พอให้วาดซ้ำได้ภาพเดิม */
-function labelOf(art: Art, count: number, tones: Tones): Label {
+function labelOf(art: Art, count: number, tones: Tones): Label & { items: string[] } {
   const { recipe: r, sheet, photo } = art;
   const [w, h] = sheet.mm.map((v) => Math.round(v));
   const paint = r.tone.paint ? t("ระบายโทนเอง") : "";
   const date = new Date();
-  const text = [
+  const items = [
     `${t("รูป")} ${photo.name}`,
     `seed ${r.seed}`,
     `${t("วันที่")} ${sayDate(date)}`,
@@ -65,11 +112,10 @@ function labelOf(art: Art, count: number, tones: Tones): Label {
     t("เหมือน {n}%", { n: Math.round(likeAt(art.curve, count) * 100) }),
     t(`หมึก${INK_KINDS.find((k) => k.id === tones.kind)!.name}`),
     paint,
-  ]
-    .filter(Boolean)
-    .join("\u2003");
+  ].filter(Boolean);
+  const text = items.join("\u2003");
   const recipe = JSON.stringify({ ...r, tone: { ...r.tone, paint: !!r.tone.paint }, count });
-  return { title: `${photo.name} seed ${r.seed}`, text, date, seed: r.seed, recipe };
+  return { title: `${photo.name} seed ${r.seed}`, items, text, date, seed: r.seed, recipe };
 }
 
 type State = { at: "idle" } | { at: "busy"; done: number } | { at: "ok"; text: string } | { at: "bad"; text: string };
@@ -130,40 +176,42 @@ export function Export({ art, count, tones, onClose }: Props) {
     <Sheet title={t("ส่งออกภาพ")} onClose={onClose}>
       <div className="space-y-4 overflow-y-auto p-5">
         <Pick label={t("ชนิดไฟล์")} value={kind} items={KINDS} onChange={change(setKind)} />
-        <p className="text-soft">{t(NOTES[kind])}</p>
-        {!flat && (
-          <div>
-            <Slide
-              name={t("ความละเอียด")}
-              value={mega}
-              show={t("{n} ล้านพิกเซล", { n: mega })}
-              min={1}
-              max={MOST}
-              step={1}
-              onChange={change(setMega)}
-            />
-            <div className="mt-1 grid grid-cols-4 gap-1.5">
-              {[8, 16, 50, MOST].map((m) => (
-                <button
-                  key={m}
-                  type="button"
-                  className="btn"
-                  aria-pressed={mega === m}
-                  onClick={() => change(setMega)(m)}
-                >
-                  {m === MOST ? t("สูงสุด 100") : m}
-                </button>
-              ))}
-            </div>
-            <p className="mt-2 text-soft tabular-nums">
-              {t("{w} × {h} พิกเซล ตัวอักษรหนึ่งตัวกว้าง {n} พิกเซล", {
-                w: pw.toLocaleString(),
-                h: ph.toLocaleString(),
-                n: Math.round((CELL * pw) / w),
-              })}
-            </p>
+        <Notes kind={kind} />
+        <div>
+          <Slide
+            name={t("ความละเอียด")}
+            value={mega}
+            show={flat ? t("คมทุกขนาด ไม่ต้องเลือก") : t("{n} ล้านพิกเซล", { n: mega })}
+            min={1}
+            max={MOST}
+            step={1}
+            disabled={flat}
+            onChange={change(setMega)}
+          />
+          <div className="mt-1 grid grid-cols-4 gap-1.5">
+            {[8, 16, 50, MOST].map((m) => (
+              <button
+                key={m}
+                type="button"
+                className="btn"
+                aria-pressed={!flat && mega === m}
+                disabled={flat}
+                onClick={() => change(setMega)(m)}
+              >
+                {m === MOST ? t("สูงสุด 100") : m}
+              </button>
+            ))}
           </div>
-        )}
+          <p className="mt-2 text-soft tabular-nums">
+            {flat
+              ? t("เก็บเป็นตัวอักษร ไม่ใช่พิกเซล")
+              : t("{w} × {h} พิกเซล ตัวอักษรหนึ่งตัวกว้าง {n} พิกเซล", {
+                  w: pw.toLocaleString(),
+                  h: ph.toLocaleString(),
+                  n: Math.round((CELL * pw) / w),
+                })}
+          </p>
+        </div>
         <label className={`flex items-center gap-2.5 ${kind === "jpeg" ? "text-soft" : "cursor-pointer"}`}>
           <input
             type="checkbox"
@@ -183,9 +231,16 @@ export function Export({ art, count, tones, onClose }: Props) {
           />
           {t("พิมพ์ข้อมูลไว้ใต้ภาพด้วย")}
         </label>
-        <p className="text-soft" data-label>
-          {t("ทุกไฟล์มีข้อมูลนี้ติดไปให้")} {labelOf(art, count, tones).text}
-        </p>
+        <div className="text-soft" data-label>
+          <p>{t("ทุกไฟล์มีข้อมูลนี้ติดไปให้")}</p>
+          <ul className="mt-1 grid list-disc grid-cols-2 gap-x-6 pl-5">
+            {labelOf(art, count, tones).items.map((s) => (
+              <li key={s} className="break-words first:col-span-2">
+                {s}
+              </li>
+            ))}
+          </ul>
+        </div>
         <button type="button" className="btn-main w-full" disabled={s.at === "busy"} onClick={go}>
           {s.at === "busy" ? <LoaderCircle size={18} className="animate-spin" /> : <Download size={18} />}
           {s.at !== "busy"
@@ -194,16 +249,18 @@ export function Export({ art, count, tones, onClose }: Props) {
               ? t("กำลังพิมพ์ลงไฟล์ {n}%", { n: Math.round(s.done * 100) })
               : t("กำลังบีบอัดไฟล์…")}
         </button>
-        {s.at === "ok" && (
-          <p role="status" className="flex items-center gap-2 text-green-700">
-            <Check size={18} /> {s.text}
-          </p>
-        )}
-        {s.at === "bad" && (
-          <p role="alert" className="flex items-start gap-2 text-red-700">
-            <TriangleAlert size={18} className="mt-1 shrink-0" /> {s.text}
-          </p>
-        )}
+        <div className="min-h-7">
+          {s.at === "ok" && (
+            <p role="status" className="flex items-center gap-2 text-green-700">
+              <Check size={18} /> {s.text}
+            </p>
+          )}
+          {s.at === "bad" && (
+            <p role="alert" className="flex items-start gap-2 text-red-700">
+              <TriangleAlert size={18} className="mt-1 shrink-0" /> {s.text}
+            </p>
+          )}
+        </div>
       </div>
     </Sheet>
   );

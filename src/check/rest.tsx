@@ -1,13 +1,9 @@
 // กวาดปุ่มกับแถบที่ข้ออื่นไม่ได้แตะ ทุกแถบต้องขยับแล้วตัวเลขเปลี่ยน ทุกตัวเลือกกดแล้วต้องติด
 import type { Machine } from "../scene/machine";
-import { close, fresh, open, picks, type Test } from "./steps";
+import { close, fresh, open, openAll, picks, type Test } from "./steps";
 import { all, button, dialog, must, press, slide, stage, strikes, until, wait } from "./tools";
 
 const shown = (e: Element) => !e.closest("[hidden]");
-const openAll = async () => {
-  for (const b of all<HTMLButtonElement>("aside section > button[aria-expanded=false]")) b.click();
-  await wait(80);
-};
 /** ลากจริงด้วยเมาส์จำลอง */
 function drag(el: HTMLElement, dx: number, dy: number, from = 0.5) {
   const b = el.getBoundingClientRect();

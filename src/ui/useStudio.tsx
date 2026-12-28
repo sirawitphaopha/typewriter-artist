@@ -1,14 +1,14 @@
 // งานที่กำลังทำ รูป สูตรที่ใช้วาด ภาพที่ได้ และ seed ที่เก็บไว้
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { Glyphs } from "../lib/ink";
-import { addSeed, newSeed, read, readSeeds, type Seed, write } from "../lib/keep";
+import { addSeed, newSeed, putBack, read, readSeeds, type Seed, wipeKept, write } from "../lib/keep";
 import { t } from "../lib/lang";
 import { countFor, type LevelId } from "../lib/level";
 import { place, sheetOf } from "../lib/paper";
 import { hasThai, idOf, type Recipe, recipeOf, same, START } from "../lib/recipe";
-import { guidedWork, keepGuided, keepWork, lastWork, type Work } from "../lib/vault";
+import { dropWorks, guidedWork, keepGuided, keepWork, lastWork, type Work } from "../lib/vault";
 import { loadGlyphs } from "./glyphs";
-import { openPhoto, type Photo, thumbOf, useArt } from "./useArt";
+import { type Art, openPhoto, type Photo, thumbOf, useArt } from "./useArt";
 
 export function useStudio() {
   const [glyphs, setGlyphs] = useState<Glyphs | null>(null);
@@ -25,7 +25,11 @@ export function useStudio() {
   }, []);
   /** ว่างระหว่างเปิดงานค้างจากครั้งก่อน */
   const [ready, setReady] = useState(false);
-  const { art, setArt, busy, error, setError, draw } = useArt();
+  const { art, setArt, busy, error, setError, draw, stop } = useArt();
+  /** ของที่เพิ่งล้างไป เอากลับได้จนกว่าจะเปิดรูปใหม่ */
+  const [bin, setBin] = useState<(() => Promise<void>) | null>(null);
+  /** ล้างหรือเอากลับไปแล้วกี่ครั้ง หน้าเครื่องพิมพ์ดีดเริ่มใหม่ทุกครั้งที่เปลี่ยน */
+  const [epoch, setEpoch] = useState(0);
 
   useEffect(() => {
     loadGlyphs(false).then(setGlyphs, (e: Error) => setError(`${t("เปิดตัววาดไม่ได้")} ${t(e.message)}`));
@@ -63,10 +67,10 @@ export function useStudio() {
       .finally(() => setReady(true));
   }, [show]);
 
-  const run = useCallback(
-    async (ph: Photo, r: Recipe) => {
-      const done = await draw(ph, r);
-      if (!done) return;
+  /** เก็บภาพที่วาดเสร็จไว้เปิดต่อครั้งหน้า และใส่ในรายการ seed */
+  const settle = useCallback(
+    (done: Art) => {
+      const { photo: ph, recipe: r } = done;
       keepWork({ file: ph.file, recipe: r, raw: done.raw, curve: done.curve }).catch(() =>
         setError("เบราว์เซอร์เก็บงานนี้ไว้เปิดต่อครั้งหน้าไม่ได้ ถ้าปิดหน้านี้ต้องเปิดรูปแล้ววาดใหม่"),
       );
@@ -87,7 +91,23 @@ export function useStudio() {
         return next;
       });
     },
-    [draw, setError],
+    [setError],
+  );
+  const run = useCallback(
+    async (ph: Photo, r: Recipe) => {
+      const done = await draw(ph, r);
+      if (done) settle(done);
+    },
+    [draw, settle],
+  );
+  /** ใช้ภาพที่วาดไว้แล้วจากที่อื่นแทนภาพปัจจุบัน */
+  const adopt = useCallback(
+    (done: Art) => {
+      setArt(done);
+      setRecipe(done.recipe);
+      settle(done);
+    },
+    [setArt, settle],
   );
 
   /** เปิดรูปใหม่ คืนว่าเปิดได้ไหม */
@@ -96,6 +116,7 @@ export function useStudio() {
       try {
         const next = await openPhoto(f);
         touched.current = true;
+        setBin(null);
         setPhoto((old) => {
           if (old) setTimeout(() => URL.revokeObjectURL(old.url), 1000);
           return next;
@@ -114,6 +135,41 @@ export function useStudio() {
     },
     [setError],
   );
+
+  /** ล้างทั้งหมด รูป ภาพที่วาด ค่าที่ตั้ง seed แผ่นที่พิมพ์เอง และใบคำสั่งที่ค้าง สีกับภาษายังอยู่ */
+  const wipe = useCallback(async () => {
+    touched.current = true;
+    stop();
+    const old = { photo, recipe, seeds, now, level, share, art };
+    const [work, guided] = await Promise.all([lastWork(), guidedWork()]).catch(() => [undefined, undefined]);
+    const kept = wipeKept();
+    await dropWorks().catch(() => undefined); // ที่เก็บเปิดไม่ได้ ก็ไม่มีอะไรให้ลบ
+    setPhoto(null);
+    setArt(null);
+    setRecipe({ ...START, seed: newSeed() });
+    setSeeds([]);
+    setNow("");
+    setLevel("near");
+    setShareNow(null);
+    setError("");
+    setEpoch((n) => n + 1);
+    const back = async () => {
+      putBack(kept);
+      if (work) await keepWork(work).catch(() => undefined);
+      if (guided) await keepGuided(guided).catch(() => undefined);
+      setPhoto(old.photo);
+      setArt(old.art);
+      setRecipe(old.recipe);
+      setSeeds(old.seeds);
+      setNow(old.now);
+      setLevel(old.level);
+      setShareNow(old.share);
+      setBin(null);
+      setEpoch((n) => n + 1);
+    };
+    setBin(() => back);
+  }, [photo, recipe, seeds, now, level, share, art, stop, setArt, setError]);
+  const forget = useCallback(() => setBin(null), []);
 
   const drop = useCallback((id: string) => {
     setSeeds((old) => {
@@ -153,7 +209,9 @@ export function useStudio() {
     return true;
   }, [show, pickLevel, setShare, setError]);
 
-  const count = !art ? 0 : share === null ? countFor(art.curve, level) : Math.max(1, Math.round(art.count * share));
+  /** ภาพนี้พิมพ์กี่ครั้งตามความเหมือนที่เลือก */
+  const countOf = (a: Art) => (share === null ? countFor(a.curve, level) : Math.max(1, Math.round(a.count * share)));
+  const count = art ? countOf(art) : 0;
   const stale = !!photo && !!art && (art.photo !== photo || !same(art.recipe, recipe));
   const blank = useMemo(() => sheetOf(recipe.paper, photo?.bitmap), [recipe.paper, photo]);
   return {
@@ -174,8 +232,14 @@ export function useStudio() {
     error,
     setError,
     run,
+    adopt,
+    countOf,
     open,
     drop,
+    wipe,
+    bin,
+    forget,
+    epoch,
     count,
     stale,
     blank,

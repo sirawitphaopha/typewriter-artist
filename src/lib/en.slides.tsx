@@ -260,4 +260,10 @@ export const SLIDES: Record<string, string> = {
   "สีน้ำเงินสว่างขึ้น 100%": "Blues 100% lighter",
   ก่อนระบาย: "Before painting",
   ลากแปรงให้สว่างขึ้น: "Lightening with the brush",
+  พิมพ์เองด้วยแป้นหรือเมาส์: "Type it yourself, with keys or mouse",
+  "เคาะแป้นคอมพิวเตอร์ตัวไหน เครื่องพิมพ์ตัวนั้นทันที หรือกดแป้นบนเครื่องด้วยเมาส์ คลิกซ้ายได้ตัวล่าง คลิกขวาได้ตัวบน":
+    "Press a key on your keyboard and the machine types it. Or press its keys with the mouse: left click for the lower character, right click for the upper one",
+  "โยกคันปัดแคร่ หมุนลูกบิด ลากแคร่ และกดจุดบนกระดาษได้ เงื่อนไข ลบไม่ได้ สุดขอบแล้วแป้นล็อกจนกว่าจะขึ้นบรรทัดใหม่":
+    "Pull the return lever, turn the knobs, slide the carriage or click a spot on the paper. It cannot erase, and the keys lock at the margin until you start a new line",
+  "กดแป้นคอมพิวเตอร์ เครื่องพิมพ์ตาม": "Your keyboard, its keys",
 };

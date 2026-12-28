@@ -63,6 +63,8 @@ export const newline = (cols: number, lines: number, ring: boolean) =>
     if (ring) a.bell();
     a.carriageReturn({ cols: Math.round(cols), lines: Math.max(1, Math.round(lines)), at: ring ? 0.22 : 0 });
   });
+/** แคร่ยกขึ้นหรือตกกลับ */
+export const shift = (on: boolean) => play((a) => a.shift(on, { intensity: 0.8 }));
 /** ถอยหลังหนึ่งช่องเพื่อพิมพ์ทับ */
 export const backspace = () => play((a) => a.backspace());
 /** หมุนลูกบิดเลื่อนกระดาษทีละนิด */

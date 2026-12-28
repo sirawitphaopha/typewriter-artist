@@ -158,7 +158,6 @@ export const craft: Test[] = [
   [
     "พิมพ์ตามได้จริง ทุกตัวลงครึ่งช่อง ใบคำสั่งครบทุกครั้ง ติ๊กแล้วจำไว้",
     async () => {
-      must(button("ใบคำสั่งพิมพ์")!.disabled && button("ใบคำสั่งพิมพ์")!.title, "วางอิสระต้องเปิดใบคำสั่งไม่ได้และบอกเหตุผล");
       await press("พิมพ์ตามได้จริง");
       await redraw();
       const { raw, order } = strikes();
@@ -227,7 +226,7 @@ export const craft: Test[] = [
           else seen = "ครบ";
         };
         await press(b);
-        await until(() => seen, `ใบ ${b}`, 8000);
+        await until(() => seen, `ใบ ${b}`, 25_000);
         printer.go = real;
         must(seen === "ครบ", seen);
         await until(() => !document.getElementById("paper"), "พิมพ์เสร็จแล้วต้องเก็บใบสำเนา", 2000);

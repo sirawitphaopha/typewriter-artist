@@ -1,20 +1,20 @@
 // ตรวจภาษาอังกฤษ เปิดทุกหน้าทุกหน้าต่างแล้วต้องไม่มีภาษาไทยค้าง และไม่มีข้อความล้นปุ่ม
 import { EN } from "../lib/en";
 import { fresh, type Test } from "./steps";
-import { all, button, dialog, must, press, until, wait } from "./tools";
+import { all, drawn, button, dialog, must, press, until, wait } from "./tools";
 
 const THAI = /[\u0e00-\u0e7f]/;
 /** ข้อความไทยที่ยังเห็นหรืออ่านได้บนหน้านี้ ไม่นับแป้นตัวอักษรไทยกับปุ่มเลือกภาษา */
-function left(root: Document = document) {
+function left(root: Document = document, part: Element = root.body) {
   const out = new Set<string>();
   const skip = (e: Element | null) =>
     !e || !!e.closest(".key, script, style, [data-keep]") || e.textContent?.trim() === "ไทย";
-  const walk = root.createTreeWalker(root.body, NodeFilter.SHOW_TEXT);
+  const walk = root.createTreeWalker(part, NodeFilter.SHOW_TEXT);
   while (walk.nextNode()) {
     const s = walk.currentNode.textContent ?? "";
     if (THAI.test(s) && !skip(walk.currentNode.parentElement)) out.add(s.trim());
   }
-  for (const e of root.querySelectorAll("[title], [aria-label], [alt], [data-l]"))
+  for (const e of part.querySelectorAll("[title], [aria-label], [alt], [data-l]"))
     for (const a of ["title", "aria-label", "alt", "data-l"]) {
       const s = e.getAttribute(a) ?? "";
       if (THAI.test(s) && !skip(e)) out.add(`${a}: ${s}`);
@@ -22,8 +22,8 @@ function left(root: Document = document) {
   if (THAI.test(root.title)) out.add(`ชื่อแท็บ ${root.title}`);
   return [...out];
 }
-const none = (where: string, root?: Document) => {
-  const got = left(root);
+export const none = (where: string, root?: Document, part?: Element) => {
+  const got = left(root, part);
   must(got.length === 0, `${where} ยังมีภาษาไทย ${got.slice(0, 6).join(" · ")}`);
 };
 /** ปุ่มที่ข้อความยาวเกินตัวปุ่ม */
@@ -48,7 +48,7 @@ export const words: Test[] = [
       }
       await press("พิมพ์ตามได้จริง");
       await press("วาดใหม่ตามค่าที่ปรับ");
-      await until(() => !button("ใบคำสั่งพิมพ์")!.disabled, "วาดเสร็จ", 20_000);
+      await drawn();
       await press("English");
       must(document.documentElement.lang === "en", "ภาษาของเอกสารต้องเป็นอังกฤษ");
       for (const f of all<HTMLButtonElement>("aside section > button[aria-expanded=false]")) f.click();
@@ -65,6 +65,7 @@ export const words: Test[] = [
         ["Adjust colors and light", ["Lighten", "Brush off"]],
         ["Export", ["JPEG", "SVG", "HTML", "WebP", "PNG"]],
         ["Typing sheet", []],
+        ["How to use", []],
       ] as const) {
         await press(open);
         await until(dialog, open, 4000);
@@ -82,6 +83,12 @@ export const words: Test[] = [
         );
         await press("Close", dialog()!);
       }
+      await press("Type it yourself");
+      await until(() => button("Stop typing"), "Stop typing", 8000);
+      none("Type it yourself");
+      must(spilled().length === 0, "แถบพิมพ์เอง ข้อความล้นปุ่ม");
+      await press("Stop typing");
+      await wait(1500);
       for (const tab of ["Typed picture", "Side by side", "Wipe", "Typewriter"]) {
         await press(tab);
         none(tab);

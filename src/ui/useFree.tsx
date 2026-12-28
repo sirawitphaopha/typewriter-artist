@@ -1,0 +1,126 @@
+// โหมดพิมพ์เอง แผ่นที่พิมพ์ค้างไว้ และแป้นคอมพิวเตอร์ที่กดแล้วเครื่องพิมพ์ตาม
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Desk, type Page } from "../lib/desk";
+import type { Glyphs } from "../lib/ink";
+import { read, write } from "../lib/keep";
+import { glyphOf } from "../lib/letters";
+import type { Sheet } from "../lib/paper";
+import type { Act } from "../scene/hands";
+import type { Move } from "../scene/pick";
+import type { Stage } from "../scene/stage";
+import { loadGlyphs } from "./glyphs";
+
+export type Free = { desk: Desk; glyphs: Glyphs };
+/** คืนว่าเบราว์เซอร์เก็บได้ไหม */
+export const keepPage = (f: Free) => write("desk", f.desk.page);
+/** สั่งเครื่องทันทีที่พร้อม ใช้ตอนเคาะตัวแรกซึ่งเป็นตัวที่เปิดโหมดนี้ */
+type First = { act: Act } | { move: Move };
+
+const PLAIN: Record<string, Act> = {
+  " ": { do: "space" },
+  Enter: { do: "enter" },
+  Backspace: { do: "back" },
+  Tab: { do: "tab" },
+  CapsLock: { do: "lock" },
+  ArrowLeft: { do: "nudge", dx: -1, dy: 0 },
+  ArrowRight: { do: "nudge", dx: 1, dy: 0 },
+  ArrowUp: { do: "nudge", dx: 0, dy: -1 },
+  ArrowDown: { do: "nudge", dx: 0, dy: 1 },
+};
+/** กดค้างแล้วทำซ้ำได้ ตัวอักษรไม่ซ้ำ เพราะพิมพ์ดีดกดค้างก็ได้ตัวเดียว */
+const REPEATS = new Set([" ", "Backspace", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
+
+export function useFree(stage: { current: Stage | null }, able: boolean, sheet: Sheet, fail: (e: string) => void) {
+  const [free, setFree] = useState<Free | null>(null);
+  const first = useRef<First | null>(null);
+  const kept = useRef<Free | null>(null);
+  const opening = useRef(false);
+
+  const open = useCallback(
+    async (then?: First) => {
+      if (!able || opening.current) return;
+      opening.current = true;
+      try {
+        const glyphs = await loadGlyphs(true);
+        first.current = then ?? null;
+        const old = read<Page | null>("desk", null);
+        kept.current ??= { glyphs, desk: old ? Desk.open(old, glyphs.tileH) : new Desk(sheet, glyphs.tileH) };
+        setFree(kept.current);
+      } catch (e) {
+        fail(e instanceof Error ? e.message : String(e));
+      } finally {
+        opening.current = false;
+      }
+    },
+    [able, sheet, fail],
+  );
+  const close = useCallback(() => setFree(null), []);
+  /** ทิ้งแผ่นเดิม ใส่แผ่นใหม่ขนาดตามที่ตั้งไว้ */
+  const renew = useCallback(() => {
+    if (!kept.current) return;
+    const desk = new Desk(sheet, kept.current.glyphs.tileH);
+    desk.gap = kept.current.desk.gap;
+    kept.current = { ...kept.current, desk };
+    write("desk", desk.page);
+    setFree(kept.current);
+  }, [sheet]);
+
+  useEffect(() => {
+    if (!able) return;
+    const typing = (e: KeyboardEvent) => {
+      const t = e.target instanceof Element ? e.target : document.body;
+      return !e.ctrlKey && !e.metaKey && !e.altKey && !e.isComposing && !t.closest("input, select, textarea, dialog");
+    };
+    const down = (e: KeyboardEvent) => {
+      if (!typing(e) || document.querySelector("dialog[open]")) return;
+      const letter = glyphOf(e.key) >= 0;
+      if (!free) {
+        // เคาะตัวอักษรเมื่อไหร่ก็เริ่มพิมพ์เองได้เลย
+        if (letter && !e.repeat) void open({ act: { do: "type", c: e.key } });
+        return;
+      }
+      const s = stage.current;
+      if (!s) return;
+      if (e.key === "Escape") return close();
+      if (e.key === "Shift") return s.act({ do: "shift", on: true });
+      const act = letter ? ({ do: "type", c: e.key, held: true } as const) : PLAIN[e.key];
+      if (!act) return;
+      e.preventDefault();
+      // ปุ่มที่เพิ่งกดด้วยเมาส์ยังถือโฟกัสอยู่ เว้นวรรคจะไปกดปุ่มนั้นซ้ำ
+      if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+      if (!e.repeat || REPEATS.has(e.key)) s.act(act);
+    };
+    const up = (e: KeyboardEvent) => {
+      if (e.key === "Shift") stage.current?.act({ do: "shift", on: false });
+      // ยกแคร่ก่อนยกนิ้วแล้วชื่อตัวอักษรเปลี่ยน ปล่อยทุกแป้นเลยไม่มีแป้นค้าง
+      stage.current?.act({ do: "lift" });
+    };
+    const off = () => {
+      stage.current?.act({ do: "shift", on: false });
+      stage.current?.act({ do: "lift" });
+    };
+    addEventListener("keydown", down);
+    addEventListener("keyup", up);
+    addEventListener("blur", off);
+    return () => {
+      removeEventListener("keydown", down);
+      removeEventListener("keyup", up);
+      removeEventListener("blur", off);
+    };
+  }, [able, free, open, close, stage]);
+
+  /** เวทีพร้อมแล้ว ใส่กระดาษแล้วทำสิ่งที่ค้างไว้ */
+  const sit = useCallback((s: Stage, f: Free) => {
+    s.sit(f.desk);
+    const todo = first.current;
+    first.current = null;
+    if (!todo) return;
+    if ("act" in todo) s.act(todo.act);
+    else {
+      s.hands?.mouse(todo.move);
+      s.act({ do: "lift" });
+    }
+  }, []);
+
+  return { free, open, close, renew, sit };
+}

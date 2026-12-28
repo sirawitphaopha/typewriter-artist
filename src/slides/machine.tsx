@@ -3,7 +3,10 @@ import { t as tr } from "../lib/lang";
 import { engine } from "../engine/client";
 import { FINE, type Glyphs, INK_COLORS, INK_KINDS, makeStamps, stamp, write } from "../lib/ink";
 import { CELL } from "../lib/paper";
-import { loadModel } from "../scene/model";
+import { Desk } from "../lib/desk";
+import { alone } from "../lib/letters";
+import type { Act } from "../scene/hands";
+import { loadModel, type Model } from "../scene/model";
 import { Stage } from "../scene/stage";
 import { cast } from "../ui/useMoulds";
 import {
@@ -121,21 +124,26 @@ async function variantFilm(): Promise<Made> {
   };
 }
 
-/** เครื่องจริงจาก Blender พิมพ์ช้า ๆ ให้เห็นกลไก */
-async function gearFilm(shot: "gear" | "near", words: string): Promise<Made> {
-  const [{ glyphs }, model, d] = await Promise.all([tools(), loadModel(), draw()]);
+/** เวทีที่ไม่เห็นบนจอ ไว้ลอกภาพมาลงสไลด์ */
+function backstage(model: Model, glyphs: Glyphs) {
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:-3000px;top:0;width:1040px;height:760px";
   document.body.append(host);
   const s = new Stage(host, model, glyphs, { ink: INK, paper: "#ffffff", body: "#17181b", screen: "#ffffff" });
+  s.manual = true;
+  return { s, gl: host.querySelector("canvas")! };
+}
+
+/** เครื่องจริงจาก Blender พิมพ์ช้า ๆ ให้เห็นกลไก */
+async function gearFilm(shot: "gear" | "near", words: string): Promise<Made> {
+  const [{ glyphs }, model, d] = await Promise.all([tools(), loadModel(), draw()]);
+  const { s, gl } = backstage(model, glyphs);
   const order = await engine.order(d.raw.slice(), CELL, SHEET.line, "main");
   s.load({ raw: d.raw, order, sheet: SHEET });
   s.seek(900);
-  s.manual = true;
   s.playing = true;
   s.speed = 5;
   s.look(shot);
-  const gl = host.querySelector("canvas")!;
   let last = -1;
   return {
     long: 12,
@@ -149,6 +157,36 @@ async function gearFilm(shot: "gear" | "near", words: string): Promise<Made> {
       const f = fit(w, h, 40, gl.width || 1040, gl.height || 760);
       x.drawImage(gl, f.x, f.y, f.w, f.h);
       say(x, words, w / 2, h - 16, 17, INK);
+    },
+  };
+}
+
+/** พิมพ์เอง เคาะทีละแป้นด้วยเครื่องจริง */
+async function handFilm(): Promise<Made> {
+  const [{ glyphs }, model] = await Promise.all([tools(true), loadModel()]);
+  const { s, gl } = backstage(model, glyphs);
+  const keys: Act[] = [..."Hello!"].map((c) => ({ do: "type", c }));
+  keys.push({ do: "enter" }, ...[..."สวัสดี"].map((c): Act => ({ do: "type", c })));
+  const start = () => {
+    s.sit(new Desk(SHEET, glyphs.tileH));
+    s.look("near");
+    return 0;
+  };
+  let done = start();
+  let last = 0;
+  return {
+    long: 10,
+    draw: (x, w, h, t) => {
+      if (t < last) done = start();
+      const to = Math.min(keys.length, Math.floor((t / 8) * keys.length) + 1);
+      for (; done < to; done++) s.act(keys[done]!);
+      s.advance(Math.min(0.05, Math.max(0.001, t - last)));
+      last = t;
+      const f = fit(w, h, 70, gl.width || 1040, gl.height || 760);
+      x.drawImage(gl, f.x, f.y, f.w, f.h);
+      const a = keys[done - 1]!;
+      say(x, a.do === "type" ? alone(a.c) : "Enter", w / 2, h - 46, 24, RED);
+      say(x, "กดแป้นคอมพิวเตอร์ เครื่องพิมพ์ตาม", w / 2, h - 16, 17, INK);
     },
   };
 }
@@ -316,6 +354,15 @@ export const MACHINE: Slide[] = [
       "เปลี่ยนตำแหน่งเยื้องเมื่อไหร่ กระดาษถูกดึงออกมาจัดใหม่",
     ],
     make: () => gearFilm("near", "ผ้าหมึกยก หัวตี แคร่เลื่อน"),
+  },
+  {
+    id: "type",
+    title: "พิมพ์เองด้วยแป้นหรือเมาส์",
+    text: [
+      "เคาะแป้นคอมพิวเตอร์ตัวไหน เครื่องพิมพ์ตัวนั้นทันที หรือกดแป้นบนเครื่องด้วยเมาส์ คลิกซ้ายได้ตัวล่าง คลิกขวาได้ตัวบน",
+      "โยกคันปัดแคร่ หมุนลูกบิด ลากแคร่ และกดจุดบนกระดาษได้ เงื่อนไข ลบไม่ได้ สุดขอบแล้วแป้นล็อกจนกว่าจะขึ้นบรรทัดใหม่",
+    ],
+    make: handFilm,
   },
   {
     id: "ink",

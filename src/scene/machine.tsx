@@ -6,6 +6,7 @@ import type { Model, Node } from "./model";
 import { Rig } from "./rig";
 import { makeSkin, ruler, type SkinId, SKINS } from "./skin";
 import { makeTape } from "./tape";
+import { type Part, partOf } from "./pick";
 
 /** จุดที่ก้านพิมพ์ตีลงบนกระดาษ */
 export const HIT = new T.Vector3(0, 11, 0);
@@ -34,6 +35,10 @@ export type Machine = {
     ring: number;
     typed: number;
   }) => void;
+  /** กดแป้นข้างเครื่อง ถอยหลัง แท็บ ล็อก ปลดกั้นหน้า `down` 0 ถึง 1 */
+  tap: (name: string, down: number) => void;
+  /** เส้นสายตานี้โดนชิ้นไหนที่สั่งได้ */
+  find: (ray: T.Raycaster) => Part | null;
   /** ชิ้นชื่อนี้อยู่ตรงไหน หันมุมไหน ใช้ตอนตรวจ */
   at: (name: string) => T.Matrix4 | undefined;
   free: () => void;
@@ -91,6 +96,7 @@ export function buildMachine({ nodes, pieces }: Model, paperW: number, color: st
     ],
     skins,
   );
+  carriage.name = "carriage";
   const scale = new T.Mesh(
     new T.PlaneGeometry(half * 2, 0.56),
     new T.MeshStandardMaterial({ map: ruler(half * 2), roughness: 0.42, metalness: 0.5 }),
@@ -101,6 +107,7 @@ export function buildMachine({ nodes, pieces }: Model, paperW: number, color: st
   const rolls = (["turn_l", "turn_r"] as const).map((name, i) => {
     const g = weld([{ node: need(name), at: new T.Matrix4() }], skins);
     g.position.copy(need(name).origin).setX(i ? half : -half);
+    g.name = name;
     carriage.add(g);
     return g;
   });
@@ -113,6 +120,7 @@ export function buildMachine({ nodes, pieces }: Model, paperW: number, color: st
     return { g, ratio: Number(n.data.ratio) };
   });
   const handle = weld([{ node: need("return"), at: new T.Matrix4() }], skins);
+  handle.name = "return";
   handle.position.copy(need("return").origin);
   handle.position.x -= half;
   carriage.add(handle);
@@ -206,6 +214,7 @@ export function buildMachine({ nodes, pieces }: Model, paperW: number, color: st
       for (const f of feeders) f.g.rotation.x = (feed / ROLL) * f.ratio;
       handle.rotation.y = -back * 0.55;
       press("shift_l", shift);
+      press("shift_r", shift);
       press("space", space * 0.8);
       const up = Math.min(1, peak * 1.5) * (0.98 + shift * LIFT);
       rotate("vibrator", X, 0, up);
@@ -219,6 +228,19 @@ export function buildMachine({ nodes, pieces }: Model, paperW: number, color: st
       for (const s of ["spool_l", "spool_r", "drive_v_l", "drive_v_r"]) rotate(s, Y, turn);
       for (const s of ["drive_a_l", "drive_a_r"]) rotate(s, Z, turn);
       rotate("drive_c", X, -turn);
+    },
+    tap: (name, down) => void press(name, down),
+    find(ray) {
+      const hit = ray.intersectObjects([rig.root, carriage], true)[0];
+      if (!hit) return null;
+      const name = rig.nameOf(hit.object, hit.batchId);
+      if (name) return partOf(name);
+      if (hit.object.name === "paper" && hit.uv && hit.face) {
+        // ส่วนที่ยังไม่ได้พิมพ์พาดอยู่หลังลูกกลิ้ง หันหลังให้คนดู กดแล้วชี้จุดพิมพ์ไม่ได้
+        const front = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).dot(ray.ray.direction) < 0;
+        return front ? { id: "paper", x: hit.uv.x, y: 1 - hit.uv.y } : { id: "carriage" };
+      }
+      return partOf(hit.object.parent?.name ?? "") ?? { id: "carriage" };
     },
     at: (name) => {
       const i = ["feed_0", "feed_1"].indexOf(name);

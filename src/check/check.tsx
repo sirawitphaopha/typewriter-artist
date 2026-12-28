@@ -1,11 +1,13 @@
 // ตัวตรวจหน้าเว็บ เปิด ?check=1 แล้วรอผล กดจริงทุกปุ่ม เก็บของที่ผู้ใช้จำไว้แล้วคืนให้ตอนจบ
 import { craft } from "./craft";
+import { free } from "./free";
 import { output } from "./output";
 import { paper } from "./paper";
-import { fresh, made, names, picks, type Test } from "./steps";
+import { fresh, made, names, openAll, picks, type Test } from "./steps";
 import { button, dialog, wait } from "./tools";
 import { setLang } from "../lib/lang";
 import { typing } from "./typing";
+import { view } from "./view";
 import { counted, untried, watch } from "./cover";
 import { fresh as freshest } from "./fresh";
 import { rest } from "./rest";
@@ -14,7 +16,7 @@ import { words } from "./words";
 /** ใส่ ?check=1&only=คำ|คำ เลือกเฉพาะข้อที่ชื่อมีคำนั้น */
 function picked() {
   const only = new URLSearchParams(location.search).get("only");
-  const every = [...typing, ...paper, ...craft, ...freshest, ...output, ...rest, ...words, last];
+  const every = [...typing, ...paper, ...craft, ...free, ...view, ...freshest, ...output, ...rest, ...words, last];
   if (!only) return every;
   // ข้ออื่นต้องมีภาพที่วาดแล้วอยู่ก่อน
   const ready: Test = ["เตรียมภาพ", () => fresh()];
@@ -33,6 +35,7 @@ const last: Test = [
 export async function runChecks() {
   const kept = { ...localStorage };
   setLang("th");
+  await openAll(); // หัวข้อที่คนใช้พับไว้ ปุ่มข้างในจะไม่ถูกนับว่าลองแล้ว
   watch();
   const [url, click] = [URL.createObjectURL, HTMLAnchorElement.prototype.click];
   URL.createObjectURL = (b: Blob) => {
