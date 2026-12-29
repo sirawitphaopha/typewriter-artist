@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FIRST_TONES, flipNight, isDark, read, onOther, readable, type Tones, write } from "./lib/keep";
+import { badOn, goodOn } from "./lib/legible";
 import { LANGS, setLang, t, useLang, useTitle } from "./lib/lang";
 import { gigs, isTight } from "./lib/room";
 import { charOf, LETTERS } from "./lib/letters";
@@ -45,6 +46,7 @@ import { ToneBox } from "./ui/ToneBox";
 import { Typeable } from "./ui/Typeable";
 import { Typing } from "./ui/Typing";
 import { useExport } from "./ui/useExport";
+import { onNoInk } from "./ui/useMoulds";
 import { useStudio } from "./ui/useStudio";
 
 const TABS: { id: "type" | Look; name: string; icon: LucideIcon }[] = [
@@ -54,6 +56,19 @@ const TABS: { id: "type" | Look; name: string; icon: LucideIcon }[] = [
   { id: "wipe", name: "เทียบแบบเลื่อน", icon: SquareSplitHorizontal },
 ];
 const LEVEL_ICONS = { sketch: Pencil, hint: Eye, near: ScanEye, full: Sparkles };
+
+/** ลูกศรซ้ายขวาย้ายไปแท็บข้าง ๆ ที่กดได้ Home กับ End ไปหัวท้าย เฉพาะตอนเดินมาด้วยแป้น คลิกแล้วลูกศรยังเป็นของเครื่องพิมพ์ดีด */
+function walkTabs(e: React.KeyboardEvent<HTMLButtonElement>) {
+  const step = { ArrowLeft: -1, ArrowRight: 1, Home: 0, End: 0 }[e.key];
+  if (step === undefined || !e.currentTarget.matches(":focus-visible")) return;
+  e.preventDefault();
+  e.stopPropagation();
+  const tabs = [...e.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>("[role=tab]:enabled")];
+  const at = tabs.indexOf(e.currentTarget);
+  const to = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs.at(-1) : tabs[(at + step + tabs.length) % tabs.length];
+  to?.focus({ focusVisible: true } as FocusOptions);
+  to?.click();
+}
 
 export function App() {
   const speak = useLang();
@@ -70,11 +85,17 @@ export function App() {
     setRefused(0);
   }, []);
   const [over, setOver] = useState(false);
+  /** กำลังลากของในหน้านี้เอง ไม่ใช่ไฟล์จากข้างนอก โครมนับรูปในหน้าเป็นไฟล์ด้วย */
+  const own = useRef(false);
   const file = useRef<HTMLInputElement>(null);
   const { count, stale, blank } = s;
   const out = useExport();
   const going = out.state.at === "busy" ? Math.round(out.state.done * 100) : null;
   useEffect(() => void write("tones", tones), [tones]);
+  useEffect(
+    () => onNoInk(() => setError("ปั้นเนื้อหมึกไม่ได้ ภาพบนจอจึงใช้หมึกดิจิทัลไปก่อน เลือกหมึกอื่นแล้วเลือกกลับมาเพื่อลองใหม่")),
+    [setError],
+  );
 
   const open = s.open;
   const take = useCallback(async (f?: File | null) => f && (await open(f)) && setBox("crop"), [open, setBox]);
@@ -112,7 +133,7 @@ export function App() {
 
   // ตัวเล็กจิ๋วหรือใหญ่มากไม่มีเครื่องจริง ดูเป็นภาพอย่างเดียว
   const flat = !!art && !onMachine(art.recipe.paper);
-  const own = useMemo(
+  const typed = useMemo(
     () => sheetOf(onMachine(recipe.paper) ? recipe.paper : { ...recipe.paper, cpi: 10 }, photo?.bitmap),
     [recipe.paper, photo],
   );
@@ -134,6 +155,8 @@ export function App() {
     "--text": tones.text,
     "--accent": tones.accent,
     "--onaccent": readable(tones.accent),
+    "--color-red-700": badOn(tones.panel),
+    "--color-green-700": goodOn(tones.panel),
   } as CSSProperties;
 
   return (
@@ -142,15 +165,18 @@ export function App() {
       data-dark={isDark(tones) || undefined}
       className="grid h-full grid-cols-[330px_minmax(0,1fr)] min-[2000px]:grid-cols-[660px_minmax(0,1fr)] bg-screen text-ink"
       style={vars}
+      onDragStart={() => (own.current = true)}
+      onDragEnd={() => (own.current = false)}
       onDragOver={(e) => {
         e.preventDefault();
-        setOver(true);
+        if (!own.current && e.dataTransfer.types.includes("Files")) setOver(true);
       }}
       onDragLeave={(e) => e.currentTarget.contains(e.relatedTarget as Node) || setOver(false)}
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        bring(e.dataTransfer.files[0]);
+        if (!own.current) bring(e.dataTransfer.files[0]);
+        own.current = false;
       }}
     >
       <aside className="flex h-full min-h-0 flex-col border-r border-line bg-panel min-[2000px]:[zoom:1.4]">
@@ -284,6 +310,9 @@ export function App() {
                   role="tab"
                   className="btn"
                   aria-selected={view === x.id}
+                  tabIndex={view === x.id ? 0 : -1}
+                  aria-controls="view"
+                  onKeyDown={walkTabs}
                   disabled={!!why}
                   title={why || undefined}
                   onClick={() => setTab(x.id)}
@@ -359,12 +388,18 @@ export function App() {
             onHide={() => setQuiet(true)}
           />
         )}
-        <div className="relative min-h-0 flex-1">
+        <div
+          id="view"
+          role="tabpanel"
+          aria-label={t(TABS.find((x) => x.id === view)!.name)}
+          className="relative min-h-0 flex-1"
+        >
           {busy && <Making tones={tones} {...busy} />}
           {glyphs && !flat && (
             <Typing
               key={s.epoch}
-              {...{ art, count, blank, own, tones, noise, setNoise }}
+              {...{ art, count, blank, tones, noise, setNoise }}
+              own={typed}
               glyphs={art?.glyphs ?? glyphs}
               hidden={view !== "type"}
               rest={!!busy || !!box}

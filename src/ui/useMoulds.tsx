@@ -1,6 +1,6 @@
 // ขอตราต้นแบบของหมึก ปั้นครั้งเดียวต่อแบบต่อความละเอียด แล้วใช้ร่วมกันทั้งหน้า
 import { useEffect, useState } from "react";
-import type { Glyphs } from "../lib/ink";
+import { FINE, type Glyphs } from "../lib/ink";
 import type { InkKind, Moulds } from "../lib/inkmaker";
 
 /** แยกตามชุดเส้นตัวอักษร ฟอนต์ไทยทุกแบบมีจำนวนตัวเท่ากัน จึงดูจากจำนวนไม่ได้ */
@@ -28,6 +28,13 @@ function open() {
   return w;
 }
 
+/** ใครอยากรู้ว่าปั้นหมึกที่ใช้ดูบนจอไม่สำเร็จ */
+const heard = new Set<() => void>();
+export function onNoInk(f: () => void) {
+  heard.add(f);
+  return () => void heard.delete(f);
+}
+
 export function cast(glyphs: Glyphs, kind: InkKind, m: number) {
   const key = `${kind}|${m}`;
   let mine = jobs.get(glyphs);
@@ -51,10 +58,10 @@ export function useMoulds(glyphs: Glyphs | null, kind: InkKind, m: number): Moul
   useEffect(() => {
     if (!glyphs || kind === "digital") return;
     let live = true;
-    // ปั้นไม่สำเร็จก็ยังใช้หมึกดิจิทัลดูภาพได้
+    // ปั้นไม่สำเร็จก็ยังใช้หมึกดิจิทัลดูภาพได้ แต่ต้องบอก
     cast(glyphs, kind, m).then(
       (moulds) => live && setGot({ of: glyphs, moulds }),
-      () => undefined,
+      () => live && m === FINE && heard.forEach((f) => f()), // แบบละเอียดพลาดยังมีแบบนี้ใช้แทน
     );
     return () => {
       live = false;

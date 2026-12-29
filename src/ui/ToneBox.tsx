@@ -45,6 +45,8 @@ const BRUSH = { r: 26, force: 0.35, edge: true };
 type Way = Dab["way"] | "none";
 /** old คือรอยแปรงที่เก็บไว้ของทั้งรูป ล้างแล้วว่าง */
 type Layer = { paint: Paint; old: string };
+/** ขั้นที่ย้อนได้ d มีเฉพาะขั้นที่คืนค่าตั้งต้นทั้งหมด ย้อนรอยแปรงธรรมดาต้องไม่พาแถบที่เลื่อนทีหลังกลับไปด้วย */
+type Past = { layer: Layer; d?: Draft };
 export type Draft = Pick<Recipe, "color" | "tone" | "knobs" | "fine">;
 /** แถบของหน้าตาภาพที่อยู่ในหน้านี้ด้วย ที่เหลือเป็นเรื่องเลือกตัวอักษร อยู่แผงซ้ายที่เดียว */
 const LIGHT: KnobId[] = ["bright", "contrast"];
@@ -63,7 +65,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
   const [layer, setLayer] = useState<Layer>(() => ({ paint: blank(small), old: saved }));
   const { paint } = layer;
   const [first, setFirst] = useState<Layer>(layer);
-  const [past, setPast] = useState<Layer[]>([]);
+  const [past, setPast] = useState<Past[]>([]);
   const [way, setWay] = useState<Way>("none");
   const [brush, setBrush] = useState(BRUSH);
   const [bins, setBins] = useState<number[]>([]);
@@ -81,15 +83,16 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
     };
   }, [saved, small]);
 
-  const mark = () => setPast((old) => [...old.slice(-19), layer]);
+  const mark = (d?: Draft) => setPast((old) => [...old.slice(-19), { layer, d }]);
   const undo = () => {
     const last = past.at(-1);
     if (!last) return;
-    setLayer(last);
+    setLayer(last.layer);
+    if (last.d) setD(last.d);
     setPast(past.slice(0, -1));
   };
-  const wipe = () => {
-    mark();
+  const wipe = (d?: Draft) => {
+    mark(d);
     setLayer({ paint: blank(small), old: "" });
   };
   /** ไม่ได้แตะแปรงเลยก็ใช้ของเดิม ภาพจะได้ไม่ถูกนับว่าเปลี่ยน */
@@ -256,7 +259,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
                   type="button"
                   className="btn"
                   disabled={past.length === 0}
-                  title={past.length ? undefined : t("ยังไม่ได้ระบาย")}
+                  title={past.length ? undefined : t("ยังไม่มีอะไรให้ย้อน")}
                   onClick={undo}
                 >
                   <Undo2 size={18} /> {t("ย้อนหนึ่งขั้น")}
@@ -266,7 +269,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
                   className="btn"
                   disabled={clean(paint)}
                   title={clean(paint) ? t("ยังไม่ได้ระบาย") : undefined}
-                  onClick={wipe}
+                  onClick={() => wipe()}
                 >
                   <Trash2 size={18} /> {t("ล้างที่ระบาย")}
                 </button>
@@ -283,7 +286,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
               disabled={plain}
               title={plain ? t("ยังไม่ได้ปรับอะไร") : undefined}
               onClick={() => {
-                wipe();
+                wipe(d);
                 setD({
                   color: START.color,
                   tone: FLAT,

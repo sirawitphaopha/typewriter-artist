@@ -3,6 +3,8 @@
 import { gigs } from "./room";
 
 export const CELL = 10; // หนึ่งช่องพิมพ์กว้าง 10 พิกเซลตอนคำนวณ
+/** แถบข้อมูลใต้ภาพของไฟล์ส่งออก สูงกี่ส่วนของความกว้าง */
+export const STRIP = 0.04;
 
 export type PaperId = "a5" | "a4" | "a3" | "square" | "photo" | "custom";
 export const PAPERS: { id: PaperId; name: string; mm: [number, number] }[] = [
@@ -131,9 +133,12 @@ export const partOf = ({ box, img }: Place): Part => [
   box[3] / img[3],
 ];
 
+/** ขอบขาวกว้างสุดของกระดาษนี้เป็น mm ต้องเหลือที่ให้รูปอย่างน้อย 30 */
+export const mostMargin = (mm: readonly [number, number]) => Math.max(0, Math.min(...mm) / 2 - 15);
+
 /** กรอบที่รูปอยู่บนกระดาษ กับตำแหน่งรูปเต็มที่วางใต้กรอบนั้น */
 export function place(sheet: Sheet, crop: Crop, photo: { width: number; height: number }): Place {
-  const m = Math.round(clamp(crop.margin, 0, Math.max(0, Math.min(...sheet.mm) / 2 - 15)) * sheet.perMm);
+  const m = Math.round(clamp(crop.margin, 0, mostMargin(sheet.mm)) * sheet.perMm);
   const [bw, bh] = [sheet.w - m * 2, sheet.h - m * 2];
   if (crop.mode === "fit") {
     const k = Math.min(bw / photo.width, bh / photo.height);

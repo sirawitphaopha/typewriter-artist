@@ -28,10 +28,29 @@ export type Art = {
 /** looked คือดูแสงเงาของรูปไปแล้วกี่ส่วน ครบแล้วค่อยเริ่มเลือกตัวอักษร · since คือเริ่มเมื่อไหร่ ตาม performance.now · photo recipe คือของงานที่กำลังวาดจริง คนใช้อาจเลือกรูปอื่นหรือขยับแถบไปแล้ว */
 export type Busy = { count: number; looked: number; since: number; photo: Photo; recipe: Recipe } | null;
 
+/** ขนาดของรูปที่เปิดมาวาดไม่ได้ ไฟล์เสียจริงได้ null */
+async function sizeOf(file: File) {
+  const [img, url] = [new Image(), URL.createObjectURL(file)];
+  const read = await new Promise<boolean>((ok) => {
+    img.onload = () => ok(true);
+    img.onerror = () => ok(false);
+    img.src = url;
+  });
+  URL.revokeObjectURL(url);
+  return read && img.naturalWidth
+    ? { w: img.naturalWidth.toLocaleString(), h: img.naturalHeight.toLocaleString() }
+    : null;
+}
+
 export async function openPhoto(file: File): Promise<Photo> {
   if (!file.type.startsWith("image/")) throw new Error(t("{name} ไม่ใช่ไฟล์รูป", { name: file.name }));
-  const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error(t("เปิดรูป {name} ไม่ได้ ไฟล์อาจเสียหรือเป็นชนิดที่เบราว์เซอร์ไม่รู้จัก", { name: file.name }));
+  const bitmap = await createImageBitmap(file).catch(async () => {
+    const big = await sizeOf(file);
+    throw new Error(
+      big
+        ? t("รูป {name} ใหญ่ {w} × {h} พิกเซล เบราว์เซอร์เปิดไม่ไหว ย่อรูปก่อนแล้วลองใหม่", { name: file.name, ...big })
+        : t("เปิดรูป {name} ไม่ได้ ไฟล์อาจเสียหรือเป็นชนิดที่เบราว์เซอร์ไม่รู้จัก", { name: file.name }),
+    );
   });
   const key = `${file.name}|${file.size}|${bitmap.width}x${bitmap.height}`;
   return { bitmap, name: file.name.replace(/\.[^.]+$/, ""), key, url: URL.createObjectURL(file), file };
@@ -49,16 +68,25 @@ function compose(photo: ImageBitmap, sheet: Sheet, at: Place, ground = "#fff") {
   ctx.clip();
   ctx.imageSmoothingQuality = "high";
   ctx.drawImage(photo, ...at.img);
-  const { data } = ctx.getImageData(0, 0, sheet.w, sheet.h);
-  canvas.width = 0; // คืนแรมทันที ไม่รอเบราว์เซอร์เก็บกวาด
-  return data;
+  try {
+    return ctx.getImageData(0, 0, sheet.w, sheet.h).data;
+  } catch {
+    throw new Error("แรมไม่พอเตรียมรูปขนาดนี้ ปิดโปรแกรมหรือแท็บอื่นก่อน หรือเลือกตัวอักษรใหญ่ขึ้น");
+  } finally {
+    canvas.width = 0; // คืนแรมทันที ไม่รอเบราว์เซอร์เก็บกวาด
+  }
 }
 
+/** เอาแค่ช่องสีแรกของทุกพิกเซล วนเองเพราะ Uint8Array.from ช้ากว่าสิบเท่า กระดาษใหญ่แล้วหน้าค้าง */
+export function firstOf(rgba: Uint8ClampedArray) {
+  const out = new Uint8Array(rgba.length / 4);
+  for (let i = 0; i < out.length; i++) out[i] = rgba[i * 4]!;
+  return out;
+}
 /** รอยแปรงบนกระดาษ หนึ่งไบต์ต่อพิกเซล นอกรูปคือไม่แตะ */
 async function paintOf(text: string, sheet: Sheet, at: Place) {
   if (!text) return new Uint8Array();
-  const data = compose(await unpack(text), sheet, at, "rgb(128 128 128)");
-  return Uint8Array.from({ length: sheet.w * sheet.h }, (_, i) => data[i * 4]!);
+  return firstOf(compose(await unpack(text), sheet, at, "rgb(128 128 128)"));
 }
 
 /** ภาพเล็กของงานที่วาดเสร็จ ไว้ดูในรายการ seed */

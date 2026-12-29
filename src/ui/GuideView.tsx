@@ -7,6 +7,7 @@ import {
   FileText,
   FileType,
   Keyboard,
+  LoaderCircle,
   Printer,
   Settings2,
   TriangleAlert,
@@ -159,13 +160,14 @@ export function GuideView({ art, count, tones, onTick, onGo, onClose }: Props) {
   const [got, setOrder] = useState<{ art: Art; raw: Uint16Array; order: Uint32Array } | null>(null);
   const order = got?.art === art ? got : null; // ไปใบอื่นแล้ว ลำดับของใบเก่าใช้ไม่ได้
   const [marks, setMarks] = useState<Marks>(() => (read<Marks>("thai-marks", "back") === "here" ? "here" : "back"));
-  const [error, setError] = useState("");
+  const [bad, setBad] = useState<{ art: Art; text: string } | null>(null);
+  const error = bad?.art === art ? bad.text : "";
   useEffect(() => {
     let live = true;
     const raw = art.raw.slice(0, count * 4);
     engine.order(raw, CELL, art.sheet.lineExact, "real").then(
       (order) => live && setOrder({ art, raw, order }),
-      (e: Error) => live && setError(`${t("ทำใบคำสั่งไม่ได้")} ${e.message}`),
+      (e: Error) => live && setBad({ art, text: e.message }),
     );
     return () => {
       live = false;
@@ -192,7 +194,12 @@ export function GuideView({ art, count, tones, onTick, onGo, onClose }: Props) {
     <Sheet title={t("ใบคำสั่งพิมพ์กับเครื่องจริง")} wide="full" onClose={onClose}>
       {error && (
         <p role="alert" className="p-5 text-red-700">
-          {error}
+          {t("ทำใบคำสั่งไม่ได้")} {t(error)}
+        </p>
+      )}
+      {!guide && !error && (
+        <p role="status" className="flex items-center gap-2 p-5 text-soft">
+          <LoaderCircle size={18} className="animate-spin" /> {t("กำลังเรียงขั้นตอนการพิมพ์")}
         </p>
       )}
       {guide?.thai && <WhichMachine marks={marks} pick={pick} />}
@@ -340,7 +347,7 @@ function Steps({
             onClick={() =>
               save(
                 new Blob([guideText(guide, cpi)], { type: "text/plain;charset=utf-8" }),
-                `${guide.title}-${t("ใบคำสั่ง")}.txt`,
+                `${guide.title}-seed${art.recipe.seed}-${t("ใบคำสั่ง")}.txt`,
               )
             }
           >

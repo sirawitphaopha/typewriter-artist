@@ -172,12 +172,12 @@ export function Making({ photo, recipe, tones: now, count, looked, since }: Prop
 
   if (!on) return null;
   return (
-    <div
-      role="status"
-      data-making
-      className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 bg-screen"
-    >
+    <div data-making className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-5 bg-screen">
       <canvas ref={el} aria-hidden className="rounded-sm shadow-xl ring-1 ring-line" />
+      {/* โปรแกรมอ่านจออ่านเฉพาะตอนเปลี่ยนขั้น ตัวเลขที่วิ่งข้างล่างเปลี่ยนวินาทีละหลายครั้ง */}
+      <span role="status" className="sr-only">
+        {t("กำลังสร้างภาพจากตัวอักษร")} {t(count ? "กำลังเลือกตัวอักษร" : looked ? "กำลังดูแสงเงาของรูป" : "กำลังเตรียมรูป")}
+      </span>
       <div className="text-center">
         <p className="text-lg font-semibold">{t("กำลังสร้างภาพจากตัวอักษร")}</p>
         <p className="text-soft tabular-nums">

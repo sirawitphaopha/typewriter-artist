@@ -18,7 +18,7 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import { FINE, type Glyphs } from "../lib/ink";
 import type { Tones } from "../lib/keep";
@@ -104,7 +104,17 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
   const [trouble, setTrouble] = useState("");
   /** กล้องกับภาพที่พิมพ์ค้าง ก่อนสร้างเวทีใหม่ */
   const kept = useRef<Kept>({ eye: null, art: null, at: 0 });
-  const { free, open, close, renew, sit } = useFree(stage, !error && !hidden && !rest, !!model, own, setTrouble);
+  /** เรียงลำดับการพิมพ์ของภาพนี้ไม่ได้ พิมพ์เองยังได้ ภาพถัดไปเรียงได้แล้วหายเอง */
+  const [snag, setSnag] = useState("");
+  const said = trouble || snag;
+  const { free, open, close, renew, sit } = useFree(
+    stage,
+    !error && !hidden && !rest,
+    !!model,
+    own,
+    setTrouble,
+    useCallback(() => setNote(""), []),
+  );
   const glyphs = free?.glyphs ?? drawn;
   const sound = noise.on;
   const usual = Math.max(4, Math.round(count / 120)); // จบในราวสองนาที
@@ -188,11 +198,6 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
   const start = () => {
     void open();
   };
-  const leave = () => {
-    setNote("");
-    close();
-  };
-
   const moulds = useMoulds(glyphs, tones.kind, FINE);
   useEffect(() => {
     if (!hidden) stage.current?.paint(tones, moulds);
@@ -223,6 +228,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
       .then((order) => {
         const s = stage.current;
         if (!live || !s) return;
+        setSnag("");
         const old = kept.current.art === art ? kept.current.at : -1;
         kept.current.art = null;
         const fresh = shown.current !== art && old < 0;
@@ -233,7 +239,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
         if (fresh) s.playing = true;
         s.onStep(s.at);
       })
-      .catch((e: Error) => live && setError(e.message));
+      .catch((e: Error) => live && setSnag(e.message));
     return () => {
       live = false;
     };
@@ -254,7 +260,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
         <div ref={host} data-stage className="absolute inset-0 cursor-grab active:cursor-grabbing" />
         {hover && <Tip hover={hover} thai={thai} />}
         <div className="absolute top-3 left-3 flex gap-2">
-          <button type="button" className="btn" aria-pressed={!!free} disabled={!model} onClick={free ? leave : start}>
+          <button type="button" className="btn" aria-pressed={!!free} disabled={!model} onClick={free ? close : start}>
             <PencilLine size={17} /> {t("พิมพ์เอง")}
           </button>
           <button type="button" className="btn" onClick={() => setHelp(true)}>
@@ -270,17 +276,20 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
             ))}
           </div>
         </div>
-        {trouble && (
+        {said && (
           <p
             role="alert"
             className="absolute inset-x-0 bottom-3 mx-auto flex w-fit items-center gap-2 rounded-lg bg-red-50 px-4 py-2 text-red-800 shadow"
           >
-            {t(trouble)}
+            {snag && !trouble && t("เรียงลำดับการพิมพ์ภาพนี้ไม่ได้")} {t(said)}
             <button
               type="button"
               className="cursor-pointer rounded p-1 hover:bg-red-100"
               aria-label={t("ปิดข้อความนี้")}
-              onClick={() => setTrouble("")}
+              onClick={() => {
+                setTrouble("");
+                setSnag("");
+              }}
             >
               <X size={16} />
             </button>
@@ -292,7 +301,10 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
           </p>
         )}
         {error && (
-          <p role="alert" className="absolute inset-x-0 top-1/2 text-center text-red-700">
+          <p
+            role="alert"
+            className="absolute inset-x-0 top-1/2 mx-auto w-fit max-w-[90%] rounded-lg bg-red-50 px-4 py-2 text-red-800"
+          >
             {t(error)}
           </p>
         )}
@@ -309,7 +321,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
             setNote("");
             renew();
           }}
-          onClose={leave}
+          onClose={close}
           onFail={setTrouble}
         />
       ) : (

@@ -35,6 +35,7 @@ type Tuned = { photo: Photo; recipe: Recipe; small: Pixels; d: Draft; paint: Pai
 /** รูปขาวดำตามที่ปรับ · sharp คือเป็นภาพคมของค่าล่าสุดแล้ว */
 function useGrey({ photo, recipe, small, d, paint }: Tuned, before: boolean, onBins: (n: number[]) => void) {
   const [grey, setGrey] = useState<{ img: ImageData; of: unknown } | null>(null);
+  const [error, setError] = useState("");
   const sheet = useMemo(() => sheetOf(recipe.paper, photo.bitmap), [recipe.paper, photo]);
   const sizes = useMemo(() => {
     const { bitmap } = photo;
@@ -71,13 +72,16 @@ function useGrey({ photo, recipe, small, d, paint }: Tuned, before: boolean, onB
       while (j.next) {
         const f = j.next;
         j.next = null;
-        await f().catch(() => undefined);
+        await f().then(
+          () => setError(""),
+          (e: Error) => setError(e.message),
+        );
       }
       j.busy = false;
     };
     void go();
   }, [order, onBins]);
-  return { img: grey?.img, sharp: grey?.of === order };
+  return { img: grey?.img, sharp: grey?.of === order, error };
 }
 
 type Eye = typeof FIT;
@@ -189,6 +193,14 @@ export function ToneView({ onBins, ring, onStart, onDrag, ...tuned }: Props) {
         <span className="text-soft max-lg:hidden">{t("หมุนล้อเมาส์เพื่อขยาย ลากเพื่อเลื่อน")}</span>
       </div>
       <div ref={room} data-room className="relative min-h-0 flex-1 overflow-hidden">
+        {grey.error && !colour && (
+          <p
+            role="alert"
+            className="absolute inset-x-0 top-3 z-10 mx-auto w-fit max-w-[90%] rounded-lg bg-red-50 px-4 py-2 text-red-800 shadow min-[2000px]:[zoom:1.4]"
+          >
+            {t("คิดภาพตัวอย่างไม่ได้")} {t(grey.error)}
+          </p>
+        )}
         <div
           className="absolute top-1/2 left-1/2 shadow-lg"
           style={{

@@ -1,10 +1,31 @@
 // เสียงทุกจังหวะของเครื่อง ตัวสร้างเสียงเป็นของ Platen (MIT) ดู src/vendor/platen/LICENSE.txt
 import { TypewriterAudio } from "../vendor/platen/audio.js";
-import { BEDS_OWN } from "./beds";
+import type { BedAsk } from "../engine/bedworker";
+import { BED_MAKERS, type OwnBed } from "./beds";
 import { CLACK } from "./clack";
 import { setClicks } from "./keyclick";
 
 TypewriterAudio.use(CLACK);
+/** ปั้นเสียงคลอในเธรดแยก หน้าจึงไม่ค้าง เปิดเธรดไม่ได้ค่อยปั้นตรงนี้ */
+function bed(id: OwnBed, rate: number) {
+  const w = new Worker(new URL("../engine/bedworker.tsx", import.meta.url), { type: "module" });
+  return new Promise<Float32Array<ArrayBuffer>>((ok, fail) => {
+    w.onmessage = (e: MessageEvent<Float32Array<ArrayBuffer>>) => ok(e.data);
+    w.onerror = fail;
+    w.postMessage({ id, rate } satisfies BedAsk);
+  })
+    .catch(() => BED_MAKERS[id](rate))
+    .then((wave) => {
+      w.terminate();
+      const b = new AudioBuffer({ length: wave.length, sampleRate: rate });
+      b.copyToChannel(wave, 0);
+      return b;
+    });
+}
+export const BEDS_OWN = {
+  fire: (rate: number) => bed("fire", rate),
+  clock: (rate: number) => bed("clock", rate),
+};
 TypewriterAudio.beds = BEDS_OWN;
 
 export const BEDS = [

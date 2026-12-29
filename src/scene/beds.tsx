@@ -1,4 +1,5 @@
 // เสียงคลอเตาผิงกับนาฬิกา วนต่อกันไม่มีรอยต่อ ค่าหามาแบบเดียวกับเสียงเคาะใน clack.tsx
+// ปั้นหนึ่งเสียงใช้เวลาหลายร้อยมิลลิวินาที จึงเรียกในเธรดแยก (engine/bedworker.tsx)
 import { dice, knock } from "./clack";
 
 /** เสียงที่เลยท้ายไปต่อที่ต้น จะได้วนแล้วไม่สะดุด */
@@ -9,12 +10,7 @@ function loop(rate: number, seconds: number, tail: number, fill: (out: Float32Ar
   for (let i = n; i < long.length; i++) long[i - n]! += long[i]!;
   const data = long.subarray(0, n);
   const top = data.reduce((m, v) => Math.max(m, Math.abs(v)), 1e-6);
-  const b = new AudioBuffer({ length: n, sampleRate: rate });
-  b.copyToChannel(
-    data.map((v) => (v * 0.6) / top),
-    0,
-  );
-  return b;
+  return data.map((v) => (v * 0.6) / top);
 }
 
 /** ไฟคุอยู่ข้างล่าง ฟืนแตกเป๊าะแป๊ะถี่ ๆ หนักเบาไม่เท่ากัน นาน ๆ ทีแตกดัง */
@@ -72,4 +68,6 @@ const clock = (rate: number) =>
     }
   });
 
-export const BEDS_OWN = { fire, clock };
+/** ค่าดิบของเสียงหนึ่งรอบ ลำโพงเดียว */
+export const BED_MAKERS = { fire, clock };
+export type OwnBed = keyof typeof BED_MAKERS;

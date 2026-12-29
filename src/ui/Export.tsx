@@ -6,7 +6,7 @@ import { t } from "../lib/lang";
 import { CELL } from "../lib/paper";
 import { Pick, Sheet, Slide } from "./bits";
 import type { Art } from "./useArt";
-import { type Exporter, type Kind, labelOf } from "./useExport";
+import { type Exporter, type Kind, labelOf, sizeOf } from "./useExport";
 
 const KINDS = [
   { id: "png", name: "PNG", icon: FileImage },
@@ -79,13 +79,9 @@ export function Export({ art, count, tones, out, onClose }: Props) {
   const [clear, setClear] = useState(false);
   const [signed, setSigned] = useState(false);
   const s = out.state;
-  const { w, h } = art.sheet;
+  const { w } = art.sheet;
   const flat = kind === "svg" || kind === "html";
-  // WebP กว้างหรือสูงได้ไม่เกิน 16,383 พิกเซล
-  const longest = (kind === "webp" ? 16_383 : 32_767) / Math.max(w, h);
-  const scale = Math.min(Math.sqrt((mega * 1e6) / (w * h)), longest);
-  const pw = Math.floor(w * scale);
-  const ph = Math.round((h * pw) / w);
+  const { pw, ph } = sizeOf(art.sheet, mega, kind, signed);
   const see = kind !== "jpeg" && clear;
 
   const go = () => void out.start({ art, count, tones, kind, width: pw, clear: see, signed });

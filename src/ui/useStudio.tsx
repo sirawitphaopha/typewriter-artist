@@ -347,7 +347,12 @@ export function useStudio() {
         setError("หางานที่พิมพ์ค้างไว้ไม่เจอ เบราว์เซอร์อาจล้างไปแล้ว เปิดรูปเดิมแล้ววาดด้วย seed เดิมได้");
         return false;
       }
-      if (!(await show(w, mine))) return false;
+      try {
+        if (!(await show(w, mine))) return false;
+      } catch (e) {
+        setError(e instanceof Error ? e.message : String(e)); // รูปหรือฟอนต์เปิดไม่ได้ ต้องไม่เงียบ
+        return false;
+      }
       pickLevel(w.level);
       setShare(w.share);
       return true;

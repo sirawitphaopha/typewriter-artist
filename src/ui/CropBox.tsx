@@ -2,7 +2,7 @@
 import { Crop as CropIcon, PenLine, Scan, SunMoon } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import { t } from "../lib/lang";
-import { clamp, type Crop, type Paper, place, sheetOf } from "../lib/paper";
+import { clamp, type Crop, mostMargin, type Paper, place, sheetOf } from "../lib/paper";
 import { START } from "../lib/recipe";
 import { Pick, Sheet, Slide } from "./bits";
 import type { Photo } from "./useArt";
@@ -11,6 +11,17 @@ const MODES = [
   { id: "fit", name: "เห็นรูปครบ เว้นขอบขาว", icon: Scan },
   { id: "fill", name: "ครอปให้เต็มกรอบ", icon: CropIcon },
 ] as const;
+
+/** แถบขอบขาวเลื่อนได้ไม่เกินนี้ กระดาษเล็กได้น้อยกว่า */
+const WIDEST = 50;
+/** ลูกศรหนึ่งครั้งเลื่อนรูปกี่จุดบนจอ */
+const NUDGE = 12;
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
 
 type Props = {
   photo: Photo;
@@ -45,6 +56,8 @@ export function CropBox({ photo, paper, crop, onDone, onTone, onClose }: Props) 
   const zoom = (v: number) => setC((o) => ({ ...o, zoom: clamp(v, 1, 6) }));
   const px = (r: number[]) => ({ left: r[0]! * k, top: r[1]! * k, width: r[2]! * k, height: r[3]! * k });
   const fill = c.mode === "fill";
+  const widest = Math.min(WIDEST, Math.floor(mostMargin(sheet.mm)));
+  const margin = Math.min(c.margin, widest);
 
   return (
     <Sheet title={t("ครอปรูป")} wide onClose={onClose}>
@@ -55,6 +68,18 @@ export function CropBox({ photo, paper, crop, onDone, onTone, onClose }: Props) 
         >
           <div
             data-crop
+            role={fill ? "application" : undefined}
+            tabIndex={fill ? 0 : undefined}
+            aria-label={fill ? t("ส่วนของรูปที่จะวาด ลูกศรเลื่อน บวกกับลบขยายและย่อ") : undefined}
+            onKeyDown={(e) => {
+              if (!fill || e.ctrlKey || e.metaKey || e.altKey) return;
+              const way = ARROWS[e.key];
+              const by = e.key === "+" || e.key === "=" ? 1.1 : e.key === "-" ? 1 / 1.1 : 0;
+              if (!way && !by) return;
+              e.preventDefault();
+              if (way) move(way[0] * NUDGE, way[1] * NUDGE);
+              else zoom(c.zoom * by);
+            }}
             className={`relative touch-none overflow-hidden bg-white shadow-lg ${fill ? "cursor-grab active:cursor-grabbing" : ""}`}
             style={{ width: sheet.w * k, height: sheet.h * k }}
             onPointerDown={(e) => {
@@ -91,10 +116,18 @@ export function CropBox({ photo, paper, crop, onDone, onTone, onClose }: Props) 
           />
           <Slide
             name={t("ขอบขาวรอบภาพ")}
-            value={c.margin}
-            show={`${c.margin} mm`}
-            max={50}
-            home={fill || paper.id === "photo" ? 0 : START.crop.margin}
+            value={margin}
+            show={`${margin} mm`}
+            max={Math.max(1, widest)}
+            disabled={widest === 0}
+            hint={
+              widest === 0
+                ? t("กระดาษแผ่นนี้เล็กเกินกว่าจะเว้นขอบ")
+                : widest < WIDEST
+                  ? t("กระดาษแผ่นนี้เว้นขอบได้ถึง {n} mm", { n: widest })
+                  : undefined
+            }
+            home={fill || paper.id === "photo" ? 0 : Math.min(START.crop.margin, widest)}
             step={1}
             onChange={(margin) => setC({ ...c, margin })}
           />
@@ -110,7 +143,7 @@ export function CropBox({ photo, paper, crop, onDone, onTone, onClose }: Props) 
             />
           )}
           <p className="text-soft">
-            {t(fill ? "ลากรูปเพื่อเลือกส่วนที่จะวาด หมุนล้อเมาส์เพื่อขยาย" : "รูปอยู่กลางกระดาษทั้งรูป ไม่มีส่วนไหนถูกตัด")}
+            {t(fill ? "ลากรูปหรือกดลูกศรเพื่อเลือกส่วนที่จะวาด หมุนล้อเมาส์เพื่อขยาย" : "รูปอยู่กลางกระดาษทั้งรูป ไม่มีส่วนไหนถูกตัด")}
           </p>
           <div className="mt-auto space-y-1.5">
             <button type="button" className="btn-main w-full" onClick={() => onDone(c)}>

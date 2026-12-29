@@ -55,14 +55,12 @@
     outline: 2px solid var(--accent);
     outline-offset: 2px;
   }
-  /* โหมดมืด ข้อความเตือนกับข้อดีข้อเสียต้องสว่างพออ่านบนพื้นมืด */
+  /* โหมดมืด กล่องเตือนมีพื้นของตัวเอง ส่วนตัวหนังสือแดงกับเขียวที่อยู่บนแผงตรง ๆ คิดจากสีแผงใน lib/legible.tsx */
   [data-dark] {
     color-scheme: dark;
     --color-red-50: #45282a;
     --color-red-100: #5b3537;
-    --color-red-700: #ff9f98;
     --color-red-800: #ffc9c4;
-    --color-green-700: #86d8a0;
   }
   dialog::backdrop {
     background: rgb(20 20 24 / 0.45);

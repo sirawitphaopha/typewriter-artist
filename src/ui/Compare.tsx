@@ -5,7 +5,6 @@ import { FINE, SHARP } from "../lib/ink";
 import type { Tones } from "../lib/keep";
 import { t } from "../lib/lang";
 import { clamp } from "../lib/paper";
-import { Mips } from "./mips";
 import { type Box, drawPane } from "./pane";
 import { Plate, type Want } from "./plate";
 import { Tiles } from "./tiles";
@@ -19,6 +18,14 @@ type Eye = { z: number; x: number; y: number; split: number };
 export type Link = { eye: Eye; asks: Set<() => void> };
 export const newLink = (): Link => ({ eye: { z: 1, x: 0, y: 0, split: 0.5 }, asks: new Set() });
 type Props = { art: Art; count: number; tones: Tones; look: Look; link?: Link };
+/** กดลูกศรหนึ่งครั้งเลื่อนภาพกี่จุดบนจอ */
+const STEP = 60;
+const ARROWS: Record<string, [number, number]> = {
+  ArrowLeft: [-1, 0],
+  ArrowRight: [1, 0],
+  ArrowUp: [0, -1],
+  ArrowDown: [0, 1],
+};
 
 export function Compare({ art, count, tones, look, link }: Props) {
   const { glyphs } = art;
@@ -26,7 +33,8 @@ export function Compare({ art, count, tones, look, link }: Props) {
   const shared = useRef(link ?? newLink());
   const plate = useRef<Plate | null>(null);
   const want = useRef<Want>({ count, ink: tones.ink });
-  const photo = useRef<{ of: ImageBitmap; mips: Mips } | null>(null);
+  /** ที่จับเส้นแบ่งของคนใช้แป้น อยู่ทับเส้นที่วาดในผืนภาพ */
+  const line = useRef<HTMLDivElement>(null);
   const tiles = useRef<Tiles | null>(null);
   const grab = useRef<{ x: number; y: number; line: boolean } | null>(null);
   const asked = useRef(0);
@@ -67,9 +75,7 @@ export function Compare({ art, count, tones, look, link }: Props) {
     const { eye } = shared.current;
     const k = eye.z * fitK();
     const at = { k, x: eye.x * art.sheet.w, y: eye.y * art.sheet.w };
-    const { bitmap } = art.photo;
-    if (photo.current?.of !== bitmap) photo.current = { of: bitmap, mips: new Mips(bitmap) };
-    const job = { art, tones, base: plate.current.mips, photo: photo.current.mips, tiles: tiles.current };
+    const job = { art, tones, base: plate.current.mips, tiles: tiles.current };
     let busy = false;
     const show = (what: "photo" | "art", p: Box, clip: Box) => {
       busy = drawPane(ctx, job, what, at, p, clip) || busy;
@@ -88,6 +94,10 @@ export function Compare({ art, count, tones, look, link }: Props) {
         ctx.beginPath();
         ctx.arc(cut * r, h / 2, 13 * r, 0, 7);
         ctx.fill();
+        if (line.current) {
+          line.current.style.left = `${cut}px`;
+          line.current.ariaValueNow = String(Math.round(eye.split * 100));
+        }
       }
     }
     if (busy) again.current();
@@ -179,13 +189,41 @@ export function Compare({ art, count, tones, look, link }: Props) {
     moved();
   };
 
+  /** ลูกศรเลื่อนภาพ บวกกับลบขยายและย่อ ศูนย์เห็นทั้งแผ่น */
+  const walk = (e: React.KeyboardEvent) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const way = ARROWS[e.key];
+    if (way) {
+      const { eye } = shared.current;
+      const wide = eye.z * fitK() * art.sheet.w;
+      eye.x -= (way[0] * STEP) / wide;
+      eye.y -= (way[1] * STEP) / wide;
+      moved();
+    } else if (e.key === "+" || e.key === "=") zoom(1.25);
+    else if (e.key === "-") zoom(1 / 1.25);
+    else if (e.key === "0") fit();
+    else return;
+    e.preventDefault();
+  };
+  const slip = (e: React.KeyboardEvent) => {
+    const { eye } = shared.current;
+    const to = { ArrowLeft: eye.split - 0.02, ArrowRight: eye.split + 0.02, Home: 0, End: 1 }[e.key];
+    if (to === undefined) return;
+    eye.split = clamp(to, 0.02, 0.98);
+    moved();
+    e.preventDefault();
+  };
+
   return (
     <div className="relative h-full">
       <canvas
         ref={el}
         data-compare={look}
-        aria-label={t("ภาพที่วาด หมุนล้อเมาส์เพื่อขยาย ลากเพื่อเลื่อน")}
-        className="block size-full cursor-grab touch-none active:cursor-grabbing"
+        role="application"
+        tabIndex={0}
+        aria-label={t("ภาพที่วาด ลากหรือกดลูกศรเพื่อเลื่อน หมุนล้อเมาส์หรือกดบวกกับลบเพื่อขยายและย่อ กดศูนย์เห็นทั้งแผ่น")}
+        onKeyDown={walk}
+        className="-outline-offset-4 block size-full cursor-grab touch-none active:cursor-grabbing"
         onPointerDown={(e) => {
           e.currentTarget.setPointerCapture(e.pointerId);
           const x = e.nativeEvent.offsetX;
@@ -208,6 +246,21 @@ export function Compare({ art, count, tones, look, link }: Props) {
         onPointerUp={() => (grab.current = null)}
         onPointerCancel={() => (grab.current = null)}
       />
+      {look === "wipe" && (
+        <div
+          ref={line}
+          role="slider"
+          tabIndex={0}
+          data-split
+          aria-label={t("เส้นแบ่งระหว่างรูปต้นฉบับกับภาพที่พิมพ์ กดลูกศรซ้ายขวาเพื่อเลื่อน")}
+          aria-orientation="horizontal"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={50}
+          onKeyDown={slip}
+          className="pointer-events-none absolute top-1/2 size-9 -translate-1/2 rounded-full"
+        />
+      )}
       {look !== "art" && (
         <div className="pointer-events-none absolute inset-x-0 top-3 flex justify-around">
           <span className="rounded-full bg-panel/90 px-3 py-0.5 shadow">{t("รูปต้นฉบับ")}</span>

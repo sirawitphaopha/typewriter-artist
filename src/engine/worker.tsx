@@ -13,6 +13,7 @@ import { type Face, faceUrl, type Thai } from "../lib/faces";
 import { FINE, type Glyphs, makeStamps, parseGlyphs, SHARP, stamp } from "../lib/ink";
 import { castMoulds, type InkKind, type Moulds } from "../lib/inkmaker";
 import { type Curve, marksOf } from "../lib/level";
+import { STRIP } from "../lib/paper";
 import { BYTES, isHuge } from "../lib/room";
 
 export type DrawJob = {
@@ -140,8 +141,6 @@ async function draw(id: number, job: DrawJob): Promise<Drawn | null> {
   }
 }
 
-/** แถบข้อมูลใต้ภาพสูงกี่ส่วนของความกว้าง */
-const STRIP = 0.04;
 const safe = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;");
 /** ขนาดตัวของบรรทัดข้อมูล ข้อความยาวย่อลงให้อยู่บรรทัดเดียว สระบนล่างไม่กินที่ */
 const small = (say: string, w: number) =>

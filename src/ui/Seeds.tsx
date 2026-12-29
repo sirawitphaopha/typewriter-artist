@@ -23,7 +23,7 @@ export function Seeds({ list, now, photoKey, onOpen, onDrop }: Props) {
               onClick={() => onOpen(s)}
             >
               <span className="grid size-12 shrink-0 place-items-center bg-white">
-                <img src={s.thumb} alt="" className="max-h-12 max-w-12" />
+                <img src={s.thumb} alt="" draggable={false} className="max-h-12 max-w-12" />
               </span>
               <span className="min-w-0">
                 <span className="block font-semibold tabular-nums">{s.seed}</span>
@@ -35,7 +35,7 @@ export function Seeds({ list, now, photoKey, onOpen, onDrop }: Props) {
             <button
               type="button"
               className={`btn px-2 text-red-700 ${sure === s.id ? "font-semibold" : ""}`}
-              aria-label={t("ลบ seed {n}", { n: s.seed })}
+              aria-label={t(sure === s.id ? "ยืนยันลบ seed {n}" : "ลบ seed {n}", { n: s.seed })}
               onBlur={() => setSure("")}
               onClick={() => (sure === s.id ? onDrop(s.id) : setSure(s.id))}
             >

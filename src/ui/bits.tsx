@@ -1,6 +1,6 @@
 // ชิ้นเล็กที่ใช้ทั้งหน้า
 import { ChevronDown, type LucideIcon, TriangleAlert, X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { read, write } from "../lib/keep";
 import { t } from "../lib/lang";
 import type { TipId } from "../lib/tips";
@@ -92,6 +92,7 @@ export function Slide({
   onChange,
 }: SlideProps) {
   const id = useId();
+  const said = show ?? `${Math.round(value * 100)}%`;
   /** ค่าปกติอยู่ตรงกลาง สีในแถบจึงเริ่มจากกลาง ไม่ใช่จากซ้าย */
   const mid = home !== undefined && Math.abs(home - (min + max) / 2) < 1e-6;
   return (
@@ -107,12 +108,13 @@ export function Slide({
           {name}
           {tip && <Info id={tip} />}
         </span>
-        <span className="text-soft tabular-nums">{show ?? `${Math.round(value * 100)}%`}</span>
+        <span className="text-soft tabular-nums">{said}</span>
       </span>
       <input
         id={id}
         type="range"
         aria-label={name}
+        aria-valuetext={said || undefined}
         {...{ min, max, step, value, disabled }}
         data-mid={mid || undefined}
         style={mid ? ({ "--v": `${((value - min) / (max - min)) * 100}%` } as React.CSSProperties) : undefined}
@@ -208,7 +210,8 @@ export function Sheet({
 }) {
   const box = useRef<HTMLDialogElement>(null);
   const down = useRef(false);
-  useEffect(() => {
+  // ต้องปิดก่อนชิ้นนี้หลุดจากหน้า เบราว์เซอร์ถึงคืนโฟกัสให้ปุ่มที่เปิดมา useEffect เก็บกวาดช้าไป
+  useLayoutEffect(() => {
     const d = box.current;
     d?.showModal();
     d?.querySelector<HTMLElement>("[data-first]")?.focus(); // ปุ่มที่ควรกดได้ด้วย Enter เลย ไม่ใช่กากบาท

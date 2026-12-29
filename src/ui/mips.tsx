@@ -2,6 +2,14 @@
 type Picture = HTMLCanvasElement | OffscreenCanvas | ImageBitmap;
 const SMALL = 700; // เล็กกว่านี้ไม่ต้องย่อต่อ
 
+/** ของรูปต้นฉบับ หนึ่งรูปทำครั้งเดียว ทุกหน้าใช้ร่วมกัน */
+const photos = new WeakMap<ImageBitmap, Mips>();
+export function photoMips(of: ImageBitmap) {
+  let m = photos.get(of);
+  if (!m) photos.set(of, (m = new Mips(of)));
+  return m;
+}
+
 export class Mips {
   private levels: Picture[];
   constructor(readonly full: Picture) {

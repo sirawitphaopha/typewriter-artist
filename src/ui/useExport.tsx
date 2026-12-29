@@ -8,7 +8,7 @@ import { attach, fileDate, type Label } from "../lib/label";
 import { lang, t } from "../lib/lang";
 import { SCRIPTS } from "../lib/letters";
 import { likeAt } from "../lib/level";
-import { CELL, PAPERS, SIZES, wideOf } from "../lib/paper";
+import { CELL, PAPERS, SIZES, STRIP, wideOf } from "../lib/paper";
 import { faceOf, FACES, faceUrl } from "../lib/faces";
 import { save } from "./save";
 import { cast } from "./useMoulds";
@@ -27,6 +27,16 @@ export type Order = {
 };
 export type State =
   { at: "idle" } | { at: "busy"; done: number } | { at: "ok"; text: string } | { at: "bad"; text: string };
+
+/** ด้านยาวสุดที่เบราว์เซอร์ทำไฟล์ได้ เผื่อปัดเศษไว้หนึ่งพิกเซล */
+const LONGEST = { webp: 16_382, other: 32_766 };
+/** ขนาดของไฟล์ที่ภาพละเอียด mega ล้านพิกเซล ความสูงรวมแถบข้อมูลใต้ภาพ ทั้งไฟล์ต้องไม่เกินที่เบราว์เซอร์ทำได้ */
+export function sizeOf({ w, h }: { w: number; h: number }, mega: number, kind: Kind, signed: boolean) {
+  const tall = h + (signed ? w * STRIP : 0);
+  const longest = (kind === "webp" ? LONGEST.webp : LONGEST.other) / Math.max(w, tall);
+  const pw = Math.floor(w * Math.min(Math.sqrt((mega * 1e6) / (w * h)), longest));
+  return { pw, ph: Math.round((h * pw) / w) + (signed ? Math.round(pw * STRIP) : 0) };
+}
 
 async function inline(url: string) {
   const blob = await (await fetch(url)).blob();

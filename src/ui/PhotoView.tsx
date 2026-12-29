@@ -17,7 +17,7 @@ export function PhotoView({ photo }: { photo: Photo }) {
         title={t("กดเพื่อดูรูปเต็มจอ")}
         onClick={() => setFrom(el.current?.getBoundingClientRect() ?? null)}
       >
-        <img ref={el} src={photo.url} alt={photo.name} className="max-h-36 max-w-full" />
+        <img ref={el} src={photo.url} alt={photo.name} draggable={false} className="max-h-36 max-w-full" />
         <span className="absolute right-1.5 bottom-1.5 grid size-7 place-items-center rounded-[3px] bg-panel text-ink shadow group-hover:bg-accent group-hover:text-onaccent">
           <Expand size={16} />
         </span>

@@ -1,7 +1,7 @@
 // วาดหนึ่งช่องของหน้าดูภาพ เป็นรูปต้นฉบับหรือภาพที่พิมพ์ ตามตำแหน่งและการขยาย
 import type { Tones } from "../lib/keep";
 import type { Sheet } from "../lib/paper";
-import type { Mips } from "./mips";
+import { type Mips, photoMips } from "./mips";
 import type { Tiles } from "./tiles";
 import type { Art } from "./useArt";
 
@@ -12,14 +12,13 @@ type Job = {
   art: Art;
   tones: Tones;
   base: Mips;
-  photo: Mips;
   tiles: Tiles;
 };
 
 /** คืนว่ายังมีส่วนที่ปั๊มไม่เสร็จ ต้องวาดอีกเฟรม */
 export function drawPane(
   ctx: CanvasRenderingContext2D,
-  { art, tones, base, photo, tiles }: Job,
+  { art, tones, base, tiles }: Job,
   what: "photo" | "art",
   v: { k: number; x: number; y: number },
   p: Box,
@@ -45,7 +44,7 @@ export function drawPane(
     ctx.beginPath();
     ctx.rect(...at.box);
     ctx.clip();
-    ctx.drawImage(photo.pick(at.img[2] * k * r), ...at.img);
+    ctx.drawImage(photoMips(art.photo.bitmap).pick(at.img[2] * k * r), ...at.img);
   } else if (k * r <= baseOf(sheet) * 1.1) {
     ctx.drawImage(base.pick(sheet.w * k * r), 0, 0, sheet.w, sheet.h);
   } else {

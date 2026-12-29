@@ -1,7 +1,7 @@
 type Press = { char?: string; intensity?: number; pan?: number; at?: number };
 export class TypewriterAudio {
   /** เสียงคลอที่ใช้แทนของเดิม */
-  static beds: Record<string, (rate: number) => AudioBuffer>;
+  static beds: Record<string, (rate: number) => AudioBuffer | Promise<AudioBuffer>>;
   /** เปลี่ยนตัวสร้างเสียงของบางเหตุการณ์ */
   static use(voices: Record<string, (g: never, when: number, o: never) => unknown>): void;
   readonly ready: Promise<unknown>;

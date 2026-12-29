@@ -2,6 +2,7 @@
 // ข้อความใหม่ในโค้ดต้องมีคู่ในนี้ ตัวตรวจภาษาอังกฤษฟ้องถ้าเจอภาษาไทยค้างบนจอ
 import { CLICKS_EN, FACES_EN, THEMES_EN } from "./en.themes";
 import { CARE_EN } from "./en.care";
+import { REACH_EN } from "./en.reach";
 import { VIEWER_EN } from "./en.viewer";
 import { EXPLAIN } from "./en.explain";
 import { TIPS_EN } from "./en.tips";
@@ -197,7 +198,6 @@ export const EN: Record<string, string> = {
     "Overlapping ink gets darker, but only the part that’s still white can fill in, so it never goes past black.",
   สุ่มแบบคนพิมพ์: "Random, like a person",
   เข้ากับภาพ: "Follows the picture",
-  "ภาพที่วาด หมุนล้อเมาส์เพื่อขยาย ลากเพื่อเลื่อน": "Your drawing. Scroll to zoom, drag to move",
   ขยาย: "Zoom in",
   ย่อ: "Zoom out",
   เห็นทั้งแผ่น: "Fit page",
@@ -207,7 +207,8 @@ export const EN: Record<string, string> = {
   ขอบขาวรอบภาพ: "White margin",
   ขยายรูป: "Zoom",
   "{n} เท่า": "{n}×",
-  "ลากรูปเพื่อเลือกส่วนที่จะวาด หมุนล้อเมาส์เพื่อขยาย": "Drag to choose the part to draw. Scroll to zoom",
+  "ลากรูปหรือกดลูกศรเพื่อเลือกส่วนที่จะวาด หมุนล้อเมาส์เพื่อขยาย":
+    "Drag or use the arrow keys to choose the part to draw. Scroll to zoom",
   "รูปอยู่กลางกระดาษทั้งรูป ไม่มีส่วนไหนถูกตัด": "The whole photo sits on the page. Nothing is cut off",
   ใช้การวางแบบนี้: "Use this layout",
   อ่านฟอนต์ไม่ได้: "Couldn’t read the font",
@@ -588,6 +589,7 @@ export const EN: Record<string, string> = {
     "This size takes about {gb} GB of memory, which may be too much for this computer. Close other apps first and keep this page in front until it’s done",
   ...VIEWER_EN,
   ...CARE_EN,
+  ...REACH_EN,
   ...CLICKS_EN,
   ...FACES_EN,
   ...THEMES_EN,

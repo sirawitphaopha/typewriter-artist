@@ -40,6 +40,8 @@ export function useFree(
   built: boolean,
   sheet: Sheet,
   fail: (e: string) => void,
+  /** เลิกพิมพ์เองแล้ว ไม่ว่าทางไหน */
+  left: () => void,
 ) {
   const [free, setFree] = useState<Free | null>(null);
   /** ที่เคาะมาก่อนเครื่องพร้อม เรียงตามลำดับ */
@@ -74,7 +76,10 @@ export function useFree(
     if (!able) line.current = [];
     else if (built && line.current.length) void open();
   }, [able, built, open]);
-  const close = useCallback(() => setFree(null), []);
+  const close = useCallback(() => {
+    left();
+    setFree(null);
+  }, [left]);
   // อีกแท็บพิมพ์ต่อบนแผ่นเดียวกัน เอาแผ่นล่าสุดมาวาง ไม่งั้นเคาะในแท็บนี้แล้วทับของอีกแท็บ
   useEffect(
     () =>

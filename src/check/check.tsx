@@ -16,6 +16,7 @@ import { colors } from "./colors";
 import { faces } from "./faces";
 import { NAME } from "../lib/keep";
 import { fresh as freshest } from "./fresh";
+import { reach } from "./reach";
 import { rest } from "./rest";
 import { sheets } from "./sheets";
 import { solid } from "./solid";
@@ -37,6 +38,7 @@ function picked() {
     ...trust,
     ...sheets,
     ...solid,
+    ...reach,
     ...freshest,
     ...faces,
     ...clicks,

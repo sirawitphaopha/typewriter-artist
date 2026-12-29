@@ -70,10 +70,13 @@ const look = async (root: Element) => {
   for (const b of shown) {
     b.scrollIntoView({ block: shown.indexOf(b) % 2 ? "start" : "end" });
     await wait(60);
+    // เบราว์เซอร์แจ้งการเลื่อนตอนวาดเฟรม เครื่องช้าแล้วมาหลังเปิดกล่อง กล่องจึงปิดตามที่ออกแบบไว้
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);
     b.click();
     await wait(40);
     const r = tips()?.getBoundingClientRect();
-    must(r && r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.left >= 0, `${b.title} กล่องตกขอบจอ`);
+    must(r, `${b.title} กดแล้วกล่องไม่เปิด`);
+    must(r.top >= 0 && r.bottom <= innerHeight && r.right <= innerWidth && r.left >= 0, `${b.title} กล่องตกขอบจอ`);
     must(r.height > 90, `${b.title} กล่องเตี้ยเกินอ่าน`);
     const ground = getComputedStyle(tips()!).backgroundColor;
     must(solid(ground), `${b.title} พื้นกล่องต้องทึบ ได้ ${ground}`);

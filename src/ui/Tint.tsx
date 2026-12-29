@@ -1,6 +1,6 @@
 // แปลงสีเป็นขาวดำ เห็นผลทันทีก่อนวาดจริง
 import { Circle, type LucideIcon, type LucideProps, RotateCcw } from "lucide-react";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import { shrink } from "../lib/brush";
 import { EVEN, HUES } from "../lib/develop";
@@ -31,18 +31,23 @@ export function Tint({ photo, value, set }: { photo: Photo | null; value: Part; 
   const el = useRef<HTMLCanvasElement>(null);
   const bitmap = photo?.bitmap;
   const small = useMemo(() => bitmap && shrink(bitmap, WHOLE, WIDE), [bitmap]);
+  const [bad, setBad] = useState(false);
 
   const { split, red, green, blue } = value.color;
   const mix = value.fine?.mix ?? EVEN.mix;
   useEffect(() => {
     if (!small) return;
     let live = true;
-    void engine.grey(small.rgba, small.w, [split, red, green, blue, ...mix]).then((out) => {
-      const c = el.current;
-      if (!live || !c) return;
-      [c.width, c.height] = [small.w, small.h];
-      c.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(out), small.w), 0, 0);
-    });
+    void engine.grey(small.rgba, small.w, [split, red, green, blue, ...mix]).then(
+      (out) => {
+        const c = el.current;
+        if (!live || !c) return;
+        [c.width, c.height] = [small.w, small.h];
+        c.getContext("2d")?.putImageData(new ImageData(new Uint8ClampedArray(out), small.w), 0, 0);
+        setBad(false);
+      },
+      () => live && setBad(true),
+    );
     return () => {
       live = false;
     };
@@ -53,10 +58,11 @@ export function Tint({ photo, value, set }: { photo: Photo | null; value: Part; 
       {photo && (
         <div className="grid grid-cols-2 gap-2 text-center text-[13px] text-soft">
           <span className="grid h-32 place-items-center">
-            <img src={photo.url} alt={t("รูปสี")} className="max-h-32 max-w-full" />
+            <img src={photo.url} alt={t("รูปสี")} draggable={false} className="max-h-32 max-w-full" />
           </span>
           <span className="grid h-32 place-items-center">
-            <canvas ref={el} data-grey aria-label={t("รูปขาวดำที่จะใช้วาด")} className="max-h-32 max-w-full" />
+            <canvas ref={el} data-grey hidden={bad} aria-label={t("รูปขาวดำที่จะใช้วาด")} className="max-h-32 max-w-full" />
+            {bad && <span role="alert">{t("คิดรูปขาวดำไม่ได้ เลื่อนแถบเพื่อลองใหม่")}</span>}
           </span>
           <span>{t("รูปสี")}</span>
           <span>{t("ขาวดำที่ใช้วาด")}</span>
