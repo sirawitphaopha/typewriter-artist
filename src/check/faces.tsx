@@ -54,6 +54,7 @@ export const faces: Test[] = [
       for (const [name, id] of [
         ["PS Pimpdeed II ใหม่", "pimpdeed-2-new"],
         ["Tlwg Mono", "mono"],
+        ["Tlwg Typo", "typo"],
       ] as const) {
         if (!box()) await press("ฟอนต์ไทย");
         await press(name, box()!);
@@ -98,7 +99,8 @@ async function onSpot(html: string, name: string) {
       const key = `${c}${raw[i * 4]}|${raw[i * 4 + 1]}`;
       want.set(key, (want.get(key) ?? 0) + 1);
     }
-    let [far, count] = [0, 0];
+    const far: string[] = [];
+    let count = 0;
     const walk = page.createTreeWalker(page.querySelector("#p")!, 4);
     const range = page.createRange();
     for (let node = walk.nextNode() as Text | null; node; node = walk.nextNode() as Text | null) {
@@ -106,18 +108,27 @@ async function onSpot(html: string, name: string) {
       for (let k = 0; k < node.data.length; k++) {
         const c = node.data[k]!;
         if (c === " " || c === "\u200c" || still(c)) continue;
-        // เบราว์เซอร์นับตัวหน้ากับ ำ เป็นก้อนเดียว วัดแยกตัวไม่ได้ ดูด้วยตาแล้วตรงช่อง
-        if (c === "ำ" || node.data[k + 1] === "ำ") continue;
+        // เบราว์เซอร์นับตัวหน้ากับ ำ เป็นก้อนเดียว วัดแยกตัวได้เฉพาะ ำ ที่อยู่ในกล่องของตัวเอง
+        if (node.data[k + 1] === "ำ" || (c === "ำ" && node.parentElement!.tagName !== "S")) continue;
         range.setStart(node, k);
         range.setEnd(node, k + 1);
         const r = range.getBoundingClientRect();
         // กลางตัวอยู่กลางช่อง ถอยครึ่งช่องคือขอบซ้ายของช่องที่เคาะ
         const x = ((r.left + r.right) / 2 - home.left) / zoom - CELL / 2;
-        if (!want.has(`${c}${Math.round(x)}|${Number.parseInt(line.style.top, 10)}`)) far++;
+        if (!want.has(`${c}${Math.round(x)}|${Number.parseInt(line.style.top, 10)}`))
+          far.push(
+            `${c} ที่ ${x.toFixed(2)}, ${line.style.top} ควรอยู่ที่ ${[...want.keys()]
+              .filter((q) => q.startsWith(c) && q.endsWith(`|${Number.parseInt(line.style.top, 10)}`))
+              .map((q) => q.slice(1).split("|")[0])
+              .join(" ")}`,
+          );
         count++;
       }
     }
-    must(count > 200 && far === 0, `${name} ในไฟล์ HTML อยู่ผิดช่อง ${far} จาก ${count} ตัว`);
+    must(
+      count > 200 && far.length === 0,
+      `${name} ในไฟล์ HTML อยู่ผิดช่อง ${far.length} จาก ${count} ตัว เช่น ${far.slice(0, 6).join(" · ")}`,
+    );
   } finally {
     frame.remove();
   }

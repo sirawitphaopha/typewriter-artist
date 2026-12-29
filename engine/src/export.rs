@@ -157,6 +157,8 @@ fn write_html(
             let wrap = match mark {
                 true if loose || font.wide_marks => Some("u"),
                 false if loose && c >= '\u{e00}' => Some("s"),
+                // ช่องว่างหน้า ำ โดนเบราว์เซอร์จัดรวมกับวงกลมจนแคบลง ตัวข้างหลังเลื่อนตามทั้งบรรทัด แยกกล่องให้
+                false if font.wide_marks && c == 'ำ' => Some("s"),
                 _ => None,
             };
             if mark && !font.wide_marks {

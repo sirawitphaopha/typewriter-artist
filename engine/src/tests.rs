@@ -801,6 +801,10 @@ mod thai {
         assert!(f.wide_marks && !both().wide_marks);
         let out = html(&s, &f, pitch(), &sheet(None), &urls).unwrap();
         assert!(out.contains("<b class=f50>ก<u>\u{200c}\u{e35}</u>M</b>"), "{out}");
+        // ช่องว่างที่ตามด้วย ำ โดนเบราว์เซอร์จัดรวมกันจนแคบลง ำ ต้องมีกล่องของตัวเอง
+        let am = [('ก', 3), ('ำ', 23), ('M', 33)].map(|(ch, x)| Strike { x, y: 5, glyph: id(ch), force: 200 });
+        let out = html(&am, &f, pitch(), &sheet(None), &urls).unwrap();
+        assert!(out.contains("<b class=f50>ก <s>ำ</s>M</b>"), "{out}");
     }
 
     #[test]

@@ -194,7 +194,11 @@ export const reach: Test[] = [
         await close();
         // เรียงลำดับไม่ได้ พิมพ์เองต้องยังได้
         engine.order = no;
-        await fresh(300, 420, "เรียงไม่ได้.png");
+        const missed = await fresh(300, 420, "เรียงไม่ได้.png").then(
+          () => "",
+          (e: Error) => e.message,
+        );
+        must(missed.includes("เรียงลำดับ"), `ต้องพลาดตรงเรียงลำดับ ได้ ${missed}`);
         await until(() => alertText().includes("เรียงลำดับการพิมพ์ภาพนี้ไม่ได้"), "ข้อความเรียงลำดับ", 8000);
         tap("a");
         await until(() => stage().hands, "เรียงพลาดแล้วยังพิมพ์เองได้", 8000);
