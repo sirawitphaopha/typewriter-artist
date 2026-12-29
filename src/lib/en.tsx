@@ -1,6 +1,7 @@
 // ฉบับอังกฤษของหน้าหลัก กุญแจคือข้อความไทยในโค้ด เขียนให้คนอ่านอังกฤษอ่านลื่น ไม่ได้แปลคำต่อคำ
 // ข้อความใหม่ในโค้ดต้องมีคู่ในนี้ ตัวตรวจภาษาอังกฤษฟ้องถ้าเจอภาษาไทยค้างบนจอ
 import { CLICKS_EN, FACES_EN, THEMES_EN } from "./en.themes";
+import { CARE_EN } from "./en.care";
 import { VIEWER_EN } from "./en.viewer";
 import { EXPLAIN } from "./en.explain";
 import { TIPS_EN } from "./en.tips";
@@ -563,8 +564,6 @@ export const EN: Record<string, string> = {
   "เปิดในเบราว์เซอร์ได้เลย ฟอนต์อยู่ในไฟล์": "Opens in any browser, fonts included",
   "ใช้เป็นรูปไม่ได้ ต้องเปิดด้วยเบราว์เซอร์": "Not a picture file, it needs a browser",
   "ล้างทั้งหมด เริ่มใหม่": "Clear everything",
-  "ล้างแล้ว รูป ภาพที่วาด ค่าที่ตั้ง และ seed ทั้งหมด เปิดรูปใหม่ได้เลย":
-    "Cleared: the photo, the picture, your settings and every seed. Open a new photo when you like",
   เอากลับคืน: "Undo",
   ใบคำสั่งพิมพ์ใช้ภาพอีกแบบ: "The typing sheet needs a different picture",
   ภาพที่พิมพ์ตามได้จะละเอียดน้อยกว่าภาพตอนนี้: "The picture you can type by hand has less detail than this one",
@@ -588,6 +587,7 @@ export const EN: Record<string, string> = {
   "ขนาดนี้ใช้แรมราว {gb} GB เครื่องนี้อาจไม่พอ ปิดโปรแกรมอื่นก่อน แล้วเปิดหน้านี้ค้างไว้จนวาดเสร็จ":
     "This size takes about {gb} GB of memory, which may be too much for this computer. Close other apps first and keep this page in front until it’s done",
   ...VIEWER_EN,
+  ...CARE_EN,
   ...CLICKS_EN,
   ...FACES_EN,
   ...THEMES_EN,

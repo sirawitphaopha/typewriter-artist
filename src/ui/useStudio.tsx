@@ -12,6 +12,15 @@ import { guidedWork, keepGuided, keepWork, lastWork, takeWorks, type Work } from
 import { loadGlyphs } from "./glyphs";
 import { type Art, openPhoto, type Photo, thumbOf, useArt } from "./useArt";
 
+/** รูปที่เปิดแล้วไม่ได้ใช้ คืนแรมทันที */
+const toss = (p: Photo) => {
+  p.bitmap.close();
+  URL.revokeObjectURL(p.url);
+};
+
+/** ของที่ล้างไป desk guide คือมีแผ่นที่พิมพ์เองหรือที่ติ๊กใบคำสั่งรวมอยู่ด้วย */
+type Bin = { back: () => Promise<void>; desk: boolean; guide: boolean };
+
 export function useStudio() {
   const [glyphs, setGlyphs] = useState<Glyphs | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
@@ -29,7 +38,7 @@ export function useStudio() {
   const [ready, setReady] = useState(false);
   const { art, setArt, busy, error, setError, draw, stop } = useArt();
   /** ของที่เพิ่งล้างไป เอากลับได้จนกว่าจะเปิดรูปใหม่ */
-  const [bin, setBin] = useState<(() => Promise<void>) | null>(null);
+  const [bin, setBin] = useState<Bin | null>(null);
   /** ล้างหรือเอากลับไปแล้วกี่ครั้ง หน้าเครื่องพิมพ์ดีดเริ่มใหม่ทุกครั้งที่เปลี่ยน */
   const [epoch, setEpoch] = useState(0);
 
@@ -40,13 +49,24 @@ export function useStudio() {
   // อีกแท็บวาดหรือล้าง รายการ seed ในแท็บนี้ตามไปด้วย
   useEffect(() => onOther("seeds", () => setSeeds((old) => newest("seeds", old, readSeeds))), []);
 
-  /** เลือกรูปเองแล้วไม่ต้องเอางานเก่ามาทับ */
-  const touched = useRef(false);
+  /** บัตรคิวของงานที่เปลี่ยนรูปบนจอ งานที่เริ่มก่อนแต่เปิดเสร็จทีหลังต้องไม่ทับงานที่ใหม่กว่า */
+  const queue = useRef({ given: 0, shown: 0 });
+  const ticket = useCallback(() => ++queue.current.given, []);
+  /** จะขึ้นจอแล้ว คืนว่ายังขึ้นได้ไหม */
+  const land = useCallback((n: number) => {
+    if (n < queue.current.shown) return false;
+    queue.current.shown = n;
+    return true;
+  }, []);
   const show = useCallback(
-    async (w: Work) => {
+    async (w: Work, mine: number) => {
       const [ph, r] = [await openPhoto(w.file), recipeOf(w.recipe)];
       const set = await loadGlyphs(faceOf(r.letters));
       const sheet = sheetOf(r.paper, ph.bitmap);
+      if (!land(mine)) {
+        toss(ph);
+        return null;
+      }
       setPhoto(ph);
       setRecipe(r);
       setNow(idOf(ph.key, r));
@@ -63,21 +83,25 @@ export function useStudio() {
       });
       return ph.key;
     },
-    [setArt],
+    [setArt, land],
   );
   // เปิดเว็บมาได้งานเดิม ไม่ต้องหารูปและวาดใหม่
+  const started = useRef(false);
   useEffect(() => {
+    if (started.current) return; // โหมดพัฒนาเรียกซ้ำสองรอบ รอบหลังจะกลายเป็นภาพใหม่มาทับ
+    started.current = true;
     const cut = takeCut();
     if (cut) setError("ครั้งก่อนหน้านี้ถูกปิดระหว่างวาด แรมน่าจะไม่พอ ปิดโปรแกรมอื่นก่อนวาดใหม่ หรือเลือกตัวอักษรใหญ่ขึ้น");
+    const mine = ticket();
     lastWork()
       .then(async (w) => {
-        if (!w || touched.current) return;
-        const key = await show(w);
-        if (cut?.key === key) setRecipe(recipeOf(cut.recipe));
+        if (!w) return;
+        const key = await show(w, mine);
+        if (cut && cut.key === key) setRecipe(recipeOf(cut.recipe));
       })
       .catch(() => undefined) // เบราว์เซอร์ไม่ให้เก็บ หรือของที่เก็บไว้เสีย เริ่มใหม่ได้ตามปกติ
       .finally(() => setReady(true));
-  }, [show, setError]);
+  }, [show, ticket, setError]);
 
   /** เก็บภาพที่วาดเสร็จไว้เปิดต่อครั้งหน้า และใส่ในรายการ seed */
   const settle = useCallback(
@@ -125,9 +149,13 @@ export function useStudio() {
   /** เปิดรูปใหม่ คืนว่าเปิดได้ไหม */
   const open = useCallback(
     async (f: File) => {
+      const mine = ticket();
       try {
         const next = await openPhoto(f);
-        touched.current = true;
+        if (!land(mine)) {
+          toss(next);
+          return false;
+        }
         setBin(null);
         setPhoto((old) => {
           if (old) setTimeout(() => URL.revokeObjectURL(old.url), 1000);
@@ -145,7 +173,7 @@ export function useStudio() {
         return false;
       }
     },
-    [setError],
+    [setError, ticket, land],
   );
 
   /** ล้างทั้งหมด รูป ภาพที่วาด ค่าที่ตั้ง seed แผ่นที่พิมพ์เอง และใบคำสั่งที่ค้าง สีกับภาษายังอยู่ */
@@ -153,7 +181,7 @@ export function useStudio() {
   const wipe = useCallback(() => {
     if (wiping.current) return; // กดซ้ำได้ถุงเปล่ามาแทนถุงแรกที่มีของ
     wiping.current = true;
-    touched.current = true;
+    land(ticket());
     stop();
     const old = { photo, recipe, seeds, now, level, share, art };
     const kept = wipeKept();
@@ -185,8 +213,13 @@ export function useStudio() {
       setShareNow(old.share);
       setEpoch((n) => n + 1);
     };
-    setBin(() => back);
-  }, [photo, recipe, seeds, now, level, share, art, stop, setArt, setError]);
+    const names = Object.keys(kept);
+    setBin({
+      back,
+      desk: names.some((k) => k.endsWith(":desk")),
+      guide: names.some((k) => k.includes(":guide:")),
+    });
+  }, [photo, recipe, seeds, now, level, share, art, stop, setArt, setError, ticket, land]);
   const forget = useCallback(() => setBin(null), []);
 
   const drop = useCallback((id: string) => {
@@ -206,26 +239,31 @@ export function useStudio() {
     [setShare],
   );
 
-  /** ติ๊กใบคำสั่งแล้ว เก็บงานนี้แยกไว้ เปิดเว็บครั้งหน้ากลับมาทำต่อได้ */
-  const keepGuide = useCallback(() => {
-    if (!art) return;
+  /** ติ๊กใบคำสั่งแล้ว เก็บงานนี้แยกไว้ เปิดเว็บครั้งหน้ากลับมาทำต่อได้ คืนว่าเก็บได้ไหม */
+  const keepGuide = useCallback(async () => {
+    if (!art) return true;
     const { photo: ph, recipe: r, raw, curve } = art;
-    keepGuided({ file: ph.file, recipe: r, raw, curve, level, share }).catch(() =>
-      setError("เบราว์เซอร์เก็บงานนี้ไว้เปิดต่อครั้งหน้าไม่ได้ ถ้าปิดหน้านี้ต้องเปิดรูปแล้ววาดใหม่"),
-    );
+    try {
+      await keepGuided({ file: ph.file, recipe: r, raw, curve, level, share });
+      return true;
+    } catch {
+      setError("เบราว์เซอร์เก็บงานนี้ไว้เปิดต่อครั้งหน้าไม่ได้ ถ้าปิดหน้านี้ต้องเปิดรูปแล้ววาดใหม่");
+      return false;
+    }
   }, [art, level, share, setError]);
   /** กลับไปงานที่ทำใบคำสั่งค้างไว้ */
   const resume = useCallback(async () => {
+    const mine = ticket();
     const w = await guidedWork().catch(() => undefined);
     if (!w) {
       setError("หางานที่พิมพ์ค้างไว้ไม่เจอ เบราว์เซอร์อาจล้างไปแล้ว เปิดรูปเดิมแล้ววาดด้วย seed เดิมได้");
       return false;
     }
-    await show(w);
+    if (!(await show(w, mine))) return false;
     pickLevel(w.level);
     setShare(w.share);
     return true;
-  }, [show, pickLevel, setShare, setError]);
+  }, [show, ticket, pickLevel, setShare, setError]);
 
   /** ภาพนี้พิมพ์กี่ครั้งตามความเหมือนที่เลือก */
   const countOf = (a: Art) => (share === null ? countFor(a.curve, level) : Math.max(1, Math.round(a.count * share)));

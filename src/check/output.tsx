@@ -10,7 +10,7 @@ async function save(kind: string, mega?: number, clear = false) {
   if (!box.disabled && box.checked !== clear) box.click();
   await wait(40);
   const n = made.length;
-  await press("ส่งออก", d.querySelector(".overflow-y-auto")!);
+  await press("ส่งออก", d.querySelector("[data-go]")!);
   await until(() => d.querySelector("[role=status],[role=alert]"), `ไฟล์ ${kind}`);
   must(made.length === n + 1, d.querySelector<HTMLElement>("[role=alert]")?.innerText ?? "ไม่มีไฟล์ออกมา");
   return made[n]!;
@@ -117,7 +117,7 @@ export const output: Test[] = [
       must(dead.length === 0, `ปุ่มไม่มีสีตอนชี้ ${dead.map((b) => (b as HTMLElement).innerText).join()}`);
       const wide = all<HTMLElement>("aside *, header *").filter(
         (e) =>
-          e.scrollWidth > e.clientWidth + 1 &&
+          e.scrollWidth > e.clientWidth + 4 && // ปุ่มที่เลือกอยู่จมเยื้องลงขวา ไม่ใช่ของล้น
           e.clientWidth > 0 &&
           getComputedStyle(e).overflowX === "visible" &&
           e.tagName !== "SPAN",

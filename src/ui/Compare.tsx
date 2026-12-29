@@ -1,12 +1,13 @@
 // ดูภาพที่วาดแบบซูมได้ เทียบกับรูปต้นฉบับแบบคู่กันหรือเลื่อนเส้นแบ่ง
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
 import { useCallback, useEffect, useRef } from "react";
-import { FINE, makeStamps, SHARP, stamp } from "../lib/ink";
+import { FINE, SHARP } from "../lib/ink";
 import type { Tones } from "../lib/keep";
 import { t } from "../lib/lang";
 import { clamp } from "../lib/paper";
 import { Mips } from "./mips";
-import { baseOf, type Box, drawPane } from "./pane";
+import { type Box, drawPane } from "./pane";
+import { Plate, type Want } from "./plate";
 import { Tiles } from "./tiles";
 import type { Art } from "./useArt";
 import { useMoulds } from "./useMoulds";
@@ -23,7 +24,8 @@ export function Compare({ art, count, tones, look, link }: Props) {
   const { glyphs } = art;
   const el = useRef<HTMLCanvasElement>(null);
   const shared = useRef(link ?? newLink());
-  const base = useRef<Mips | null>(null);
+  const plate = useRef<Plate | null>(null);
+  const want = useRef<Want>({ count, ink: tones.ink });
   const photo = useRef<{ of: ImageBitmap; mips: Mips } | null>(null);
   const tiles = useRef<Tiles | null>(null);
   const grab = useRef<{ x: number; y: number; line: boolean } | null>(null);
@@ -55,7 +57,7 @@ export function Compare({ art, count, tones, look, link }: Props) {
     asked.current = 0;
     const c = el.current;
     const ctx = c?.getContext("2d");
-    if (!c || !ctx || !base.current || !tiles.current) return;
+    if (!c || !ctx || !plate.current || !tiles.current) return;
     const r = devicePixelRatio;
     const [w, h] = [Math.round(c.clientWidth * r), Math.round(c.clientHeight * r)];
     if (c.width !== w || c.height !== h) [c.width, c.height] = [w, h];
@@ -67,7 +69,7 @@ export function Compare({ art, count, tones, look, link }: Props) {
     const at = { k, x: eye.x * art.sheet.w, y: eye.y * art.sheet.w };
     const { bitmap } = art.photo;
     if (photo.current?.of !== bitmap) photo.current = { of: bitmap, mips: new Mips(bitmap) };
-    const job = { art, tones, base: base.current, photo: photo.current.mips, tiles: tiles.current };
+    const job = { art, tones, base: plate.current.mips, photo: photo.current.mips, tiles: tiles.current };
     let busy = false;
     const show = (what: "photo" | "art", p: Box, clip: Box) => {
       busy = drawPane(ctx, job, what, at, p, clip) || busy;
@@ -105,20 +107,30 @@ export function Compare({ art, count, tones, look, link }: Props) {
     for (const f of shared.current.asks) f();
   }, []);
 
-  useEffect(() => {
-    const c = document.createElement("canvas");
-    const k = baseOf(art.sheet);
-    [c.width, c.height] = [art.sheet.w * k, art.sheet.h * k];
-    const ctx = c.getContext("2d");
-    const s = makeStamps(glyphs, k, tones.ink, fine);
-    if (ctx) for (let i = 0; i < count; i++) stamp(ctx, s, art.raw, i);
-    base.current = new Mips(c);
-  }, [art, count, glyphs, tones.ink, fine]);
-  useEffect(() => {
-    const { raw, sheet } = art;
-    tiles.current = new Tiles({ raw, count, sheet, glyphs, color: tones.ink, moulds: sharp ?? fine });
+  /** แผ่นเล็กตอนซูมใกล้ ใช้จำนวนกับสีเดียวกับภาพทั้งแผ่นที่ขึ้นจออยู่ */
+  const cut = useCallback(() => {
+    if (!plate.current) return;
+    const { count, ink } = plate.current.shown;
+    tiles.current = new Tiles({ raw: art.raw, count, sheet: art.sheet, glyphs, color: ink, moulds: sharp ?? fine });
     again.current();
-  }, [art, count, glyphs, tones.ink, sharp, fine]);
+  }, [art, glyphs, sharp, fine]);
+  const fresh = useRef(cut);
+  useEffect(() => {
+    want.current = { count, ink: tones.ink };
+    plate.current?.set(want.current);
+  }, [count, tones.ink]);
+  useEffect(() => {
+    const p = new Plate(art, fine, want.current, () => fresh.current());
+    plate.current = p;
+    return () => {
+      p.free();
+      plate.current = null;
+    };
+  }, [art, fine]);
+  useEffect(() => {
+    fresh.current = cut;
+    cut();
+  }, [cut]);
 
   useEffect(() => {
     ask();

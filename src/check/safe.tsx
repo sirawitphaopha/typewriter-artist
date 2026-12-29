@@ -4,6 +4,7 @@ import { BACK, GAP, type Hit, makeGuide, type Marks, spell, stacked } from "../l
 import { lettersOf, LETTERS, still } from "../lib/letters";
 import { CELL, sheetOf } from "../lib/paper";
 import { noteDrawing, takeCut } from "../lib/cut";
+import { NAME } from "../lib/keep";
 import { knobsOf, openKeys, START } from "../lib/recipe";
 import { isHuge } from "../lib/room";
 import { guidedWork, lastWork } from "../lib/vault";
@@ -11,11 +12,15 @@ import { desk, tap, typed } from "./free";
 import { close, type Test } from "./steps";
 import { all, button, must, press, stage, until, wait } from "./tools";
 
-const NAME = "typewriter-art:";
 const seeds = () => all("[aria-label='seed ที่เคยวาด'] li").length;
 /** งานที่เก็บในเครื่อง ไม่รวมสีกับภาษา ดูจากที่เก็บจริง ไม่ใช่จากจอ */
 const stored = async () => {
-  const keys = ["seeds", "desk", "guide-now", ...Object.keys(localStorage).filter((k) => k.includes(":guide:"))];
+  const keys = [
+    "seeds",
+    "desk",
+    "guide-now",
+    ...Object.keys(localStorage).filter((k) => k.startsWith(`${NAME}guide:`)),
+  ];
   const [last, guide] = [await lastWork(), await guidedWork()];
   return (
     JSON.stringify(
@@ -117,7 +122,7 @@ export const safe: Test[] = [
       const old = new Set(Object.keys(localStorage));
       rows()[0]!.click();
       await wait(80);
-      const key = Object.keys(localStorage).find((k) => k.includes(":guide:") && !old.has(k))!;
+      const key = Object.keys(localStorage).find((k) => k.startsWith(`${NAME}guide:`) && !old.has(k))!;
       must(key, "ติ๊กแล้วต้องเก็บ");
       await otherTab(({ set }) => set(key.slice(NAME.length), [0, 3, 4]));
       must(on() === 3, `ติ๊กของอีกแท็บต้องขึ้นตาม ได้ ${on()}`);

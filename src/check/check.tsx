@@ -1,4 +1,4 @@
-// ตัวตรวจหน้าเว็บ เปิด ?check=1 แล้วรอผล กดจริงทุกปุ่ม เก็บของที่ผู้ใช้จำไว้แล้วคืนให้ตอนจบ
+// ตัวตรวจหน้าเว็บ เปิด ?check=1 แล้วรอผล กดจริงทุกปุ่ม ที่เก็บแยกจากของจริง (lib/keep.tsx)
 import { craft } from "./craft";
 import { free } from "./free";
 import { output } from "./output";
@@ -6,13 +6,15 @@ import { paper } from "./paper";
 import { fresh, made, names, openAll, picks, type Test } from "./steps";
 import { button, dialog, wait } from "./tools";
 import { setLang } from "../lib/lang";
+import { trust } from "./trust";
 import { typing } from "./typing";
 import { view } from "./view";
 import { counted, untried, watch } from "./cover";
+import { care } from "./care";
 import { clicks } from "./clicks";
 import { colors } from "./colors";
 import { faces } from "./faces";
-import { giveBack, keepSafe } from "./guard";
+import { NAME } from "../lib/keep";
 import { fresh as freshest } from "./fresh";
 import { rest } from "./rest";
 import { safe } from "./safe";
@@ -29,6 +31,8 @@ function picked() {
     ...free,
     ...view,
     ...safe,
+    ...care,
+    ...trust,
     ...freshest,
     ...faces,
     ...clicks,
@@ -54,11 +58,19 @@ const last: Test = [
   },
 ];
 
+/** ทุกอย่างที่เก็บไว้ ยกเว้นของตัวตรวจเอง */
+const real = () =>
+  JSON.stringify(
+    Object.entries(localStorage)
+      .filter(([k]) => !k.startsWith(NAME))
+      .sort(),
+  );
+
 export async function runChecks() {
-  keepSafe();
+  const before = real();
   setLang("th");
   await openAll(); // หัวข้อที่คนใช้พับไว้ ปุ่มข้างในจะไม่ถูกนับว่าลองแล้ว
-  if (button("โหมดมืด")?.ariaPressed === "true") button("โหมดมืด")!.click(); // ทุกข้อเริ่มจากโหมดสว่าง ของเดิมคืนให้ตอนจบ
+  if (button("โหมดมืด")?.ariaPressed === "true") button("โหมดมืด")!.click(); // ทุกข้อเริ่มจากโหมดสว่าง
   await wait(100);
   watch();
   const [url, click] = [URL.createObjectURL, HTMLAnchorElement.prototype.click];
@@ -93,7 +105,8 @@ export async function runChecks() {
       await wait(100);
     }
   }
-  giveBack();
+  const kept = real() === before;
+  out.push({ name: "ของจริงของคนใช้ในเครื่องไม่ถูกแตะ", ok: kept, why: kept ? undefined : "ที่เก็บจริงเปลี่ยนระหว่างตรวจ", ms: 0 });
   HTMLAnchorElement.prototype.click = click;
   HTMLInputElement.prototype.click = pick;
   URL.createObjectURL = url;

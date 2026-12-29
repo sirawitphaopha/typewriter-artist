@@ -235,6 +235,7 @@ export const rest: Test[] = [
       const box = () => pic().getBoundingClientRect();
       const key = (k: string) =>
         document.body.dispatchEvent(new KeyboardEvent("keydown", { key: k, bubbles: true, cancelable: true }));
+      await fresh(); // ข้อก่อนหน้าอาจทิ้งรูปคนละขนาดไว้
       await press("ดูรูปเต็มจอ", document.querySelector("aside")!);
       await until(() => seen() && pic().complete, "ตัวดูรูป", 4000);
       await wait(700);
@@ -275,7 +276,7 @@ export const rest: Test[] = [
       must(stage().hands === typing, "กดแป้นตอนดูรูป เครื่องพิมพ์ดีดต้องไม่พิมพ์");
       await press("ข้อมูลรูป", seen()!);
       await wait(400);
-      must(seen()!.innerText.includes("ทดสอบ.png"), "แผงข้อมูลต้องมีชื่อไฟล์");
+      must(seen()!.innerText.includes(document.querySelector<HTMLImageElement>("aside img")!.alt), "แผงข้อมูลต้องมีชื่อไฟล์");
       key("Escape");
       await until(() => !seen(), "ปิดด้วย Esc", 2000);
     },
@@ -315,7 +316,7 @@ export const rest: Test[] = [
       const wrong = on.filter((e) => sunk(e) !== (e.ariaPressed === "true" || e.ariaSelected === "true"));
       must(wrong.length === 0, `ปุ่มที่จมไม่ตรงกับสถานะ ${names(wrong)}`);
       // กดปุ่มที่ยังไม่ได้เลือก ต้องวิ่งลงไปเลยที่ก่อนแล้วค่อยหยุด
-      const up = on.find((e) => e.ariaPressed === "false" && !e.closest("[aria-label='ภาษาของหน้าเว็บ']"))!;
+      const up = on.find((e) => e.ariaPressed === "false" && e.closest("aside section"))!; // ปุ่มโหมดมืดเปลี่ยนสีทั้งหน้า จับเฟรมไม่ทัน
       const group = up.parentElement!;
       const was = [...group.children].find((e) => e.ariaPressed === "true") as HTMLElement | undefined;
       const from = up.getBoundingClientRect().left;

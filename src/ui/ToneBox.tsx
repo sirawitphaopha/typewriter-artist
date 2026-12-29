@@ -97,6 +97,12 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
     const painted = layer === first ? saved : await pack(paint, small, layer.old);
     onDone({ ...d, tone: { ...tone, paint: painted } });
   };
+  /** รอยที่ระบายรอบนี้และยังไม่ได้ใช้วาด */
+  const painted = () => layer !== first && !(clean(paint) && clean(first.paint) && layer.old === first.old);
+  const [asking, setAsking] = useState(false);
+  const leave = () => (painted() ? setAsking(true) : onClose());
+  /** Esc ครั้งแรกวางแปรงก่อน ครั้งต่อไปค่อยปิดหน้าต่าง */
+  const back = () => (way === "none" ? leave() : setWay("none"));
   const { tone, knobs, fine = EVEN } = d;
   const nudge = (v: Partial<typeof fine>) => setD((o) => ({ ...o, fine: { ...(o.fine ?? EVEN), ...v } }));
   const knobSlides = (ids: KnobId[]) =>
@@ -131,7 +137,7 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
     RANGES.every((x) => tone[x.id] === 0.5) &&
     JSON.stringify(d.color) === JSON.stringify(START.color);
   return (
-    <Sheet title={t("ปรับสีและแสงเงา")} wide="full" onClose={onClose}>
+    <Sheet title={t("ปรับสีและแสงเงา")} wide="full" onClose={leave} onEsc={back}>
       <div className="grid h-[86dvh] min-h-0 grid-cols-[minmax(0,1fr)_400px] max-md:grid-cols-1 min-[2000px]:grid-cols-[minmax(0,1fr)_560px]">
         <ToneView
           {...{ small, photo, recipe, d, paint }}
@@ -291,6 +297,21 @@ export function ToneBox({ photo, recipe, onDone, onClose }: Props) {
           </div>
         </div>
       </div>
+      {asking && (
+        <Sheet title={t("รอยแปรงยังไม่ได้ใช้วาด")} onClose={() => setAsking(false)}>
+          <div className="space-y-4 p-5 min-[2000px]:[zoom:1.4]">
+            <p>{t("ปิดตอนนี้ รอยแปรงที่เพิ่งระบายจะหายไปเลย")}</p>
+            <div className="flex flex-wrap justify-end gap-2">
+              <button type="button" className="btn text-red-700" onClick={onClose}>
+                <Trash2 size={18} /> {t("ทิ้งรอยแปรงแล้วปิด")}
+              </button>
+              <button type="button" className="btn-main" data-first onClick={() => setAsking(false)}>
+                <Brush size={18} /> {t("กลับไประบายต่อ")}
+              </button>
+            </div>
+          </div>
+        </Sheet>
+      )}
     </Sheet>
   );
 }

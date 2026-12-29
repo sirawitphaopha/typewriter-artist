@@ -42,8 +42,19 @@ export const resetTones = (t: Tones): Tones => ({ ...t, ...FIRST_COLORS, ...(t.n
 
 export type Seed = Recipe & { id: string; at: number; photo: string; photoKey: string; thumb: string; count: number };
 
-const NAME = "typewriter-art:";
+/** มีค่าเมื่อเป็นหน้าของตัวตรวจ */
+export const CHECK = new URLSearchParams(location.search).get("check");
+/** ตัวตรวจใช้ที่เก็บคนละชุด งานจริงของคนใช้จึงไม่มีทางโดนลบหรือทับ */
+export const NAME = CHECK ? "typewriter-art-check:" : "typewriter-art:";
 const LIMIT = 80;
+
+// ตรวจรอบใหม่ต้องเริ่มจากว่าง
+if (CHECK === "1")
+  try {
+    for (const k of Object.keys(localStorage)) if (k.startsWith(NAME)) localStorage.removeItem(k);
+  } catch {
+    // เบราว์เซอร์ไม่ให้เก็บ ก็ไม่มีอะไรค้าง
+  }
 
 export function read<T>(key: string, other: T): T {
   try {

@@ -143,9 +143,11 @@ export function film(
 
 /** since คือเริ่มวาดเมื่อไหร่ ไม่บอกคือนับตั้งแต่ฉากขึ้น */
 type Props = { photo: Photo; recipe: Recipe; tones: Tones; count: number; looked: number; since?: number };
-export function Making({ photo, recipe, tones, count, looked, since }: Props) {
+export function Making({ photo, recipe, tones: now, count, looked, since }: Props) {
   const el = useRef<HTMLCanvasElement>(null);
   const [on, setOn] = useState(false);
+  /** สีตอนเริ่ม เปลี่ยนสีระหว่างวาดแล้วฉากไม่เริ่มใหม่ */
+  const [tones] = useState(now);
   const [born] = useState(() => performance.now());
   useEffect(() => {
     const id = setTimeout(() => setOn(true), LATER);

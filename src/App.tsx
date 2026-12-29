@@ -33,7 +33,7 @@ import { recipeOf } from "./lib/recipe";
 import { VERSION } from "./lib/version";
 import { listenClicks } from "./scene/keyclick";
 import { type Noise, QUIET, tune } from "./scene/sound";
-import { Pick, Slide } from "./ui/bits";
+import { Alert, Notice, Pick, Slide } from "./ui/bits";
 import { Compare, type Look } from "./ui/Compare";
 import { CropBox } from "./ui/CropBox";
 import { Export } from "./ui/Export";
@@ -44,6 +44,7 @@ import { Panel } from "./ui/Panel";
 import { ToneBox } from "./ui/ToneBox";
 import { Typeable } from "./ui/Typeable";
 import { Typing } from "./ui/Typing";
+import { useExport } from "./ui/useExport";
 import { useStudio } from "./ui/useStudio";
 
 const TABS: { id: "type" | Look; name: string; icon: LucideIcon }[] = [
@@ -61,20 +62,37 @@ export function App() {
   const { glyphs, photo, recipe, setRecipe, seeds, now, art, busy, error, setError, run } = s;
   const [tones, setTones] = useState<Tones>(() => ({ ...FIRST_TONES, ...read("tones", {}) }));
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("type");
-  const [box, setBox] = useState<"" | "crop" | "tone" | "export" | "guide">("");
+  const [box, openBox] = useState<"" | "crop" | "tone" | "export" | "guide">("");
+  /** วางรูปมาตอนมีหน้าต่างเปิดค้างอยู่กี่ครั้ง เปลี่ยนหน้าต่างแล้วเริ่มนับใหม่ */
+  const [refused, setRefused] = useState(0);
+  const setBox = useCallback((b: typeof box) => {
+    openBox(b);
+    setRefused(0);
+  }, []);
   const [over, setOver] = useState(false);
   const file = useRef<HTMLInputElement>(null);
   const { count, stale, blank } = s;
+  const out = useExport();
+  const going = out.state.at === "busy" ? Math.round(out.state.done * 100) : null;
   useEffect(() => void write("tones", tones), [tones]);
 
   const open = s.open;
-  const take = useCallback(async (f?: File | null) => f && (await open(f)) && setBox("crop"), [open]);
+  const take = useCallback(async (f?: File | null) => f && (await open(f)) && setBox("crop"), [open, setBox]);
+  /** มีหน้าต่างเปิดค้างอยู่ รูปที่วางมาต้องไม่ทับงานในนั้น หน้าจัดวางรูปเปลี่ยนรูปได้เพราะยังไม่มีอะไรให้เสีย */
+  const shut = !!box && box !== "crop";
+  const bring = useCallback(
+    (f?: File | null) => {
+      if (f && shut) setRefused((n) => n + 1);
+      else void take(f);
+    },
+    [take, shut, setRefused],
+  );
   useEffect(() => {
     const paste = (e: ClipboardEvent) =>
-      void take([...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/")));
+      bring([...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/")));
     addEventListener("paste", paste);
     return () => removeEventListener("paste", paste);
-  }, [take]);
+  }, [bring]);
 
   const most = useMemo(() => {
     if (!art) return null;
@@ -125,7 +143,7 @@ export function App() {
       onDrop={(e) => {
         e.preventDefault();
         setOver(false);
-        void take(e.dataTransfer.files[0]);
+        bring(e.dataTransfer.files[0]);
       }}
     >
       <aside className="flex h-full min-h-0 flex-col border-r border-line bg-panel min-[2000px]:[zoom:1.4]">
@@ -290,38 +308,42 @@ export function App() {
               className="btn"
               disabled={!art}
               title={art ? undefined : t("วาดภาพก่อน")}
-              onClick={() => setBox("export")}
+              onClick={() => {
+                out.reset();
+                setBox("export");
+              }}
             >
-              <Download size={18} /> {t("ส่งออก")}
+              {going === null ? <Download size={18} /> : <LoaderCircle size={18} className="animate-spin" />}
+              {going === null ? t("ส่งออก") : t("ส่งออก {n}%", { n: going })}
             </button>
           </div>
         </header>
-        {error && (
-          <p role="alert" className="flex items-center gap-2 bg-red-50 px-4 py-2 text-red-800">
-            <TriangleAlert size={18} className="shrink-0" /> <span className="grow">{t(error)}</span>
-            <button
-              type="button"
-              className="cursor-pointer rounded p-1 hover:bg-red-100"
-              aria-label={t("ปิดข้อความนี้")}
-              onClick={() => setError("")}
-            >
-              <X size={16} />
-            </button>
-          </p>
-        )}
+        {out.state.at === "bad" && box !== "export" && <Alert text={out.state.text} onClose={out.reset} />}
+        {error && <Alert text={t(error)} onClose={() => setError("")} />}
         {s.bin && (
           <p role="status" className="flex flex-wrap items-center gap-3 bg-tint px-4 py-2" data-bin>
             <Eraser size={18} className="shrink-0" />
-            <span className="grow">{t("ล้างแล้ว รูป ภาพที่วาด ค่าที่ตั้ง และ seed ทั้งหมด เปิดรูปใหม่ได้เลย")}</span>
+            <span className="grow">
+              {t("ล้างแล้ว {what}", {
+                what: [
+                  t("รูป ภาพที่วาด ค่าที่ตั้ง และ seed ทั้งหมด"),
+                  s.bin.desk && t("แผ่นที่พิมพ์เอง"),
+                  s.bin.guide && t("ที่ติ๊กไว้ในใบคำสั่ง"),
+                ]
+                  .filter(Boolean)
+                  .join(" · "),
+              })}
+              <span className="ml-3 text-soft">{t("เอากลับคืนได้จนกว่าจะเปิดรูปใหม่หรือปิดเว็บ")}</span>
+            </span>
             <button
               type="button"
               className="btn min-h-8 py-0"
-              onClick={() => void s.bin?.().then(() => setLeft(readProgress()))}
+              onClick={() => void s.bin?.back().then(() => setLeft(readProgress()))}
             >
               <Undo2 size={17} /> {t("เอากลับคืน")}
             </button>
-            <button type="button" className="btn min-h-8 px-2 py-0" aria-label={t("ซ่อนไว้ก่อน")} onClick={s.forget}>
-              <X size={16} />
+            <button type="button" className="btn min-h-8 py-0" onClick={s.forget}>
+              <X size={16} /> {t("ไม่เอากลับแล้ว")}
             </button>
           </p>
         )}
@@ -356,21 +378,27 @@ export function App() {
           </p>
         )}
         <div className="relative min-h-0 flex-1">
-          {busy && photo && <Making {...{ photo, recipe, tones }} {...busy} />}
+          {busy && <Making tones={tones} {...busy} />}
           {glyphs && !flat && (
             <Typing
               key={s.epoch}
               {...{ art, count, blank, own, tones, noise, setNoise }}
               glyphs={art?.glyphs ?? glyphs}
               hidden={view !== "type"}
-              rest={!!busy}
+              rest={!!busy || !!box}
+              ready={s.ready}
             />
           )}
           {art && view !== "type" && <Compare {...{ art, count, tones }} look={view} />}
         </div>
       </main>
 
-      {over && (
+      {refused > 0 && (
+        <Notice key={refused} onEnd={() => setRefused(0)}>
+          {t("ปิดหน้าต่างนี้ก่อน แล้วค่อยวางรูปใหม่")}
+        </Notice>
+      )}
+      {over && !shut && (
         <div className="pointer-events-none fixed inset-3 z-10 grid place-items-center rounded-2xl border-4 border-dashed border-accent bg-panel/80 text-2xl font-semibold">
           {t("วางรูปตรงนี้")}
         </div>
@@ -431,7 +459,7 @@ export function App() {
           }}
         />
       )}
-      {box === "export" && art && <Export {...{ art, count, tones }} onClose={() => setBox("")} />}
+      {box === "export" && art && <Export {...{ art, count, tones, out }} onClose={() => setBox("")} />}
     </div>
   );
 }

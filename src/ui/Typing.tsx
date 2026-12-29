@@ -18,7 +18,7 @@ import {
   X,
   ZoomIn,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import { FINE, type Glyphs } from "../lib/ink";
 import type { Tones } from "../lib/keep";
@@ -35,6 +35,7 @@ import { Pick, Slide } from "./bits";
 import { FreeBar } from "./FreeBar";
 import { HowTo, Tip } from "./HowTo";
 import type { Art } from "./useArt";
+import { useCalm } from "./useCalm";
 import { keepPage, useFree } from "./useFree";
 import { useMoulds } from "./useMoulds";
 
@@ -74,11 +75,19 @@ type Props = {
   noise: Noise;
   setNoise: (n: Noise) => void;
   hidden: boolean;
-  /** กำลังวาดภาพใหม่ ฉากวาดทับอยู่ เครื่องพักไว้ก่อน */
+  /** กำลังวาดภาพใหม่ หรือมีหน้าต่างเปิดทับอยู่ เครื่องพักไว้ก่อน */
   rest: boolean;
+  /** เปิดงานเก่าเสร็จแล้ว */
+  ready: boolean;
 };
-export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, setNoise, hidden, rest }: Props) {
+export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, setNoise, hidden, rest, ready }: Props) {
   const host = useRef<HTMLDivElement>(null);
+  /** ลากแถบความเหมือนอยู่ รอมือหยุดก่อนค่อยเรียงรายการพิมพ์ใหม่ */
+  const lag = useCalm(
+    useMemo(() => ({ art, count }), [art, count]),
+    80,
+  );
+  const steady = lag.art === art ? lag.count : count;
   const stage = useRef<Stage | null>(null);
   const shown = useRef<Art | null>(null);
   const [error, setError] = useState(() => (canShow3d() ? "" : NO_3D));
@@ -95,7 +104,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
   const [trouble, setTrouble] = useState("");
   /** กล้องกับภาพที่พิมพ์ค้าง ก่อนสร้างเวทีใหม่ */
   const kept = useRef<Kept>({ eye: null, art: null, at: 0 });
-  const { free, open, close, renew, sit } = useFree(stage, !!model && !error && !hidden && !rest, own, setTrouble);
+  const { free, open, close, renew, sit } = useFree(stage, !error && !hidden && !rest, !!model, own, setTrouble);
   const glyphs = free?.glyphs ?? drawn;
   const sound = noise.on;
   const usual = Math.max(4, Math.round(count / 120)); // จบในราวสองนาที
@@ -142,8 +151,14 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
     remember(kept.current, s, shown.current);
     sit(s, free);
   }, [free, sit, model, glyphs]);
-  // วาดภาพใหม่เสร็จ เครื่องกลับไปพิมพ์ภาพนั้น
-  useEffect(() => close(), [art, close]);
+  // วาดภาพใหม่เสร็จ เครื่องกลับไปพิมพ์ภาพนั้น งานเก่าที่เพิ่งเปิดเสร็จไม่นับ คนใช้อาจเริ่มพิมพ์เองไปแล้ว
+  const settled = useRef(ready);
+  useEffect(() => {
+    if (settled.current) close();
+  }, [art, close]);
+  useEffect(() => {
+    settled.current = ready;
+  }, [ready]);
   // เก็บแผ่นที่พิมพ์ค้างไว้ เปิดเว็บใหม่พิมพ์ต่อได้
   useEffect(() => {
     if (!free) return;
@@ -164,13 +179,15 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
   };
 
   const moulds = useMoulds(glyphs, tones.kind, FINE);
-  useEffect(() => stage.current?.paint(tones, moulds), [tones, moulds, glyphs, model]);
+  useEffect(() => {
+    if (!hidden) stage.current?.paint(tones, moulds);
+  }, [tones, moulds, glyphs, model, hidden]);
   useEffect(() => {
     if (stage.current) stage.current.speed = speed;
   }, [speed, glyphs, model]);
   useEffect(() => {
-    if (stage.current) stage.current.asleep = rest;
-  }, [rest, glyphs, model]);
+    if (stage.current) stage.current.asleep = rest || hidden;
+  }, [rest, hidden, glyphs, model]);
 
   const real = !!art?.recipe.real;
   const size = blank.mm.join();
@@ -185,7 +202,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
   useEffect(() => {
     if (!art || free) return;
     let live = true;
-    const raw = art.raw.slice(0, count * 4);
+    const raw = art.raw.slice(0, steady * 4);
     engine
       .order(raw, CELL, real ? art.sheet.lineExact : art.sheet.line, real ? "real" : way)
       .then((order) => {
@@ -205,7 +222,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
     return () => {
       live = false;
     };
-  }, [art, count, way, glyphs, real, model, free]);
+  }, [art, steady, way, glyphs, real, model, free]);
 
   const play = (on: boolean) => {
     const s = stage.current;

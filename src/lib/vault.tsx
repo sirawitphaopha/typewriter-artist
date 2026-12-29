@@ -1,4 +1,5 @@
 // งานล่าสุดทั้งชิ้น เก็บไว้ในเบราว์เซอร์ ปิดเว็บแล้วเปิดใหม่ได้งานเดิม ใบคำสั่งที่ติ๊กค้างไว้จึงทำต่อได้
+import { CHECK } from "./keep";
 import type { Curve, LevelId } from "./level";
 import type { Recipe } from "./recipe";
 
@@ -7,9 +8,8 @@ export type Work = { file: File; recipe: Recipe; raw: Uint16Array; curve: Curve 
 export type Guided = Work & { level: LevelId; share: number | null };
 
 // ตัวตรวจใช้ที่เก็บแยก งานจริงของคนใช้จึงไม่โดนทับ
-const check = new URLSearchParams(location.search).get("check");
-const NAME = check ? "typewriter-art-check" : "typewriter-art";
-if (check === "1") indexedDB.deleteDatabase(NAME); // ตรวจรอบใหม่ต้องเริ่มจากไม่มีงาน
+const NAME = CHECK ? "typewriter-art-check" : "typewriter-art";
+if (CHECK === "1") indexedDB.deleteDatabase(NAME); // ตรวจรอบใหม่ต้องเริ่มจากไม่มีงาน
 
 function open() {
   return new Promise<IDBDatabase>((ok, fail) => {

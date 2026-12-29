@@ -35,7 +35,7 @@ function lightAt(x: number, y: number) {
   return sum / (n * n);
 }
 /** รอจนได้ภาพคมของค่าล่าสุด */
-const settle = async () => {
+export const settle = async () => {
   await wait(80);
   await until(() => canvas().ariaBusy === "false", "ภาพตัวอย่าง", 15_000);
   await wait(40);
@@ -52,7 +52,7 @@ async function portrait() {
   return new File([await ctx.canvas.convertToBlob()], "หน้าคน.png", { type: "image/png" });
 }
 /** ลากเมาส์บนรูป ตำแหน่งเป็นส่วนของรูป */
-function drag(el: Element, from: [number, number], to: [number, number]) {
+export function drag(el: Element, from: [number, number], to: [number, number]) {
   const b = el.getBoundingClientRect();
   const send = (type: string, [x, y]: [number, number]) =>
     el.dispatchEvent(
@@ -269,7 +269,7 @@ export const fresh: Test[] = [
       await open();
       await press("HTML", dialog()!);
       const n = made.length;
-      await press("ส่งออก", dialog()!.querySelector(".overflow-y-auto")!);
+      await press("ส่งออก", dialog()!.querySelector("[data-go]")!);
       await until(() => made.length > n, "ไฟล์ HTML ไทย", 20_000);
       const html = new DOMParser().parseFromString(await made[n]!.text(), "text/html");
       const letters = [...html.querySelector("#p")!.textContent!].filter((c) => c !== " " && c !== "\u200c").length;
@@ -363,7 +363,7 @@ export const fresh: Test[] = [
       const go = async (kind: string) => {
         await press(kind, d);
         const n = made.length;
-        await press("ส่งออก", d.querySelector(".overflow-y-auto")!);
+        await press("ส่งออก", d.querySelector("[data-go]")!);
         await until(() => made.length > n, `ไฟล์ ${kind}`, 30_000);
         return made[n]!;
       };

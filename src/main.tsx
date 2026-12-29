@@ -3,9 +3,6 @@ import { createRoot } from "react-dom/client";
 import { App } from "./App";
 import "./styles.css";
 
-// ตัวตรวจถูกตัดกลางทาง คืนของคนใช้ก่อนหน้าเว็บอ่าน มีเฉพาะตอนพัฒนา ไม่ติดไปกับเว็บจริง
-if (import.meta.env.DEV && sessionStorage.getItem("check-kept")) (await import("./check/guard")).giveBack();
-
 const root = document.getElementById("root");
 if (root)
   createRoot(root).render(

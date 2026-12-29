@@ -1,5 +1,6 @@
 // ตรวจภาษาอังกฤษ เปิดทุกหน้าทุกหน้าต่างแล้วต้องไม่มีภาษาไทยค้าง และไม่มีข้อความล้นปุ่ม
 import { EN } from "../lib/en";
+import { NAME } from "../lib/keep";
 import { fresh, type Test } from "./steps";
 import { all, drawn, button, dialog, must, press, until, wait } from "./tools";
 
@@ -106,13 +107,13 @@ export const words: Test[] = [
         must(slots(th) === slots(en), `ช่องแทนค่าไม่ตรง ${th}`);
         must(!THAI.test(en.replace("◌้", "")), `ฉบับอังกฤษมีภาษาไทยปน ${en}`);
       }
-      localStorage.setItem("typewriter-art:lang", '"en"');
+      localStorage.setItem(`${NAME}lang`, '"en"');
       const frame = document.createElement("iframe");
       frame.style.cssText = "position:fixed;inset:0;width:1400px;height:900px;opacity:0.01;pointer-events:none";
       document.body.append(frame);
       try {
         for (const page of ["slides.html", "explain.html"]) {
-          frame.src = `/${page}`;
+          frame.src = `/${page}?check=view`;
           await until(
             () => frame.contentDocument?.URL.includes(page) && frame.contentDocument.querySelector("h2"),
             page,
@@ -129,7 +130,7 @@ export const words: Test[] = [
         }
       } finally {
         frame.remove();
-        localStorage.setItem("typewriter-art:lang", '"th"');
+        localStorage.setItem(`${NAME}lang`, '"th"');
       }
     },
   ],

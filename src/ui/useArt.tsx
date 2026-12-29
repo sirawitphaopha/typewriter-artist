@@ -25,8 +25,8 @@ export type Art = {
   photo: Photo;
   recipe: Recipe;
 };
-/** looked คือดูแสงเงาของรูปไปแล้วกี่ส่วน ครบแล้วค่อยเริ่มเลือกตัวอักษร · since คือเริ่มเมื่อไหร่ ตาม performance.now */
-export type Busy = { count: number; looked: number; since: number } | null;
+/** looked คือดูแสงเงาของรูปไปแล้วกี่ส่วน ครบแล้วค่อยเริ่มเลือกตัวอักษร · since คือเริ่มเมื่อไหร่ ตาม performance.now · photo recipe คือของงานที่กำลังวาดจริง คนใช้อาจเลือกรูปอื่นหรือขยับแถบไปแล้ว */
+export type Busy = { count: number; looked: number; since: number; photo: Photo; recipe: Recipe } | null;
 
 export async function openPhoto(file: File): Promise<Photo> {
   if (!file.type.startsWith("image/")) throw new Error(t("{name} ไม่ใช่ไฟล์รูป", { name: file.name }));
@@ -114,10 +114,10 @@ export function useArt() {
     const mine = ++turn.current;
     setError("");
     const since = performance.now();
-    setBusy({ count: 0, looked: 0, since });
+    setBusy({ count: 0, looked: 0, since, photo, recipe });
     try {
       const done = await makeArt(photo, recipe, (count, looked) => {
-        if (turn.current === mine) setBusy({ count, looked, since });
+        if (turn.current === mine) setBusy({ count, looked, since, photo, recipe });
       });
       if (!done || turn.current !== mine) return null;
       setArt(done);

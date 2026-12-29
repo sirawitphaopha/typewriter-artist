@@ -12,7 +12,7 @@ export function PhotoView({ photo }: { photo: Photo }) {
     <>
       <button
         type="button"
-        className="group relative grid h-36 w-full cursor-zoom-in place-items-center overflow-hidden bg-[color-mix(in_oklab,var(--text)_8%,var(--panel))]"
+        className="group relative grid h-36 w-full cursor-zoom-in place-items-center overflow-hidden bg-[color-mix(in_oklab,var(--text)_8%,var(--panel))] hover:bg-tint"
         aria-label={t("ดูรูปเต็มจอ")}
         title={t("กดเพื่อดูรูปเต็มจอ")}
         onClick={() => setFrom(el.current?.getBoundingClientRect() ?? null)}

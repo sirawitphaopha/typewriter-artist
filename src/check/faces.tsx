@@ -63,7 +63,7 @@ export const faces: Test[] = [
         await open();
         await press("HTML", dialog()!);
         const n = made.length;
-        await press("ส่งออก", dialog()!.querySelector(".overflow-y-auto")!);
+        await press("ส่งออก", dialog()!.querySelector("[data-go]")!);
         await until(() => made.length > n, `ไฟล์ HTML ${name}`, 20_000);
         await close();
         await onSpot(await made[n]!.text(), name);

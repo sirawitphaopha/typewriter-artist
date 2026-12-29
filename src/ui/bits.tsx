@@ -1,5 +1,5 @@
 // ชิ้นเล็กที่ใช้ทั้งหน้า
-import { ChevronDown, type LucideIcon, X } from "lucide-react";
+import { ChevronDown, type LucideIcon, TriangleAlert, X } from "lucide-react";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { read, write } from "../lib/keep";
 import { t } from "../lib/lang";
@@ -148,17 +148,62 @@ export function Pick<V extends string | number>(p: {
   );
 }
 
+/** แถบแดงบอกว่ามีอะไรไม่สำเร็จ อยู่จนกว่าจะกดปิด */
+export function Alert({ text, onClose }: { text: string; onClose: () => void }) {
+  return (
+    <p role="alert" className="flex items-center gap-2 bg-red-50 px-4 py-2 text-red-800">
+      <TriangleAlert size={18} className="shrink-0" /> <span className="grow">{text}</span>
+      <button
+        type="button"
+        className="cursor-pointer rounded p-1 hover:bg-red-100"
+        aria-label={t("ปิดข้อความนี้")}
+        onClick={onClose}
+      >
+        <X size={16} />
+      </button>
+    </p>
+  );
+}
+
+/** ข้อความสั้นที่ลอยเหนือทุกหน้าต่าง หายเองในสี่วินาที */
+export function Notice({ onEnd, children }: { onEnd: () => void; children: ReactNode }) {
+  const box = useRef<HTMLParagraphElement>(null);
+  const end = useRef(onEnd);
+  useEffect(() => {
+    end.current = onEnd;
+  }, [onEnd]);
+  useEffect(() => {
+    box.current?.showPopover();
+    const id = setTimeout(() => end.current(), 4000);
+    return () => clearTimeout(id);
+  }, []);
+  return (
+    <p
+      ref={box}
+      popover="manual"
+      role="status"
+      data-notice
+      className="inset-x-0 top-6 mx-auto w-fit rounded-lg border border-line bg-panel px-5 py-3 text-ink shadow-2xl min-[2000px]:[zoom:1.4]"
+    >
+      {children}
+    </p>
+  );
+}
+
 /** หน้าต่างซ้อน ปิดได้ด้วย Esc กดข้างนอก หรือปุ่มปิด */
 export function Sheet({
   title,
   wide,
   onClose,
+  onEsc = onClose,
   children,
 }: {
   title: string;
   /** full คือแนวนอนเกือบเต็มจอ สำหรับรายการที่แถวยาว */
   wide?: boolean | "full";
   onClose: () => void;
+  /** กด Esc แล้วทำอย่างอื่นก่อนปิด */
+  onEsc?: () => void;
   children: ReactNode;
 }) {
   const box = useRef<HTMLDialogElement>(null);
@@ -166,6 +211,7 @@ export function Sheet({
   useEffect(() => {
     const d = box.current;
     d?.showModal();
+    d?.querySelector<HTMLElement>("[data-first]")?.focus(); // ปุ่มที่ควรกดได้ด้วย Enter เลย ไม่ใช่กากบาท
     return () => d?.close();
   }, []);
   return (
@@ -174,7 +220,14 @@ export function Sheet({
       aria-label={title}
       onCancel={(e) => {
         e.preventDefault();
-        onClose();
+        onEsc();
+      }}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || e.nativeEvent.isComposing) return;
+        // กด Esc สองครั้งติดกัน เบราว์เซอร์ปิดหน้าต่างเองโดยไม่ฟังโปรแกรม จึงรับปุ่มนี้เอง
+        e.preventDefault();
+        e.stopPropagation();
+        onEsc();
       }}
       onPointerDown={(e) => (down.current = e.target === box.current)}
       onClick={(e) => e.target === box.current && down.current && onClose()}

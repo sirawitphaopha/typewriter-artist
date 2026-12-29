@@ -14,7 +14,7 @@ import { loadGlyphs } from "./glyphs";
 export type Free = { desk: Desk; glyphs: Glyphs };
 /** คืนว่าเบราว์เซอร์เก็บได้ไหม */
 export const keepPage = (f: Free) => write("desk", f.desk.page);
-/** สั่งเครื่องทันทีที่พร้อม ใช้ตอนเคาะตัวแรกซึ่งเป็นตัวที่เปิดโหมดนี้ */
+/** สั่งเครื่องทันทีที่พร้อม ใช้ตั้งแต่เคาะตัวแรกซึ่งเป็นตัวที่เปิดโหมดนี้ */
 type First = { act: Act } | { move: Move };
 
 const PLAIN: Record<string, Act> = {
@@ -31,30 +31,45 @@ const PLAIN: Record<string, Act> = {
 /** กดค้างแล้วทำซ้ำได้ ตัวอักษรไม่ซ้ำ เพราะพิมพ์ดีดกดค้างก็ได้ตัวเดียว */
 const REPEATS = new Set([" ", "Backspace", "ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"]);
 
-export function useFree(stage: { current: Stage | null }, able: boolean, sheet: Sheet, fail: (e: string) => void) {
+/** able คือรับการเคาะได้ · built คือเครื่องประกอบเสร็จแล้ว เคาะมาก่อนหน้านั้นจดไว้ให้ */
+export function useFree(
+  stage: { current: Stage | null },
+  able: boolean,
+  built: boolean,
+  sheet: Sheet,
+  fail: (e: string) => void,
+) {
   const [free, setFree] = useState<Free | null>(null);
-  const first = useRef<First | null>(null);
+  /** ที่เคาะมาก่อนเครื่องพร้อม เรียงตามลำดับ */
+  const line = useRef<First[]>([]);
   const kept = useRef<Free | null>(null);
   const opening = useRef(false);
 
   const open = useCallback(
     async (then?: First) => {
-      if (!able || opening.current) return;
+      if (!able) return;
+      if (then) line.current.push(then);
+      if (!built || opening.current) return;
       opening.current = true;
       try {
         const glyphs = await loadGlyphs(FIRST_FACE);
-        first.current = then ?? null;
         const old = read<Page | null>("desk", null);
         kept.current ??= { glyphs, desk: old ? Desk.open(old, glyphs.tileH) : new Desk(sheet, glyphs.tileH) };
         setFree(kept.current);
       } catch (e) {
+        line.current = [];
         fail(e instanceof Error ? e.message : String(e));
       } finally {
         opening.current = false;
       }
     },
-    [able, sheet, fail],
+    [able, built, sheet, fail],
   );
+  // เคาะไว้ตั้งแต่เครื่องยังประกอบไม่เสร็จ พร้อมแล้วเริ่มเอง ไปหน้าอื่นก่อนก็ไม่เอาแล้ว
+  useEffect(() => {
+    if (!able) line.current = [];
+    else if (built && line.current.length) void open();
+  }, [able, built, open]);
   const close = useCallback(() => setFree(null), []);
   // อีกแท็บพิมพ์ต่อบนแผ่นเดียวกัน เอาแผ่นล่าสุดมาวาง ไม่งั้นเคาะในแท็บนี้แล้วทับของอีกแท็บ
   useEffect(
@@ -89,8 +104,11 @@ export function useFree(stage: { current: Stage | null }, able: boolean, sheet: 
       if (!typing(e) || document.querySelector("dialog[open]")) return;
       const letter = glyphOf(e.key) >= 0;
       if (!free) {
-        // เคาะตัวอักษรเมื่อไหร่ก็เริ่มพิมพ์เองได้เลย
-        if (letter && !e.repeat) void open({ act: { do: "type", c: e.key } });
+        // เคาะตัวอักษรเมื่อไหร่ก็เริ่มพิมพ์เองได้เลย ที่เคาะต่อระหว่างรอเครื่องจดไว้ครบทุกแป้น
+        const early = letter ? ({ do: "type", c: e.key } as const) : line.current.length ? PLAIN[e.key] : undefined;
+        if (!early) return;
+        e.preventDefault();
+        if (!e.repeat || REPEATS.has(e.key)) void open({ act: early });
         return;
       }
       const s = stage.current;
@@ -126,13 +144,12 @@ export function useFree(stage: { current: Stage | null }, able: boolean, sheet: 
   /** เวทีพร้อมแล้ว ใส่กระดาษแล้วทำสิ่งที่ค้างไว้ */
   const sit = useCallback((s: Stage, f: Free) => {
     s.sit(f.desk);
-    const todo = first.current;
-    first.current = null;
-    if (!todo) return;
-    if ("act" in todo) s.act(todo.act);
-    else {
-      s.hands?.mouse(todo.move);
-      s.act({ do: "lift" });
+    for (const todo of line.current.splice(0)) {
+      if ("act" in todo) s.act(todo.act);
+      else {
+        s.hands?.mouse(todo.move);
+        s.act({ do: "lift" });
+      }
     }
   }, []);
 

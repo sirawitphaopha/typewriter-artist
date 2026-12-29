@@ -12,7 +12,7 @@ import { none } from "./words";
 
 const kinds = ["PNG", "JPEG", "WebP", "SVG", "HTML"];
 /** ภาพสมมติตัวจิ๋วเต็ม A4 หนึ่งแสนห้าหมื่นครั้ง */
-async function crowd(count = 150_000) {
+export async function crowd(count = 150_000) {
   const glyphs = await loadGlyphs(null);
   const sheet = sheetOf({ ...START.paper, cpi: 30 });
   const raw = new Uint16Array(count * 4);
@@ -247,7 +247,7 @@ export const view: Test[] = [
       must(seeds() === 1 && !document.querySelector("[data-bin]"), "เปิดรูปใหม่แล้วแถบเอากลับคืนต้องหาย");
       await press("ล้างทั้งหมด");
       await until(() => document.querySelector("[data-bin]"), "แถบ", 3000);
-      await press("ซ่อนไว้ก่อน");
+      await press("ไม่เอากลับแล้ว");
       give(await photo(300, 420));
       await crop();
       await drawn();

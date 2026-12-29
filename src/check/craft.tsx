@@ -139,7 +139,7 @@ export const craft: Test[] = [
         await press("PNG", d);
         await slide("ความละเอียด", 8, d);
         const n = made.length;
-        await press("ส่งออก", d.querySelector(".overflow-y-auto")!);
+        await press("ส่งออก", d.querySelector("[data-go]")!);
         await until(() => made.length > n, `ไฟล์หมึก${k.name}`, 90_000);
         const bytes = await crypto.subtle.digest("SHA-1", await made[n]!.arrayBuffer());
         seen.add(new Uint8Array(bytes).join());

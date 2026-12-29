@@ -1,5 +1,16 @@
 // หน้าใบคำสั่งพิมพ์ ติ๊กทีละบรรทัด จำไว้ให้ พิมพ์ลงกระดาษหรือเก็บเป็นไฟล์ได้
-import { ArrowDown, ArrowUp, BookOpen, Check, FileText, FileType, Keyboard, Printer, Settings2 } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  Check,
+  FileText,
+  FileType,
+  Keyboard,
+  Printer,
+  Settings2,
+  TriangleAlert,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import {
@@ -133,7 +144,7 @@ function Preview({ upto, ...job }: Sketch & { upto: number }) {
 export type Progress = { done: number; total: number; pass: number; row: number; photo: string };
 export const readProgress = () => read<Progress | null>("guide-now", null);
 
-type Props = { art: Art; count: number; tones: Tones; onTick: () => void; onClose: () => void };
+type Props = { art: Art; count: number; tones: Tones; onTick: () => Promise<boolean>; onClose: () => void };
 export function GuideView({ art, count, tones, onTick, onClose }: Props) {
   const { glyphs } = art;
   const [order, setOrder] = useState<{ raw: Uint16Array; order: Uint32Array } | null>(null);
@@ -192,7 +203,14 @@ function WhichMachine({ marks, pick }: { marks: Marks; pick: (m: Marks) => void 
   );
 }
 
-function Steps({ order, guide, art, glyphs, tones, onTick }: Sketch & { guide: Guide; onTick: () => void }) {
+function Steps({
+  order,
+  guide,
+  art,
+  glyphs,
+  tones,
+  onTick,
+}: Sketch & { guide: Guide; onTick: () => Promise<boolean> }) {
   const key = `guide:${guide.id}`;
   const [done, setDone] = useState<Set<number>>(() => new Set(read<number[]>(key, [])));
   /** ติ๊กล่าสุดของใบนี้ อีกแท็บอาจติ๊กเพิ่มไว้แล้ว */
@@ -206,18 +224,22 @@ function Steps({ order, guide, art, glyphs, tones, onTick }: Sketch & { guide: G
   const [paper, setPaper] = useState<{ picture: string; pdf: string } | null>(null);
   const lines = useMemo(() => guide.passes.flatMap((p) => p.lines), [guide]);
   const now = lines.find((l) => !done.has(l.id));
+  /** ติ๊กล่าสุดเก็บลงเครื่องไม่ได้ ต้องบอกในหน้านี้ แถบเตือนของหน้าหลักอยู่ข้างหลังมองไม่เห็น */
+  const [lost, setLost] = useState(false);
+  const turn = useRef(0);
   const change = (next: Set<number>) => {
     setDone(next);
-    write(key, [...next]);
+    const ticked = write(key, [...next]);
     const at = lines.find((l) => !next.has(l.id));
     const pass = at ? guide.passes.findIndex((p) => p.lines.includes(at)) + 1 : 0;
-    write(
+    const placed = write(
       "guide-now",
       at && next.size > 0
         ? ({ done: next.size, total: lines.length, pass, row: at.row, photo: guide.title } satisfies Progress)
         : null,
     );
-    onTick();
+    const mine = ++turn.current;
+    void onTick().then((whole) => mine === turn.current && setLost(!(ticked && placed && whole)));
   };
   const toPaper = (pdf: string) => {
     const whole = document.createElement("canvas");
@@ -345,6 +367,17 @@ function Steps({ order, guide, art, glyphs, tones, onTick }: Sketch & { guide: G
           )}
         </div>
       </div>
+      {lost && (
+        <p role="alert" data-lost className="flex items-start gap-2 bg-red-50 px-5 py-2 text-red-800">
+          <TriangleAlert size={18} className="mt-0.5 shrink-0" />
+          {now
+            ? t("เบราว์เซอร์เก็บที่ติ๊กไว้ไม่ได้ ปิดเว็บแล้วจะหาย จดไว้ก่อนว่าถึงรอบที่ {pass} บรรทัด {row}", {
+                pass: guide.passes.findIndex((p) => p.lines.includes(now)) + 1,
+                row: now.row,
+              })
+            : t("เบราว์เซอร์เก็บที่ติ๊กไว้ไม่ได้ ปิดเว็บแล้วจะหาย")}
+        </p>
+      )}
       <footer className="flex items-center gap-4 border-t border-line px-5 py-3">
         <div className="min-w-0 flex-1">
           <span className="tabular-nums" data-progress>
