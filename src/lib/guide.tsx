@@ -1,7 +1,7 @@
 // ใบคำสั่งพิมพ์กับเครื่องจริง แปลงรายการเคาะแป้นเป็นขั้นตอนที่คนทำตามได้ทีละบรรทัด
 // แบบใบคำสั่งมาจาก Platen (MIT) https://github.com/winchxyz/platen
 import { lang, t as tr } from "./lang";
-import { alone, charOf, still } from "./letters";
+import { alone, charOf, LETTERS, still } from "./letters";
 import { CELL, type Paper, PAPERS, type Sheet } from "./paper";
 
 export type Hit = { c: string; light: boolean };
@@ -21,8 +21,8 @@ export type Guide = {
   passes: Pass[];
   setup: string[];
   legend: [string, string][];
-  /** มีตัวที่ต้องเคาะเบา · มีตัวไทย */
-  light: boolean;
+  /** ตัวที่ต้องเคาะเบา แรงกี่ % ของเต็มแรง 0 คือเต็มแรงทุกตัว · มีตัวไทย */
+  light: number;
   thai: boolean;
   marks: Marks;
   margin: number;
@@ -34,8 +34,12 @@ export type Guide = {
 const THAI = /[\u0e00-\u0e7f]/;
 export const GAP = "␣";
 export const BACK = "⌫";
+const FULL = 255;
 /** ข้อเตรียมเครื่องเรื่องเคาะเบา ใบบนกระดาษเปลี่ยนเป็นตัวจางแทนคำว่า เบา */
-export const SOFT = "ตัวที่มีคำว่า เบา ให้เคาะเบากว่าปกติราวครึ่งหนึ่ง ที่เหลือเคาะเต็มแรงเท่ากันทุกตัว";
+export const softly = (p: number) => tr("ตัวที่มีคำว่า เบา ให้เคาะแรงราว {p}% ของปกติ ที่เหลือเคาะเต็มแรงเท่ากันทุกตัว", { p });
+/** ตีนตัวอักษรอยู่ต่ำจากขอบบนของช่องกี่พิกเซล วัดจากตัว M ซึ่งนั่งบนเส้นพอดี */
+export const footOf = (paths: string[]) =>
+  Math.max(...(paths[LETTERS.indexOf("M")]!.match(/-?[\d.]+/g) ?? []).filter((_, i) => i % 2).map(Number));
 const same = (a: Hit[], b: Hit[]) =>
   a.length === b.length && a.every((h, i) => h.c === b[i]!.c && h.light === b[i]!.light);
 
@@ -105,10 +109,12 @@ export type Job = {
   paper: Paper;
   title: string;
   marks?: Marks;
+  /** จาก footOf ของชุดตัวอักษรที่ภาพนี้ใช้ */
+  foot: number;
 };
-export function makeGuide({ raw, order, sheet, paper, title, marks = "back" }: Job): Guide {
+export function makeGuide({ raw, order, sheet, paper, title, marks = "back", foot }: Job): Guide {
   const cells = new Map<number, Map<number, Map<number, Hit[]>>>();
-  let margin = Infinity;
+  let [margin, soft] = [Infinity, FULL];
   for (const i of order) {
     const [x, y, glyph, force] = raw.subarray(i * 4, i * 4 + 4) as unknown as [number, number, number, number];
     const [hx, hy] = [Math.round((x * 2) / CELL), Math.round((y * 2) / sheet.lineExact)];
@@ -116,7 +122,8 @@ export function makeGuide({ raw, order, sheet, paper, title, marks = "back" }: J
     margin = Math.min(margin, col);
     const rows = cells.get(pass) ?? new Map<number, Map<number, Hit[]>>();
     const line = rows.get(row) ?? new Map<number, Hit[]>();
-    const hit = { c: charOf(glyph), light: force < 200 };
+    const hit = { c: charOf(glyph), light: force < FULL };
+    soft = Math.min(soft, force);
     // ตัวที่แคร่ไม่เลื่อน พิมพ์ก่อนหรือหลังแล้วแต่เครื่อง ให้ลงช่องเดียวกันโดยไม่ต้องกดถอยหลัง
     const rest = line.get(col) ?? [];
     line.set(col, still(hit.c) === (marks === "here") ? [hit, ...rest] : [...rest, hit]);
@@ -142,11 +149,7 @@ export function makeGuide({ raw, order, sheet, paper, title, marks = "back" }: J
       l.tokens.some((x) => (x.t === "type" ? THAI.test(x.s) : x.t === "stack" && x.hits.some((k) => THAI.test(k.c)))),
     ),
   );
-  const light = passes.some((p) =>
-    p.lines.some((l) =>
-      l.tokens.some((t) => (t.t === "type" ? t.light : t.t === "stack" && t.hits.some((x) => x.light))),
-    ),
-  );
+  const light = soft < FULL ? Math.min(99, Math.round((soft / FULL) * 100)) : 0;
   return {
     id: digest(raw),
     title,
@@ -175,9 +178,11 @@ export function makeGuide({ raw, order, sheet, paper, title, marks = "back" }: J
       ...(thai ? [tr("ใช้เครื่องพิมพ์ดีดไทยแป้นเกษมณี สระบน สระล่าง และวรรณยุกต์เคาะแล้วแคร่ไม่เลื่อน"), tr(TRY[marks])] : []),
       tr("ระยะบรรทัดแบบเดี่ยว 6 บรรทัดต่อนิ้ว"),
       tr("วางขอบซ้ายกระดาษที่เลข 0 บนไม้บรรทัด แล้วตั้งกั้นหน้าที่ {n} ทุกบรรทัดเริ่มนับจากตรงนี้", { n: margin }),
-      tr("หมุนกระดาษจนขอบบนเสมอแนวพิมพ์ ตรงนี้คือบรรทัดที่ 0"),
+      tr("หมุนกระดาษจนตีนตัว M อยู่ต่ำจากขอบบนกระดาษ {mm} mm ตรงนี้คือบรรทัดที่ 0", {
+        mm: (foot / sheet.perMm).toFixed(1),
+      }),
       tr("พิมพ์ทับ พิมพ์ตัวแรก กดถอยหลังหนึ่งครั้ง แล้วพิมพ์ตัวที่สองลงที่เดิม"),
-      tr(light ? SOFT : "เคาะทุกตัวเต็มแรงเท่ากัน"),
+      light ? softly(light) : tr("เคาะทุกตัวเต็มแรงเท่ากัน"),
       tr("ลองพิมพ์สองสามบรรทัดบนกระดาษทดก่อน ระยะของเครื่องแต่ละเครื่องไม่เท่ากันเป๊ะ"),
     ],
     legend: [
@@ -185,7 +190,7 @@ export function makeGuide({ raw, order, sheet, paper, title, marks = "back" }: J
       [GAP, tr("เว้นหนึ่งช่องระหว่างตัว")],
       ["8× M", tr("พิมพ์ M ติดกัน 8 ตัว")],
       [`M ${BACK} x`, tr("พิมพ์ M กดถอยหลัง แล้วพิมพ์ x ทับ")],
-      ...(light ? ([[tr("เบา"), tr("เคาะเบา")]] as [string, string][]) : []),
+      ...(light ? ([[tr("เบา"), tr("เคาะแรงราว {p}%", { p: light })]] as [string, string][]) : []),
       ...(thai ? ([[marks === "back" ? "→◌้" : "◌้→", tr(LONE[marks])]] as [string, string][]) : []),
     ],
   };

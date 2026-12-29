@@ -2,7 +2,7 @@
 import { useCallback, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import latinUrl from "../fonts/CourierPrime.ttf?url";
-import { INK_KINDS } from "../lib/ink";
+import { FINE, INK_KINDS, SHARP } from "../lib/ink";
 import type { Tones } from "../lib/keep";
 import { attach, fileDate, type Label } from "../lib/label";
 import { lang, t } from "../lib/lang";
@@ -11,6 +11,7 @@ import { likeAt } from "../lib/level";
 import { CELL, PAPERS, SIZES, wideOf } from "../lib/paper";
 import { faceOf, FACES, faceUrl } from "../lib/faces";
 import { save } from "./save";
+import { cast } from "./useMoulds";
 import type { Art } from "./useArt";
 
 export type Kind = "png" | "jpeg" | "webp" | "svg" | "html";
@@ -68,13 +69,25 @@ export function labelOf(art: Art, count: number, tones: Tones): Label & { items:
   return { title: `${photo.name} seed ${r.seed}`, items, text, date, seed: r.seed, recipe };
 }
 
-async function make({ art, count, tones, kind, width, clear, signed }: Order, step: (done: number) => void) {
+async function make(
+  { art, count, tones, kind, width, clear, signed }: Order,
+  step: (done: number) => void,
+  stop: AbortSignal,
+) {
   const { w, h, mm, line } = art.sheet;
   const label = labelOf(art, count, tones);
   const thai = faceOf(art.recipe.letters);
   const urls = thai ? [latinUrl, faceUrl(thai)] : [latinUrl];
+  const text = kind === "svg" || kind === "html";
+  // ใช้ตราหมึกชุดเดียวกับที่ดูบนจอ เปลี่ยนชนิดไฟล์แล้วไม่ต้องปั้นใหม่ ปั้นที่นี่ไม่ได้ก็ให้เธรดทำไฟล์ปั้นเอง
+  const moulds =
+    text || tones.kind === "digital"
+      ? null
+      : await cast(art.glyphs, tones.kind, width / w > 4 ? SHARP : FINE).catch(() => null);
+  if (stop.aborted) return null;
   const job = {
     kind,
+    moulds,
     raw: art.raw.slice(0, count * 4),
     cell: CELL,
     line,
@@ -89,7 +102,10 @@ async function make({ art, count, tones, kind, width, clear, signed }: Order, st
     caption: signed ? label.text : "",
     scale: width / w,
   };
-  const blob = await attach(await engine.file(job, step), kind, label);
+  const made = await engine.file(job, step, stop);
+  if (!made) return null;
+  const blob = await attach(made, kind, label);
+  if (stop.aborted) return null;
   const ext = kind === "jpeg" ? "jpg" : kind;
   save(blob, `${art.photo.name}-seed${art.recipe.seed}-${fileDate(label.date)}.${ext}`);
   return blob.size;
@@ -97,24 +113,35 @@ async function make({ art, count, tones, kind, width, clear, signed }: Order, st
 
 export function useExport() {
   const [state, setState] = useState<State>({ at: "idle" });
-  const busy = useRef(false);
+  /** งานที่ทำอยู่ ว่างคือไม่มี */
+  const busy = useRef<AbortController | null>(null);
   const start = useCallback(async (o: Order) => {
     if (busy.current) return;
-    busy.current = true;
+    const mine = new AbortController();
+    busy.current = mine;
+    const live = () => busy.current === mine;
     setState({ at: "busy", done: 0 });
     try {
-      const n = await make(o, (done) => setState({ at: "busy", done }));
+      const n = await make(o, (done) => live() && setState({ at: "busy", done }), mine.signal);
+      if (n === null || !live()) return;
       setState({ at: "ok", text: t("ส่งออกแล้ว ขนาดไฟล์ {size}", { size: size(n) }) });
     } catch (e) {
-      setState({ at: "bad", text: `${t("ส่งออกไม่สำเร็จ")} ${t(e instanceof Error ? e.message : String(e))}` });
+      if (live())
+        setState({ at: "bad", text: `${t("ส่งออกไม่สำเร็จ")} ${t(e instanceof Error ? e.message : String(e))}` });
     } finally {
-      busy.current = false;
+      if (live()) busy.current = null;
     }
   }, []);
   /** ลืมผลของงานก่อน งานที่ยังทำอยู่ไม่โดน */
   const reset = useCallback(() => {
     if (!busy.current) setState({ at: "idle" });
   }, []);
-  return { state, start, reset };
+  /** หยุดงานที่ทำอยู่ ไม่มีไฟล์ลงเครื่อง */
+  const stop = useCallback(() => {
+    busy.current?.abort();
+    busy.current = null;
+    setState({ at: "idle" });
+  }, []);
+  return { state, start, stop, reset };
 }
 export type Exporter = ReturnType<typeof useExport>;

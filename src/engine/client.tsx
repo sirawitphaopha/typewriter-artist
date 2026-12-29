@@ -125,5 +125,13 @@ export const engine = {
   /** รูปความเข้มที่ตัววาดตั้งใจจะทำให้ได้ */
   want: (rgba: Uint8ClampedArray, sheet: number[], knobs: number[], paint = new Uint8Array()) =>
     ask<Uint8Array>({ do: "want", rgba, sheet, knobs, paint }),
-  file: (job: FileJob, step: (n: number) => void) => ask<Blob>({ do: "file", job }, step),
+  /** ได้ null เมื่อสั่งหยุดผ่าน `stop` */
+  file: (job: FileJob, step: (n: number) => void, stop?: AbortSignal) => {
+    const of = next;
+    const done = ask<Blob | null>({ do: "file", job }, step);
+    stop?.addEventListener("abort", () => {
+      if (waits.has(of)) small().postMessage({ do: "drop", id: next++, of } satisfies Ask);
+    });
+    return done;
+  },
 };

@@ -11,7 +11,7 @@ import init, {
 } from "../../engine/target/pkg/typist.js";
 import { type Face, faceUrl, type Thai } from "../lib/faces";
 import { FINE, type Glyphs, makeStamps, parseGlyphs, SHARP, stamp } from "../lib/ink";
-import { castMoulds, type InkKind } from "../lib/inkmaker";
+import { castMoulds, type InkKind, type Moulds } from "../lib/inkmaker";
 import { type Curve, marksOf } from "../lib/level";
 import { BYTES, isHuge } from "../lib/room";
 
@@ -46,6 +46,8 @@ export type FileJob = {
   /** บรรทัดข้อมูลใต้ภาพ ว่างคือไม่พิมพ์ */
   caption: string;
   scale: number;
+  /** ตราหมึกที่ปั้นไว้แล้ว ไม่มีก็ปั้นเอง */
+  moulds?: Moulds | null;
 };
 export type Ask =
   | { id: number; do: "glyphs"; cell: number; thai: Thai }
@@ -54,6 +56,8 @@ export type Ask =
   | { id: number; do: "want"; rgba: Uint8ClampedArray; sheet: number[]; knobs: number[]; paint: Uint8Array }
   | { id: number; do: "grey"; rgba: Uint8ClampedArray; w: number; tint: number[] }
   | { id: number; do: "file"; job: FileJob }
+  /** เลิกทำไฟล์ของคำสั่ง `of` ไฟล์นั้นได้ null */
+  | { id: number; do: "drop"; of: number }
   /** เลิกวาดภาพที่ค้างอยู่ ไม่มีคำตอบกลับ */
   | { id: number; do: "halt" };
 /** real คือลำดับของแบบพิมพ์ตามได้จริง line ต้องเป็นค่าที่ยังไม่ปัด */
@@ -169,6 +173,8 @@ function signed(text: string, job: FileJob) {
     );
 }
 
+/** งานทำไฟล์ที่สั่งหยุด */
+const dropped = new Set<number>();
 async function picture(id: number, job: FileJob, g: Glyphs) {
   const [w, h] = [Math.round(job.w * job.scale), Math.round(job.h * job.scale)];
   const strip = job.caption ? Math.round(w * STRIP) : 0;
@@ -185,7 +191,8 @@ async function picture(id: number, job: FileJob, g: Glyphs) {
     ctx.textAlign = "center";
     ctx.fillText(job.caption, w / 2, h + strip * 0.6, w * 0.96);
   }
-  const moulds = job.inkKind === "digital" ? null : castMoulds(g, job.inkKind, job.scale > 4 ? SHARP : FINE);
+  const moulds =
+    job.inkKind === "digital" ? null : (job.moulds ?? castMoulds(g, job.inkKind, job.scale > 4 ? SHARP : FINE));
   const stamps = makeStamps(g, job.scale, job.ink, moulds);
   const n = job.raw.length / 4;
   for (let i = 0; i < n; i++) {
@@ -193,6 +200,7 @@ async function picture(id: number, job: FileJob, g: Glyphs) {
     if (i % 4000 === 0) {
       say({ id, progress: i / n });
       await rest();
+      if (dropped.delete(id)) return null;
     }
   }
   const blob = await canvas.convertToBlob({ type: `image/${job.kind}`, quality: 0.95 });
@@ -225,7 +233,11 @@ addEventListener("message", async (e: MessageEvent<Ask>) => {
     else if (a.do === "grey") done(grey_photo(new Uint8Array(a.rgba.buffer), a.w, new Float32Array(a.tint)));
     else if (a.do === "draw") done(await draw(a.id, a.job));
     else if (a.do === "halt") latestDraw = a.id;
-    else done(await file(a.id, a.job));
+    else if (a.do === "drop") dropped.add(a.of);
+    else {
+      const blob = await file(a.id, a.job);
+      done(dropped.delete(a.id) ? null : blob);
+    }
   } catch (err) {
     // ตัววาดหยุดกลางทางเพราะขอแรมเพิ่มไม่ได้ ข้อความของเบราว์เซอร์อ่านไม่รู้เรื่อง
     if (err instanceof WebAssembly.RuntimeError)

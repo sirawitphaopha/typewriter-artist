@@ -14,6 +14,8 @@ import { loadGlyphs } from "./glyphs";
 export type Free = { desk: Desk; glyphs: Glyphs };
 /** คืนว่าเบราว์เซอร์เก็บได้ไหม */
 export const keepPage = (f: Free) => write("desk", f.desk.page);
+/** แผ่นที่อยู่ในเครื่องตอนนี้ ไว้เทียบว่าอีกแท็บเขียนทับหรือยัง */
+export const pageNow = () => JSON.stringify(read<Page | null>("desk", null));
 /** สั่งเครื่องทันทีที่พร้อม ใช้ตั้งแต่เคาะตัวแรกซึ่งเป็นตัวที่เปิดโหมดนี้ */
 type First = { act: Act } | { move: Move };
 
@@ -81,7 +83,7 @@ export function useFree(
         if (!old) return; // ยังไม่เคยหยิบแผ่นมา เปิดเมื่อไหร่ได้แผ่นล่าสุดอยู่แล้ว
         const page = read<Page | null>("desk", null);
         kept.current = page && { ...old, desk: Desk.open(page, old.glyphs.tileH) };
-        if (kept.current) kept.current.desk.gap = old.desk.gap;
+        if (kept.current && !page?.gap) kept.current.desk.gap = old.desk.gap;
         setFree((on) => on && kept.current);
       }),
     [],

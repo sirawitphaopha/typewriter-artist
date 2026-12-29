@@ -4,10 +4,13 @@ import { engine, pulse } from "../engine/client";
 import { sheetOf } from "../lib/paper";
 import { knobsOf, openKeys, START } from "../lib/recipe";
 import type { Part } from "../scene/pick";
-import { visit } from "./care";
+import { handTo, visit } from "./care";
 import { bar, blankPage, click, desk, inside, tap, typed } from "./free";
-import { fresh, type Test } from "./steps";
-import { all, button, must, press, stage, until, wait } from "./tools";
+import { close, fresh, made, open, type Test } from "./steps";
+import { all, button, dialog, must, photo, press, slide, stage, until, wait } from "./tools";
+import { loadGlyphs } from "../ui/glyphs";
+import { cast } from "../ui/useMoulds";
+import { NAME } from "../lib/keep";
 
 /** รูปขาวที่มีสี่เหลี่ยมมืดเล็ก ๆ */
 function spotted(w: number, h: number) {
@@ -183,6 +186,151 @@ export const solid: Test[] = [
       });
       await press("วางอิสระ");
       await fresh();
+    },
+  ],
+  [
+    "หยุดส่งออกกลางทาง ไม่มีไฟล์ลงเครื่อง ส่งออกใหม่ได้ทันที และเปลี่ยนชนิดไฟล์ไม่ปั้นหมึกซ้ำ",
+    async () => {
+      await fresh();
+      await open();
+      const d = dialog()!;
+      await press("PNG", d);
+      await slide("ความละเอียด", 50, d);
+      const n = made.length;
+      const main = () => d.querySelector<HTMLButtonElement>(".btn-main")!;
+      main().click();
+      await until(() => /[1-9]\d*%/.test(main().innerText), "เริ่มพิมพ์ลงไฟล์", 60_000);
+      await press("หยุดส่งออก", d);
+      must(!main().disabled && main().innerText.trim() === "ส่งออก", "หยุดแล้วปุ่มต้องกดได้เลย");
+      must(!button("หยุดส่งออก", d), "หยุดแล้วปุ่มหยุดต้องหายไป");
+      await wait(2500);
+      must(made.length === n, "หยุดแล้วยังมีไฟล์ออกมา");
+      // ปั้นหมึกนับจากคำสั่งที่ส่งให้เธรดปั้น
+      const post = Worker.prototype.postMessage;
+      let casts = 0;
+      Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+        const ask = a[0] as { glyphs?: { paths?: unknown }; do?: string; job?: { moulds?: unknown } };
+        if (ask.glyphs?.paths || (ask.do === "file" && !ask.job?.moulds)) casts++;
+        return (post as (...a: unknown[]) => void).apply(this, a);
+      };
+      try {
+        await slide("ความละเอียด", 8, d);
+        for (const kind of ["PNG", "WebP", "JPEG"]) {
+          const had = made.length;
+          await press(kind, d);
+          main().click();
+          await until(() => made.length > had, `ไฟล์ ${kind}`, 60_000);
+          await until(() => !main().disabled, "ปุ่มกลับมา", 5000);
+        }
+      } finally {
+        Worker.prototype.postMessage = post;
+      }
+      must(casts <= 1, `ส่งออกสามชนิดปั้นหมึก ${casts} ครั้ง`);
+      await close();
+    },
+  ],
+  [
+    "เธรดคำนวณโหลดไม่ขึ้น บอกทุกครั้งที่กด ไม่ใช่ครั้งเดียว เน็ตกลับมาแล้วใช้ต่อได้เลย",
+    async () => {
+      await visit(async (w) => {
+        const page = w.document;
+        await until(() => button("พิมพ์เอง", page)?.disabled === false, "เครื่องพร้อม", 30_000);
+        await wait(500);
+        const Real = w.Worker;
+        const live: Worker[] = [];
+        const post = Real.prototype.postMessage;
+        Real.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+          live.push(this);
+          return (post as (...a: unknown[]) => void).apply(this, a);
+        };
+        const said = () => page.querySelector<HTMLElement>("[role=alert]")?.innerText ?? "";
+        // เน็ตหลุด ไฟล์ของเธรดโหลดไม่ได้
+        w.Worker = class extends Real {
+          constructor() {
+            super(`/ไม่มีไฟล์นี้-${Math.random()}.js`, { type: "module" });
+          }
+        } as typeof Worker;
+        w.document.body.click();
+        await press("ภาพที่พิมพ์", page).catch(() => undefined);
+        handTo(w, await photo(200, 260, "เน็ตหลุด.png"));
+        await press("ใช้การวางแบบนี้", page);
+        await until(() => live.length, "ส่งงานให้เธรด", 8000);
+        for (const x of new Set(live)) x.dispatchEvent(new w.Event("error"));
+        await until(() => said().includes("เธรดคำนวณหยุดทำงาน"), "ข้อความครั้งแรก", 8000);
+        await press("ปิดข้อความนี้", page);
+        await press("วาด", page);
+        await until(() => said().includes("เธรดคำนวณหยุดทำงาน"), "ข้อความครั้งที่สอง", 8000);
+        w.Worker = Real;
+        await press("วาด", page);
+        await until(() => button("ภาพนี้วาดตามค่าปัจจุบันแล้ว", page), "เน็ตกลับมาแล้ววาดได้", 30_000);
+      });
+    },
+  ],
+  [
+    "เธรดปั้นหมึกล้ม บอกงานที่รออยู่ทันที แล้วขอแบบเดิมใหม่ได้ ไม่ค้างไม่จำที่พลาด",
+    async () => {
+      const glyphs = { ...(await loadGlyphs(null)) }; // ชุดใหม่ ยังไม่มีหมึกที่ปั้นไว้
+      const post = Worker.prototype.postMessage;
+      const casters: Worker[] = [];
+      Worker.prototype.postMessage = function (this: Worker, ...a: unknown[]) {
+        casters.push(this);
+        return (post as (...a: unknown[]) => void).apply(this, a);
+      };
+      const ask = () =>
+        Promise.race([
+          cast(glyphs, "typewriter", 2).then(
+            () => "ได้หมึก",
+            () => "บอกว่าพลาด",
+          ),
+          wait(20_000).then(() => "ค้าง"),
+        ]);
+      try {
+        const first = ask();
+        casters[0]!.dispatchEvent(new Event("error"));
+        const [a, b] = [await first, await ask()];
+        must(a === "บอกว่าพลาด" && b === "ได้หมึก", `ครั้งแรก${a} ครั้งที่สอง${b}`);
+      } finally {
+        Worker.prototype.postMessage = post;
+      }
+    },
+  ],
+  [
+    "จอกว้าง 360 ระหว่างส่งออก ปุ่มหยุดอยู่ในกรอบครบทั้งไทยและอังกฤษ",
+    async () => {
+      const lang = localStorage.getItem(`${NAME}lang`);
+      try {
+        await visit(
+          async (w) => {
+            const page = w.document;
+            for (const [l, go, halt] of [
+              ["ไทย", "ส่งออก", "หยุดส่งออก"],
+              ["English", "Export", "Stop export"],
+            ] as const) {
+              await until(() => button(l, page), "ปุ่มภาษา", 20_000);
+              await press(l, page);
+              await until(() => button(go, page)?.disabled === false, "เปิดงานเดิม", 20_000);
+              await press(go, page);
+              const d = page.querySelector<HTMLElement>("dialog[open]")!;
+              await slide(l === "ไทย" ? "ความละเอียด" : "Resolution", 100, d);
+              d.querySelector<HTMLButtonElement>(".btn-main")!.click();
+              const b = await until(() => button(halt, d), "ปุ่มหยุด", 20_000);
+              const edge = d.getBoundingClientRect().right;
+              for (const e of b.parentElement!.children) {
+                const over = Math.round(e.getBoundingClientRect().right - edge);
+                must(over <= 0, `${(e as HTMLElement).innerText} ล้นกรอบ ${over} พิกเซล`);
+              }
+              b.click();
+              await wait(200);
+              d.querySelector<HTMLButtonElement>("button")!.click();
+              await until(() => !page.querySelector("dialog[open]"), "ปิดหน้าส่งออก", 5000);
+            }
+          },
+          [360, 740],
+        );
+      } finally {
+        if (lang === null) localStorage.removeItem(`${NAME}lang`);
+        else localStorage.setItem(`${NAME}lang`, lang);
+      }
     },
   ],
 ];

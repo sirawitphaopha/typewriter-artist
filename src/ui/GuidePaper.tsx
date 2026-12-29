@@ -12,7 +12,7 @@ import {
   type Marks,
   passHow,
   passName,
-  SOFT,
+  softly,
   spaces,
   stacked,
   type Token,
@@ -78,7 +78,11 @@ export function GuidePaper({ guide, done, cpi, seed, picture, pdf, onDone }: Pro
           <h2>{t("เตรียมเครื่อง")}</h2>
           <ol>
             {guide.setup.map((s) => (
-              <li key={s}>{s === t(SOFT) ? t("ตัวจางให้เคาะเบากว่าปกติราวครึ่งหนึ่ง ที่เหลือเคาะเต็มแรงเท่ากันทุกตัว") : s}</li>
+              <li key={s}>
+                {s === softly(guide.light)
+                  ? t("ตัวจางให้เคาะแรงราว {p}% ของปกติ ที่เหลือเคาะเต็มแรงเท่ากันทุกตัว", { p: guide.light })
+                  : s}
+              </li>
             ))}
           </ol>
         </div>
@@ -225,7 +229,7 @@ function Legend({ light, thai, marks }: Pick<Guide, "light" | "thai" | "marks">)
     [keys([hit("M")], 8), t("พิมพ์ M ติดกัน 8 ตัว")],
     [keys([hit("M"), hit("x")]), t("พิมพ์ M กดถอยหลัง แล้วพิมพ์ x ทับ")],
   ];
-  if (light) rows.push([keys([hit("M", true)]), t("ตัวจาง เคาะเบาราวครึ่งหนึ่ง")]);
+  if (light) rows.push([keys([hit("M", true)]), t("ตัวจาง เคาะแรงราว {p}%", { p: light })]);
   if (thai)
     rows.push(
       [keys([hit("้")]), t(LONE[marks])],

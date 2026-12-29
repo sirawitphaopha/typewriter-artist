@@ -8,7 +8,7 @@ import { NAME } from "../lib/keep";
 import { knobsOf, openKeys, START } from "../lib/recipe";
 import { isHuge } from "../lib/room";
 import type { Guided } from "../lib/vault";
-import { desk, tap, typed } from "./free";
+import { blankPage, desk, tap, typed } from "./free";
 import { close, type Test } from "./steps";
 import { all, button, must, press, stage, until, wait } from "./tools";
 
@@ -110,7 +110,7 @@ export const safe: Test[] = [
         const list = get("seeds") as Row[];
         set("seeds", [{ ...list[0]!, seed: 424_242 }, ...list]);
       });
-      must(seeds() === n + 1, `อีกแท็บวาดแล้วรายการต้องขึ้นตาม ได้ ${seeds()} จาก ${n + 1}`);
+      await until(() => seeds() === n + 1, `รายการจากอีกแท็บ ได้ ${seeds()} จาก ${n + 1}`, 5000);
       await press("สุ่มใหม่");
       await until(() => seeds() === n + 2, "วาดเพิ่มในแท็บนี้", 20_000);
       must(
@@ -140,7 +140,10 @@ export const safe: Test[] = [
       await close();
 
       tap("a");
-      await until(() => stage().hands && typed().endsWith("a"), "พิมพ์เอง", 8000);
+      await until(() => stage().hands, "พิมพ์เอง", 8000);
+      await blankPage(); // แผ่นของข้อก่อนอาจค้างอยู่สุดขอบ เคาะแล้วไม่ลง
+      tap("a");
+      must(typed() === "a", `พิมพ์ได้ ${typed()}`);
       await wait(600);
       const from = typed();
       await otherTab(({ get, set }) => {
@@ -182,7 +185,7 @@ export const safe: Test[] = [
       const raw = Uint16Array.from(list);
       const order = await engine.order(raw.slice(), CELL, sheet.lineExact, "real");
       const wrong = (marks: Marks, machine: Marks) => {
-        const guide = makeGuide({ raw, order, sheet, paper, title: "", marks });
+        const guide = makeGuide({ raw, order, sheet, paper, title: "", marks, foot: 12 });
         let [bad, all] = [0, 0];
         guide.passes.forEach((p, pass) => {
           const want = new Map<number, string[]>();

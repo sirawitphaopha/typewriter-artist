@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import {
+  footOf,
   GAP,
   type Guide,
   guideText,
@@ -171,8 +172,17 @@ export function GuideView({ art, count, tones, onTick, onGo, onClose }: Props) {
     };
   }, [art, count]);
   const guide = useMemo(
-    () => order && makeGuide({ ...order, sheet: art.sheet, paper: art.recipe.paper, title: art.photo.name, marks }),
-    [order, art, marks],
+    () =>
+      order &&
+      makeGuide({
+        ...order,
+        sheet: art.sheet,
+        paper: art.recipe.paper,
+        title: art.photo.name,
+        marks,
+        foot: footOf(glyphs.paths),
+      }),
+    [order, art, marks, glyphs],
   );
   const pick = (m: Marks) => {
     setMarks(m);

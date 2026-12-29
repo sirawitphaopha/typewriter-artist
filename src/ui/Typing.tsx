@@ -36,7 +36,7 @@ import { FreeBar } from "./FreeBar";
 import { HowTo, Tip } from "./HowTo";
 import type { Art } from "./useArt";
 import { useCalm } from "./useCalm";
-import { keepPage, useFree } from "./useFree";
+import { keepPage, pageNow, useFree } from "./useFree";
 import { useMoulds } from "./useMoulds";
 
 const WAYS = [
@@ -162,11 +162,26 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
   // เก็บแผ่นที่พิมพ์ค้างไว้ เปิดเว็บใหม่พิมพ์ต่อได้
   useEffect(() => {
     if (!free) return;
-    const id = setTimeout(() => {
+    let stored = pageNow();
+    // ตัวที่เคาะไว้ก่อนเครื่องพร้อมถูกพิมพ์ไปแล้วตรงนี้ ต้องเทียบกับของในเครื่อง ไม่ใช่ถือว่าเก็บแล้ว
+    let saved = JSON.stringify(free.desk.page) === stored ? free.desk.mark : "";
+    const save = () => {
+      const { mark } = free.desk;
+      if (mark === saved) return;
+      saved = mark; // เก็บไม่ได้ก็รอจนขยับอีกครั้งค่อยลองใหม่ ไม่เตือนซ้ำทุกครึ่งวินาที
       if (!keepPage(free)) setTrouble("เบราว์เซอร์เก็บแผ่นนี้ไว้ไม่ได้ เก็บเป็นรูปไว้ก่อนปิดหน้า");
-    }, 400);
-    return () => clearTimeout(id);
-  }, [at, free]);
+      stored = pageNow();
+    };
+    const id = setInterval(save, 400);
+    addEventListener("pagehide", save);
+    document.addEventListener("visibilitychange", save);
+    return () => {
+      clearInterval(id);
+      removeEventListener("pagehide", save);
+      document.removeEventListener("visibilitychange", save);
+      if (pageNow() === stored) save(); // อีกแท็บเขียนแผ่นใหม่กว่ามาแล้ว ห้ามเอาของแท็บนี้ทับ
+    };
+  }, [free]);
   useEffect(() => {
     if (stage.current?.hands) stage.current.hands.thai = thai;
   }, [thai, free]);

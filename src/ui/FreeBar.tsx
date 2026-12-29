@@ -53,7 +53,7 @@ export function FreeBar(p: Props) {
       const { ink, kind: inkKind, paper } = p.tones;
       const look = { ink, inkKind, paper, fonts: [], thai: FIRST_FACE, caption: "", scale };
       const blob = await engine.file({ kind: "png", raw, cell: CELL, line, w, h, mm, ...look }, () => {});
-      save(blob, `typed-${fileDate(new Date())}.png`);
+      if (blob) save(blob, `typed-${fileDate(new Date())}.png`);
     } catch (e) {
       p.onFail(`${t("เก็บเป็นรูปไม่สำเร็จ")} ${t(e instanceof Error ? e.message : String(e))}`);
     }

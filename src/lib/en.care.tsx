@@ -24,6 +24,7 @@ export const CARE_EN: Record<string, string> = {
   ลบที่ติ๊กไว้ของใบนี้: "Delete the ticks on this sheet",
   "รูปนี้มีอีกใบที่พิมพ์ค้างไว้ {n} จาก {all} บรรทัด ใบที่เปิดอยู่เป็นคนละใบ เพราะค่าที่ตั้งหรือความเหมือนไม่เท่ากัน":
     "This photo has another sheet at {n} of {all} lines. The one you opened is different because its settings or likeness are not the same",
+  หยุดส่งออก: "Stop export",
   กลับไปใบนั้น: "Go to that sheet",
   "รอยแปรงของภาพนี้หาไม่เจอ เบราว์เซอร์อาจล้างไปแล้ว จึงกลับไปภาพเดิมไม่ได้":
     "The brush strokes of this picture are missing. The browser may have cleared them, so the same picture cannot be drawn",

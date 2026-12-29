@@ -89,12 +89,12 @@ export const EN: Record<string, string> = {
   "ระยะบรรทัดแบบเดี่ยว 6 บรรทัดต่อนิ้ว": "Single line spacing, 6 lines to the inch",
   "วางขอบซ้ายกระดาษที่เลข 0 บนไม้บรรทัด แล้วตั้งกั้นหน้าที่ {n} ทุกบรรทัดเริ่มนับจากตรงนี้":
     "Line up the paper’s left edge with 0 on the scale and set the left margin at {n}. Every line counts from there",
-  "หมุนกระดาษจนขอบบนเสมอแนวพิมพ์ ตรงนี้คือบรรทัดที่ 0":
-    "Roll the paper until its top edge meets the typing line. That is line 0",
+  "หมุนกระดาษจนตีนตัว M อยู่ต่ำจากขอบบนกระดาษ {mm} mm ตรงนี้คือบรรทัดที่ 0":
+    "Roll the paper until the foot of an M would sit {mm} mm below its top edge. That is line 0",
   "พิมพ์ทับ พิมพ์ตัวแรก กดถอยหลังหนึ่งครั้ง แล้วพิมพ์ตัวที่สองลงที่เดิม":
     "To overstrike: type the first letter, backspace once, and type the second on top",
-  "ตัวที่มีคำว่า เบา ให้เคาะเบากว่าปกติราวครึ่งหนึ่ง ที่เหลือเคาะเต็มแรงเท่ากันทุกตัว":
-    "Where it says “light”, strike about half as hard as usual. Hit everything else at full, even strength",
+  "ตัวที่มีคำว่า เบา ให้เคาะแรงราว {p}% ของปกติ ที่เหลือเคาะเต็มแรงเท่ากันทุกตัว":
+    "Where it says “light”, strike at about {p}% of your usual force. Hit everything else at full, even strength",
   เคาะทุกตัวเต็มแรงเท่ากัน: "Strike every key at the same full strength",
   "ลองพิมพ์สองสามบรรทัดบนกระดาษทดก่อน ระยะของเครื่องแต่ละเครื่องไม่เท่ากันเป๊ะ":
     "Try two or three lines on scrap paper first. No two machines space exactly alike",
@@ -104,7 +104,7 @@ export const EN: Record<string, string> = {
   "พิมพ์ M ติดกัน 8 ตัว": "Type M 8 times in a row",
   "พิมพ์ M กดถอยหลัง แล้วพิมพ์ x ทับ": "Type M, backspace, then x on top",
   เบา: "light",
-  เคาะเบา: "Strike softly",
+  "เคาะแรงราว {p}%": "Strike at about {p}% force",
   "สระบนล่างหรือวรรณยุกต์ เคาะแล้วกดคานเว้นวรรคหนึ่งครั้งให้แคร่เลื่อน":
     "A dead key (Thai vowel or tone mark). Strike it, then tap the space bar once to move on",
   "{m} นาที": "{m} min",
@@ -459,9 +459,9 @@ export const EN: Record<string, string> = {
   ล้างที่ระบาย: "Clear painting",
   วาดตามที่ปรับ: "Draw with these changes",
   คืนค่าตั้งต้นทั้งหมด: "Reset everything",
-  "ตัวจาง เคาะเบาราวครึ่งหนึ่ง": "Pale letters: strike about half as hard",
-  "ตัวจางให้เคาะเบากว่าปกติราวครึ่งหนึ่ง ที่เหลือเคาะเต็มแรงเท่ากันทุกตัว":
-    "Strike pale letters about half as hard as usual. Hit everything else at full, even strength",
+  "ตัวจาง เคาะแรงราว {p}%": "Pale letters: strike at about {p}% force",
+  "ตัวจางให้เคาะแรงราว {p}% ของปกติ ที่เหลือเคาะเต็มแรงเท่ากันทุกตัว":
+    "Strike pale letters at about {p}% of your usual force. Hit everything else at full, even strength",
   พิมพ์จากซ้ายไปขวา: "Type from left to right",
   ต่อ: "cont.",
   กดคานเว้นวรรคหนึ่งครั้ง: "Press the space bar once",

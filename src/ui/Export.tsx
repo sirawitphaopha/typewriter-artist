@@ -1,5 +1,5 @@
 // หน้าส่งออก ห้าชนิด รูปภาพละเอียดได้ถึง 100 ล้านพิกเซล
-import { Check, Download, FileCode, FileImage, LoaderCircle, Minus, PenTool, TriangleAlert } from "lucide-react";
+import { Check, Download, FileCode, FileImage, LoaderCircle, Minus, PenTool, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import type { Tones } from "../lib/keep";
 import { t } from "../lib/lang";
@@ -168,14 +168,21 @@ export function Export({ art, count, tones, out, onClose }: Props) {
         </div>
       </div>
       <footer data-go className="space-y-2 border-t border-line px-5 py-3">
-        <button type="button" className="btn-main w-full" disabled={s.at === "busy"} onClick={go}>
-          {s.at === "busy" ? <LoaderCircle size={18} className="animate-spin" /> : <Download size={18} />}
-          {s.at !== "busy"
-            ? t("ส่งออก")
-            : s.done < 0.99
-              ? t("กำลังพิมพ์ลงไฟล์ {n}%", { n: Math.round(s.done * 100) })
-              : t("กำลังบีบอัดไฟล์…")}
-        </button>
+        <div className="flex flex-wrap gap-2">
+          <button type="button" className="btn-main grow-[99]" disabled={s.at === "busy"} onClick={go}>
+            {s.at === "busy" ? <LoaderCircle size={18} className="animate-spin" /> : <Download size={18} />}
+            {s.at !== "busy"
+              ? t("ส่งออก")
+              : s.done < 0.99
+                ? t("กำลังพิมพ์ลงไฟล์ {n}%", { n: Math.round(s.done * 100) })
+                : t("กำลังบีบอัดไฟล์…")}
+          </button>
+          {s.at === "busy" && (
+            <button type="button" className="btn grow" onClick={out.stop}>
+              <X size={18} /> {t("หยุดส่งออก")}
+            </button>
+          )}
+        </div>
         <div className="min-h-7">
           {s.at === "ok" && (
             <p role="status" className="flex items-center gap-2 text-green-700">

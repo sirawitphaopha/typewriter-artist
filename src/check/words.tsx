@@ -134,4 +134,22 @@ export const words: Test[] = [
       }
     },
   ],
+  [
+    "ลิงก์ของทุกหน้ามีคำอธิบาย รูปตัวอย่าง และไอคอนแท็บ ไฟล์มีจริง",
+    async () => {
+      for (const page of ["", "slides.html", "explain.html"]) {
+        const d = new DOMParser().parseFromString(await (await fetch(`/${page}`)).text(), "text/html");
+        const of = (p: string) =>
+          d.querySelector<HTMLMetaElement>(`meta[property="${p}"], meta[name="${p}"]`)?.content ?? "";
+        for (const p of ["description", "og:title", "og:description"]) must(of(p).length > 15, `หน้า /${page} ไม่มี ${p}`);
+        must(/^https:.*\/share\.jpg$/.test(of("og:image")), `รูปต้องเป็นที่อยู่เต็ม ได้ ${of("og:image")}`);
+        for (const l of d.querySelectorAll('link[rel$="icon"]')) {
+          const got = await fetch(l.getAttribute("href")!);
+          must(got.headers.get("content-type")?.startsWith("image/"), `ไอคอน ${l.getAttribute("href")} ไม่มีจริง`);
+        }
+      }
+      const pic = await createImageBitmap(await (await fetch("/share.jpg")).blob());
+      must(pic.width === 1200 && pic.height === 630, `รูปตัวอย่างขนาด ${pic.width} × ${pic.height}`);
+    },
+  ],
 ];

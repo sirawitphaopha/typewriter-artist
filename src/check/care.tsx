@@ -1,5 +1,6 @@
 // ตรวจเรื่องที่คนใช้เจอบ่อย เครื่องที่ซ่อนอยู่ต้องพัก ลากแถบกับภาพใหญ่ไม่ค้าง รอยแปรงไม่หาย รูปใหม่ไม่โดนทับ และพิมพ์เร็วตัวไม่หาย
 import { stamp, makeStamps } from "../lib/ink";
+import { NAME } from "../lib/keep";
 import { charOf } from "../lib/letters";
 import type { Stage } from "../scene/stage";
 import { baseOf } from "../ui/pane";
@@ -7,7 +8,7 @@ import { Plate } from "../ui/plate";
 import type { Art } from "../ui/useArt";
 import { drag, settle } from "./fresh";
 import { close, fresh, open, type Test } from "./steps";
-import { button, dialog, drawn, give, must, photo, press, slide, stage, strikes, text, until, wait } from "./tools";
+import { button, dialog, give, must, photo, press, slide, stage, strikes, text, until, wait } from "./tools";
 import { crowd } from "./view";
 
 const frames = () =>
@@ -233,7 +234,9 @@ export const care: Test[] = [
   [
     "เปิดเว็บแล้วพิมพ์ทันที ได้ครบทุกตัวตามลำดับ งานเก่าที่เปิดเสร็จทีหลังไม่ปิดโหมดพิมพ์เอง",
     async () => {
-      await drawn();
+      await fresh(300, 420, "งานเก่าช้า.png");
+      await wait(700);
+      localStorage.removeItem(`${NAME}desk`); // หัวพิมพ์ที่ข้ออื่นทิ้งไว้สุดขอบขวา เคาะแล้วไม่ลง
       await visit(async (w, shown, free) => {
         const tap = (k: string) => {
           for (const type of ["keydown", "keyup"])

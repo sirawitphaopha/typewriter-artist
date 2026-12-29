@@ -7,7 +7,8 @@ const BELL = 8; // กระดิ่งดังก่อนสุดขอบ�
 const TAB = 5;
 /** jam คือสุดขอบแล้วกดไม่ลง · ring คือถึงจุดที่กระดิ่งดัง */
 export type Struck = { jam: boolean; ring: boolean };
-export type Page = { sheet: Sheet; raw: number[]; x: number; y: number };
+/** gap ไม่มีคือแผ่นที่เก็บถึงรุ่น 0.2.6 */
+export type Page = { sheet: Sheet; raw: number[]; x: number; y: number; gap?: number };
 
 export class Desk {
   raw = new Uint16Array(4096);
@@ -112,8 +113,13 @@ export class Desk {
     this.y = clamp(y, 0, this.low);
   }
 
+  /** เปลี่ยนเมื่อมีอะไรต้องเก็บใหม่ รวมหัวพิมพ์ที่ขยับโดยไม่ได้พิมพ์ */
+  get mark() {
+    return [this.count, this.x, this.y, this.gap].join();
+  }
   get page(): Page {
-    return { sheet: this.sheet, raw: [...this.raw.subarray(0, this.count * 4)], x: this.x, y: this.y };
+    const raw = [...this.raw.subarray(0, this.count * 4)];
+    return { sheet: this.sheet, raw, x: this.x, y: this.y, gap: this.gap };
   }
   static open(p: Page, tileH: number) {
     const d = new Desk(p.sheet, tileH);
@@ -121,7 +127,7 @@ export class Desk {
     d.raw.set(p.raw);
     d.count = p.raw.length / 4;
     for (let i = 0; i < d.count; i++) d.order[i] = i;
-    [d.x, d.y] = [p.x, p.y];
+    [d.x, d.y, d.gap] = [p.x, p.y, p.gap ?? d.gap];
     return d;
   }
 }

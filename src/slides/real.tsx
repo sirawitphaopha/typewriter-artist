@@ -1,9 +1,10 @@
 // สไลด์เรื่องพิมพ์ตามกับเครื่องจริง สี่รอบกับใบคำสั่ง
 import { t as tr } from "../lib/lang";
 import { engine } from "../engine/client";
-import { hours, makeGuide, spaces } from "../lib/guide";
+import { hours, makeGuide, spaces, footOf } from "../lib/guide";
 import { stamp } from "../lib/ink";
 import { CELL } from "../lib/paper";
+import { loadGlyphs } from "../ui/glyphs";
 import { draw, fit, H, INK, type Made, PALE, part, RED, say, sheet, SHEET, SOFT, tools, W } from "./kit";
 import type { Slide } from "./list";
 
@@ -72,6 +73,7 @@ async function guideFilm(): Promise<Made> {
     sheet: SHEET,
     paper: { id: "custom", custom: [107, 137], turn: "auto", cpi: 10, long: 297 },
     title: tr("ประภาคาร"),
+    foot: footOf((await loadGlyphs(null)).paths),
   });
   const lines = guide.passes[0]!.lines.slice(8, 14);
   return {

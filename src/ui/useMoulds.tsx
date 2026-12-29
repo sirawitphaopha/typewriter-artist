@@ -17,6 +17,14 @@ function open() {
     if (data.ok) wait?.ok(data.ok);
     else wait?.fail(new Error(data.error));
   });
+  // โหลดไฟล์ของเธรดไม่ได้ บอกทุกงานที่รออยู่ แล้วเปิดใหม่ตอนมีงานถัดไป
+  w.addEventListener("error", () => {
+    if (worker !== w) return;
+    worker = undefined;
+    const all = [...waits.values()];
+    waits.clear();
+    for (const wait of all) wait.fail(new Error("เบราว์เซอร์สร้างหมึกไม่ได้"));
+  });
   return w;
 }
 
@@ -30,6 +38,8 @@ export function cast(glyphs: Glyphs, kind: InkKind, m: number) {
     const id = ++asked;
     job = new Promise<Moulds>((ok, fail) => waits.set(id, { ok, fail }));
     mine.set(key, job);
+    const box = mine;
+    job.catch(() => box.delete(key)); // พลาดครั้งเดียวต้องไม่จำไว้ตลอด
     worker.postMessage({ id, glyphs, kind, m });
   }
   return job;

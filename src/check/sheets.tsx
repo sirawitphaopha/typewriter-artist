@@ -1,11 +1,17 @@
 // ตรวจของที่เก็บไว้ในเครื่อง ใบคำสั่งค้างหลายใบ รอยแปรงของ seed และเบราว์เซอร์ที่ห้ามเก็บ
 import { NAME, readSeeds, saveSeeds, type Seed } from "../lib/keep";
+import { footOf, makeGuide } from "../lib/guide";
+import { sheetOf } from "../lib/paper";
+import { START } from "../lib/recipe";
 import { readLeft } from "../lib/sheets";
+import { loadGlyphs } from "../ui/glyphs";
+import { printer } from "../ui/GuidePaper";
+import { bar, blankPage, desk, tap } from "./free";
 import { handTo, visit } from "./care";
 import { drag, settle } from "./fresh";
 import { works } from "./safe";
 import { close, fresh, type Test } from "./steps";
-import { all, button, dialog, drawn, must, photo, press, slide, text, until, wait } from "./tools";
+import { all, button, dialog, drawn, must, photo, press, slide, stage, text, until, wait } from "./tools";
 
 const rows = () => all<HTMLElement>("button[data-line]");
 const ticked = () => rows().filter((r) => r.ariaChecked === "true").length;
@@ -187,6 +193,80 @@ export const sheets: Test[] = [
         await press("เอากลับคืน", page);
         await until(() => shown().includes("ห้ามเก็บ"), "รูปกลับมา", 4000);
       });
+    },
+  ],
+  [
+    "พิมพ์เองค้างไว้ เลื่อนหัวพิมพ์หรือเปลี่ยนระยะบรรทัดแล้วปิดเว็บทันที เปิดใหม่ได้ที่เดิม",
+    async () => {
+      const kept = () =>
+        JSON.parse(localStorage.getItem(`${NAME}desk`) ?? "{}") as { x: number; y: number; gap: number };
+      tap("a");
+      await until(() => document.querySelector("[data-freebar]") && stage().hands, "พิมพ์เอง", 8000);
+      await blankPage();
+      for (const k of ["a", " ", " ", "Enter", "ArrowRight"]) tap(k);
+      await press("2", bar());
+      dispatchEvent(new PageTransitionEvent("pagehide")); // ปิดเว็บทันที ไม่รอรอบเก็บ
+      const at = [desk().x, desk().y, 2].join();
+      must([kept().x, kept().y, kept().gap].join() === at, `ปิดทันทีแล้วเก็บไม่ทัน ${JSON.stringify([kept().x, at])}`);
+      tap("Enter");
+      await wait(900);
+      must(kept().y === desk().y, "ขยับอย่างเดียวต้องถูกเก็บ");
+      await visit(async (w) => {
+        const page = w.document;
+        await until(() => button("พิมพ์เอง", page)?.disabled === false, "เครื่องพร้อม", 30_000);
+        await press("พิมพ์เอง", page);
+        const d = (await until(() => w.__stage?.hands, "พิมพ์เอง", 8000)).desk;
+        must([d.x, d.y, d.gap].join() === [desk().x, desk().y, 2].join(), `เปิดใหม่หัวพิมพ์อยู่ ${[d.x, d.y, d.gap]}`);
+        must(button("2", page.querySelector("[data-freebar]")!)!.ariaPressed === "true", "ปุ่มระยะบรรทัดต้องตรง");
+      });
+      await press("1.5", bar());
+      await press("เลิกพิมพ์เอง");
+    },
+  ],
+  [
+    "ใบคำสั่งบอกแรงเคาะเบาตามค่าที่ตั้งทั้งบนจอและบนกระดาษ และบอกระยะตีนตัว M ของบรรทัดที่ 0",
+    async () => {
+      const paper = { ...START.paper, id: "a5" as const };
+      const sheet = sheetOf(paper);
+      const { paths } = await loadGlyphs(null);
+      const foot = footOf(paths);
+      must(foot === 12, `ตีนตัว M อยู่ที่ ${foot}`);
+      const made = (force: number) => {
+        const raw = Uint16Array.of(0, 0, 44, 255, 20, 0, 44, force);
+        return makeGuide({ raw, order: Uint32Array.of(0, 1), sheet, paper, title: "", foot });
+      };
+      for (const p of [30, 60, 85, 98]) {
+        const g = made(Math.round(p * 2.55));
+        const marked = JSON.stringify(g.passes).includes('"light":true');
+        must(marked && g.setup.some((x) => x.includes(`ราว ${p}% ของปกติ`)), `ตั้งมือเบา ${p}% แล้วใบบอก ${g.light}%`);
+      }
+      must(made(255).light === 0 && made(255).setup.includes("เคาะทุกตัวเต็มแรงเท่ากัน"), "เต็มแรงหมดต้องไม่มีคำว่าเบา");
+      must(
+        made(76).setup.some((x) => x.includes("ตีนตัว M อยู่ต่ำจากขอบบนกระดาษ 3.0 mm")),
+        "ต้องบอกระยะเป็น mm",
+      );
+      // หน้าจริง ค่าตั้งต้น 30%
+      await press("พิมพ์ตามได้จริง");
+      await fresh(300, 420, "แรงเคาะ.png");
+      await openGuide();
+      must(
+        /แรงราว 30% ของปกติ/.test(dialog()!.innerText) && dialog()!.innerText.includes("เคาะแรงราว 30%"),
+        "บนจอต้องบอก 30%",
+      );
+      const go = printer.go;
+      let page = "";
+      printer.go = () => void (page = document.querySelector("#paper")!.textContent!);
+      try {
+        await press("พิมพ์ลงกระดาษ A4");
+        await until(() => page, "ใบบนกระดาษ", 15_000);
+      } finally {
+        printer.go = go;
+      }
+      must(page.includes("ตัวจางให้เคาะแรงราว 30%") && page.includes("ตัวจาง เคาะแรงราว 30%"), "บนกระดาษต้องบอก 30%");
+      must(!page.includes("ตัวที่มีคำว่า เบา"), "บนกระดาษไม่มีคำว่าเบา ต้องพูดถึงตัวจาง");
+      await close();
+      await press("วางอิสระ");
+      await fresh();
     },
   ],
 ];
