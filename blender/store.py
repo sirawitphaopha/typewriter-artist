@@ -139,7 +139,7 @@ def shade(samples=48, reach=4.0, wide=10, inch=2.54):
         elif name == "c_mid":
             for k in range(wide):
                 put(o.data, Matrix.Translation(((k - (wide - 1) / 2) * inch, 0, 0)) @ m)
-        elif name in ("c_l", "turn_l", "return", "c_r", "turn_r"):
+        elif name in ("c_l", "turn_l", "return", "feed_0", "feed_1", "c_r", "turn_r"):
             put(o.data, Matrix.Translation((half if name.endswith("r") else -half, 0, 0)) @ m)
         elif not name.startswith(("bail", "stop")):
             if not o.name.endswith(("|gold", "|label")):  # เส้นทองกับหน้าแป้นอยู่ผิวนอก ไม่มีเงา

@@ -1,7 +1,7 @@
 {
   "name": "typewriter-art",
   "private": true,
-  "version": "0.2.8",
+  "version": "0.2.9",
   "license": "(MIT OR Apache-2.0)",
   "type": "module",
   "scripts": {
@@ -12,7 +12,7 @@
     "build:explain": "vite build --config vite.explain.config.js",
     "check:seeds": "node scripts/same-seeds.mjs",
     "check:size": "node scripts/file-size.mjs",
-    "prepare": "git config core.hooksPath .githooks"
+    "prepare": "node scripts/hooks.mjs"
   },
   "dependencies": {
     "@fontsource/sarabun": "^6.0.0",

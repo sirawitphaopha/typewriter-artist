@@ -207,6 +207,16 @@ fn svg_มีครบทุกครั้ง_และพื้นโล่ง
 }
 
 #[test]
+fn svg_ใส่เฉพาะเส้นของตัวที่ใช้() {
+    let at = |x, glyph| Strike { x, y: 5, glyph, force: 200 };
+    let out = svg(&[at(0, 55), at(12, 7), at(24, 55)], &font(), &sheet(None)).unwrap();
+    assert_eq!(out.matches("<path ").count(), 2);
+    for id in ["g55", "g7"] {
+        assert!(out.contains(&format!("<path id=\"{id}\"")) && out.contains(&format!("href=\"#{id}\"")), "ขาด {id}");
+    }
+}
+
+#[test]
 fn html_มีตัวอักษรครบทุกตัว_รวมที่พิมพ์ทับ() {
     let at = |x, glyph| Strike { x, y: 5, glyph, force: 200 };
     // & < และตัวที่ทับจุดเดิม

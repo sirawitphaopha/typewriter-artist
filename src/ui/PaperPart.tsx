@@ -23,6 +23,9 @@ type Props = {
 };
 export function PaperPart({ photo, recipe, set }: Props) {
   const paper = (v: Partial<Paper>) => set((r) => ({ paper: { ...r.paper, ...v } }));
+  /** ช่องกำหนดเองช่องที่ `i` อีกช่องใช้ค่าล่าสุดเสมอ */
+  const side = (i: number, v: number) =>
+    set((r) => ({ paper: { ...r.paper, custom: i ? [r.paper.custom[0], v] : [v, r.paper.custom[1]] } }));
   const machine = onMachine(recipe.paper);
   const listed = SIZES.some((s) => s.id === recipe.paper.cpi);
   /** เปิดแถบเลือกขนาดเองไว้ แม้ค่าที่เลือกตรงกับปุ่มพอดี */
@@ -54,13 +57,7 @@ export function PaperPart({ photo, recipe, set }: Props) {
           {(["กว้าง (mm)", "สูง (mm)"] as const).map((name, i) => (
             <label key={name}>
               {t(name)}
-              <Num
-                label={t(name)}
-                value={recipe.paper.custom[i]!}
-                min={60}
-                max={600}
-                onChange={(v) => paper({ custom: i === 0 ? [v, recipe.paper.custom[1]] : [recipe.paper.custom[0], v] })}
-              />
+              <Num label={t(name)} value={recipe.paper.custom[i]!} min={60} max={600} onChange={(v) => side(i, v)} />
             </label>
           ))}
         </div>

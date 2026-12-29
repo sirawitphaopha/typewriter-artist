@@ -80,7 +80,7 @@ def deck(s):
     for sign in (-1, 1):
         bowl = [(math.sin(a) * 7.0, 0.6 + math.cos(a) * 7.0) for a in [math.radians(q) for q in range(24, 92, 4)]]
         edge = [(x, z) for x, z in bowl if z < 7.3]
-        out = [*edge[::-1][:0], *[(x, min(z, 7.2)) for x, z in edge], (7.0, -0.4), (13.3, -0.4), (13.3, 7.2)]
+        out = [*[(x, min(z, 7.2)) for x, z in edge], (7.0, -0.4), (13.3, -0.4), (13.3, 7.2)]
         shape = fillet([(sign * x, z) for x, z in out], 0.12, 3)
         s.add("body", "enamel", plate(shape, 0.42, bevel=0.12, seg=3), at(0, 9.25, 0) @ FLAT)
         rim = [(sign * x, 9.48, z) for x, z in edge]

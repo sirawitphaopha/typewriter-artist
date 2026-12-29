@@ -4,7 +4,7 @@ import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import { KEYS } from "./keys";
 import type { Model, Node } from "./model";
 import { Rig } from "./rig";
-import { makeSkin, ruler, type SkinId, SKINS } from "./skin";
+import { makeSkin, ruler, SKINS } from "./skin";
 import { makeTape } from "./tape";
 import { type Part, partOf } from "./pick";
 
@@ -255,7 +255,11 @@ export function buildMachine({ nodes, pieces }: Model, paperW: number, color: st
     },
     free() {
       rig.free();
-      for (const id of SKINS as readonly SkinId[]) skins[id].dispose();
+      // three.js ไม่คืนลายตามวัสดุให้ ต้องไล่คืนเอง ไม้บรรทัดกับผ้าหมึกมีวัสดุของตัวเอง
+      for (const m of [...Object.values(skins), scale.material, tape.mesh.material]) {
+        for (const v of Object.values(m)) if (v instanceof T.Texture) v.dispose();
+        m.dispose();
+      }
     },
   };
 }

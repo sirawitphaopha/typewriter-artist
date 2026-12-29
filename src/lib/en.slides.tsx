@@ -126,7 +126,7 @@ export const SLIDES: Record<string, string> = {
   "ปรับโทนเอง ทีละช่วง": "Tune the tones yourself",
   "แยกปรับส่วนมืด ส่วนกลาง และส่วนสว่าง เงาดำเกินไปก็ทำให้จาง อยากได้เงามากขึ้นก็กดให้เข้ม":
     "Shadows, midtones and highlights each have a slider. Lift shadows that are too heavy, or push them for more drama.",
-  "เปิดจากหน้าครอปตอนเอารูปเข้า หรือปุ่มปรับโทนในแผงซ้าย ที่มืดกว่ายังมืดกว่าเสมอ ภาพจึงไม่กลับด้าน":
+  "เปิดจากหน้าครอปตอนเอารูปเข้า หรือปุ่มปรับสีและแสงเงาในแผงซ้าย ที่มืดกว่ายังมืดกว่าเสมอ ภาพจึงไม่กลับด้าน":
     "Open it while cropping a new photo, or with Adjust tones in the side panel. Darker areas always stay darker, so nothing flips.",
   "ย้อนได้ทีละขั้น รอยแปรงเก็บไปกับ seed กลับมาภาพเดิมได้":
     "Undo one step at a time. Brush strokes are saved with the seed, so you can come back to the same picture.",
@@ -149,11 +149,10 @@ export const SLIDES: Record<string, string> = {
     "Sets how dark the darkest areas can get. Lower keeps the letters in them readable.",
   "เงื่อนไข เลื่อนซ้ายสุดก็ยังเหลือ 35% ภาพจะได้ไม่หายไปทั้งใบ": "Even fully left, 35% remains, so the picture never vanishes.",
   ความเข้ม: "Depth",
-  เยื้องทั้งสองทาง: "Shifted both ways",
   ประภาคาร: "Lighthouse",
   "แดงคือพิมพ์ทับ จางคือเคาะเบา ทั้งใบ {n} บรรทัด ราว {time}":
     "Red is an overstrike, pale is a light strike. {n} lines in all, about {time}",
-  "คนขยับกระดาษทีละจุดไม่ไหว โหมดนี้จึงวางได้แค่สี่แบบ ปกติ เยื้องครึ่งช่อง เยื้องครึ่งบรรทัด และเยื้องทั้งสองทาง":
+  "คนขยับกระดาษทีละจุดไม่ไหว โหมดนี้จึงวางได้แค่สี่แบบ ปกติ เยื้องครึ่งช่อง เยื้องครึ่งบรรทัด และเยื้องทั้งขวาและลง":
     "Nobody can move paper a dot at a time. So this mode uses just four positions: normal, half a space over, half a line down, and both.",
   "เงื่อนไข ทับจุดเดิมได้ไม่เกินสองครั้ง และมีแค่หนักกับเบา เพราะมือคนคุมได้แค่นั้น ภาพหยาบลงแลกกับพิมพ์ได้จริง":
     "No spot is struck more than twice, and there are only two strengths, hard and light, because that’s what a hand can control. The picture is rougher, but you can actually type it.",
@@ -266,4 +265,28 @@ export const SLIDES: Record<string, string> = {
   "โยกคันปัดแคร่ หมุนลูกบิด ลากแคร่ และกดจุดบนกระดาษได้ เงื่อนไข ลบไม่ได้ สุดขอบแล้วแป้นล็อกจนกว่าจะขึ้นบรรทัดใหม่":
     "Pull the return lever, turn the knobs, slide the carriage or click a spot on the paper. It cannot erase, and the keys lock at the margin until you start a new line",
   "กดแป้นคอมพิวเตอร์ เครื่องพิมพ์ตาม": "Your keyboard, its keys",
+  ลองใหม่: "Try again",
+  ไปหน้าวาดภาพ: "Go draw a picture",
+  ดูวิธีทำงานทีละขั้น: "How it works, step by step",
+  ส่งออกและเริ่มใหม่: "Exporting and starting over",
+  ข้อดีข้อเสียของไฟล์แต่ละชนิด: "What each file type is good for",
+  "หน้าส่งออกบอกข้อดีข้อเสียของชนิดที่เลือกให้เห็นก่อนกด อยากได้รูปไปใช้ทั่วไปเลือก PNG หรือ JPEG อยากขยายใหญ่เท่าป้ายเลือก SVG":
+    "The export page lists the ups and downs of the type you pick, before you save. For everyday pictures choose PNG or JPEG. To blow it up to poster size, choose SVG.",
+  "เงื่อนไข เนื้อหมึกพิมพ์ดีดมีเฉพาะไฟล์รูป PNG JPEG และ WebP ส่วน SVG กับ HTML ได้แค่สีกับน้ำหนักมือ":
+    "Only PNG, JPEG and WebP keep the texture of the ink. SVG and HTML carry just the color and how hard each key was hit.",
+  "ขนาดไฟล์ของภาพเดียวกัน 109,630 ครั้ง 16 ล้านพิกเซล": "File size for one picture: 109,630 strikes, 16 megapixels",
+  "ล้างทั้งหมด แล้วเอากลับคืน": "Clear everything, then undo it",
+  "ปุ่มล้างทั้งหมดในแผงซ้ายเอารูป ภาพที่วาด ค่าที่ตั้ง seed แผ่นที่พิมพ์เอง และที่ติ๊กไว้ในใบคำสั่งออก กดครั้งเดียวไม่ถามก่อน สีกับภาษาอยู่ที่เดิม":
+    "Clear everything, in the side panel, removes the photo, the picture, your settings, seeds, hand-typed page and typing-sheet ticks. One press, no questions. Colors and language stay.",
+  "กดผิดไม่เป็นไร มีปุ่มเอากลับคืนด้านบน เงื่อนไข เปิดรูปใหม่หรือปิดเว็บแล้วเอากลับไม่ได้":
+    "Pressed it by mistake? There’s an Undo button at the top. It lasts until you open a new photo or close the site.",
+  "ล้างแล้ว เริ่มใหม่ได้เลย": "Cleared, ready for a fresh start",
+  ก่อนล้าง: "Before clearing",
+  กลับมาครบทุกอย่าง: "Everything is back",
+  เทียบก่อนเปิดใบคำสั่ง: "Compare before the typing sheet",
+  "ภาพที่วาดแบบอิสระพิมพ์ตามไม่ได้ กดใบคำสั่งแล้วโปรแกรมวาดแบบที่พิมพ์ตามได้ให้ดูคู่กันก่อน เลือกขนาดตัวอักษรของเครื่องที่จะใช้ได้":
+    "A freely drawn picture can’t be typed by hand. Ask for a typing sheet and you first see a typeable version beside it. You can pick the letter size of your machine.",
+  "พอใจแล้วกดใช้ภาพทางขวา ไม่เอาก็ใช้ภาพเดิมต่อ เงื่อนไข ภาพเดิมไม่หาย กลับไปได้จากรายการ seed":
+    "Happy with it? Use the picture on the right. If not, keep the one you have. It never disappears, and you can return to it from the seed list.",
+  "ซูมข้างหนึ่ง อีกข้างซูมตาม": "Zoom one side and the other follows",
 };

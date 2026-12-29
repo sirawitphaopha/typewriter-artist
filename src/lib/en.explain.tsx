@@ -3,8 +3,8 @@ export const EXPLAIN: Record<string, string> = {
   เปลี่ยนรูปให้เป็นภาพพิมพ์ดีด: "How a photo becomes typewriter art",
   "ทั้งภาพมีแต่ตัวอักษรบนแป้นพิมพ์ ขนาดเท่ากันและตั้งตรงทุกตัว โปรแกรมเลือกทีละครั้งว่าจะเคาะตัวไหน ตรงไหน แล้วภาพจะใกล้รูปจริงขึ้นมากที่สุด":
     "The whole picture is made of ordinary keyboard characters, all the same size and all upright. One strike at a time, the program picks which key to hit and where, so that each one brings the page closest to the photo.",
-  "อยากดูทีละฟังก์ชัน เปิด[สไลด์เคลื่อนไหวทุกฟังก์ชัน](slides.html)":
-    "Want it feature by feature? See the [animated slides](slides.html).",
+  "อยากดูทีละฟังก์ชัน เปิด[สไลด์เคลื่อนไหวทุกฟังก์ชัน](slides.html) หรือ[ไปหน้าวาดภาพ](./)":
+    "Want it feature by feature? See the [animated slides](slides.html), or [go draw a picture](./).",
   "ลากแถบใต้ภาพ ดูว่าภาพค่อย ๆ ขึ้นมายังไง ประภาคารนี้ใช้ 4,256 ครั้ง":
     "Drag the slider to watch the picture appear. This lighthouse takes 4,256 strikes.",
   เปิดข้อมูลไม่ได้: "Couldn’t load the data",

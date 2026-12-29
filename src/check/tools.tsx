@@ -75,11 +75,26 @@ export const text = () => document.body.innerText;
 export function must(ok: unknown, why: string): asserts ok {
   if (!ok) throw new Error(why);
 }
-/** วาดเสร็จแล้ว และเวทีได้งานใหม่ */
+/** วาดเสร็จแล้ว และเวทีได้งานใหม่ วาดล้มต้องฟ้อง ไม่ใช่ตรวจต่อกับภาพเก่า */
 export async function drawn() {
   await until(() => !text().includes("กำลังวาด"), "วาดให้เสร็จ");
   await wait(250);
+  must(!alertText(), `วาดไม่สำเร็จ ${alertText()}`);
 }
+/** กดลิงก์ทุกอันใต้ `root` โดยไม่ออกจากหน้า ทุกอันต้องมีที่ไป และที่เปิดแท็บใหม่ต้องไม่ส่งต่อที่อยู่ของหน้านี้ */
+export function links(root: ParentNode = document) {
+  const list = all<HTMLAnchorElement>("a[href]", root);
+  for (const a of list) {
+    must(a.getAttribute("href"), `ลิงก์ ${a.innerText} ไม่มีที่ไป`);
+    must(a.target !== "_blank" || a.rel.includes("noreferrer"), `ลิงก์ ${a.innerText} ส่งที่อยู่ของหน้านี้ไปด้วย`);
+    a.addEventListener("click", (e) => e.preventDefault(), { once: true });
+    a.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+  }
+  return list;
+}
+/** ชื่อหน้าที่ลิงก์นี้พาไป เซิร์ฟเวอร์พัฒนาส่งหน้าแรกมาแทนหน้าที่ไม่มี จึงต้องดูชื่อ */
+export const titleOf = async (a: HTMLAnchorElement) =>
+  /<title>([^<]*)/.exec(await (await fetch(a.href)).text())?.[1] ?? "";
 export const strikes = () =>
   (stage() as unknown as { work: { raw: Uint16Array; order: Uint32Array; sheet: { w: number; h: number } } }).work;
 /** พื้นทึบ มองไม่เห็นของข้างหลัง */

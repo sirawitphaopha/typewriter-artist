@@ -21,6 +21,7 @@ import { rest } from "./rest";
 import { sheets } from "./sheets";
 import { solid } from "./solid";
 import { safe } from "./safe";
+import { tidy } from "./tidy";
 import { tone } from "./tone";
 import { words } from "./words";
 
@@ -39,6 +40,7 @@ function picked() {
     ...sheets,
     ...solid,
     ...reach,
+    ...tidy,
     ...freshest,
     ...faces,
     ...clicks,

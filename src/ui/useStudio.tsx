@@ -74,11 +74,21 @@ async function slimSeeds() {
 /** ของที่ล้างไป desk guide คือมีแผ่นที่พิมพ์เองหรือที่ติ๊กใบคำสั่งรวมอยู่ด้วย */
 type Bin = { back: () => Promise<void>; desk: boolean; guide: boolean };
 
+const LOST = "เบราว์เซอร์เก็บงานนี้ไว้เปิดต่อครั้งหน้าไม่ได้ ถ้าปิดหน้านี้ต้องเปิดรูปแล้ววาดใหม่";
+
 export function useStudio() {
   const [glyphs, setGlyphs] = useState<Glyphs | null>(null);
   const [photo, setPhoto] = useState<Photo | null>(null);
   const [recipe, setRecipe] = useState<Recipe>(() => ({ ...START, seed: newSeed() }));
-  const [seeds, setSeeds] = useState<Seed[]>(readSeeds);
+  const [seeds, setSeedsNow] = useState<Seed[]>(readSeeds);
+  /** รายการล่าสุด อ่านได้ทันทีโดยไม่ต้องรอวาดจอ */
+  const held = useRef(seeds);
+  const setSeeds = useCallback((list: Seed[]) => {
+    held.current = list;
+    setSeedsNow(list);
+  }, []);
+  /** รายการที่ใหม่กว่า ระหว่างในหน้านี้กับที่อีกแท็บเพิ่งเก็บ */
+  const latest = useCallback(() => newest("seeds", held.current, readSeeds), []);
   const [now, setNow] = useState("");
   const [level, setLevel] = useState<LevelId>(() => read("level", "near"));
   /** เลื่อนแถบเองแล้วใช้ส่วนนี้แทนระดับ */
@@ -100,7 +110,7 @@ export function useStudio() {
   }, [setError]);
 
   // อีกแท็บวาดหรือล้าง รายการ seed ในแท็บนี้ตามไปด้วย
-  useEffect(() => onOther("seeds", () => setSeeds((old) => newest("seeds", old, readSeeds))), []);
+  useEffect(() => onOther("seeds", () => setSeeds(latest())), [setSeeds, latest]);
 
   /** บัตรคิวของงานที่เปลี่ยนรูปบนจอ งานที่เริ่มก่อนแต่เปิดเสร็จทีหลังต้องไม่ทับงานที่ใหม่กว่า */
   const queue = useRef({ given: 0, shown: 0 });
@@ -155,9 +165,9 @@ export function useStudio() {
       .catch(() => undefined) // เบราว์เซอร์ไม่ให้เก็บ หรือของที่เก็บไว้เสีย เริ่มใหม่ได้ตามปกติ
       .finally(() => setReady(true));
     slimSeeds()
-      .then((moved) => moved && setSeeds((old) => newest("seeds", old, readSeeds)))
+      .then((moved) => moved && setSeeds(latest()))
       .catch(() => undefined); // ย้ายไม่ได้ก็ใช้แบบเดิมต่อ
-  }, [show, ticket, setError]);
+  }, [show, ticket, setError, setSeeds, latest]);
 
   /** ล้างทั้งหมดไปแล้วกี่ครั้ง */
   const era = useRef(0);
@@ -165,9 +175,7 @@ export function useStudio() {
   const settle = useCallback(
     (done: Art) => {
       const { photo: ph, recipe: r } = done;
-      keepWork({ file: ph.file, recipe: r, raw: done.raw, curve: done.curve }).catch(() =>
-        setError("เบราว์เซอร์เก็บงานนี้ไว้เปิดต่อครั้งหน้าไม่ได้ ถ้าปิดหน้านี้ต้องเปิดรูปแล้ววาดใหม่"),
-      );
+      keepWork({ file: ph.file, recipe: r, raw: done.raw, curve: done.curve }).catch(() => setError(LOST));
       const id = idOf(ph.key, r);
       const entry = {
         id,
@@ -181,14 +189,12 @@ export function useStudio() {
       const mine = era.current;
       void pack(r).then((thin) => {
         if (mine !== era.current) return; // ล้างทั้งหมดไปแล้วระหว่างเก็บรอยแปรง
-        setSeeds((old) => {
-          const kept = saveSeeds(addSeed(newest("seeds", old, readSeeds), { ...thin, ...entry }));
-          if (!kept.ok) setError(t("เบราว์เซอร์เก็บ seed ไม่ได้ จดเลข {n} ไว้ก่อน", { n: r.seed }));
-          return kept.list;
-        });
+        const kept = saveSeeds(addSeed(latest(), { ...thin, ...entry }));
+        if (!kept.ok) setError(t("เบราว์เซอร์เก็บ seed ไม่ได้ จดเลข {n} ไว้ก่อน", { n: r.seed }));
+        setSeeds(kept.list);
       });
     },
-    [setError],
+    [setError, setSeeds, latest],
   );
   const run = useCallback(
     async (ph: Photo, r: Recipe) => {
@@ -224,6 +230,11 @@ export function useStudio() {
     [setArt, settle],
   );
 
+  /** รูปที่อยู่บนจอ ไว้คืนที่อยู่ของมันตอนเปิดรูปใหม่ */
+  const onScreen = useRef(photo);
+  useEffect(() => {
+    onScreen.current = photo;
+  }, [photo]);
   /** เปิดรูปใหม่ คืนว่าเปิดได้ไหม */
   const open = useCallback(
     async (f: File) => {
@@ -235,10 +246,9 @@ export function useStudio() {
           return false;
         }
         setBin(null);
-        setPhoto((old) => {
-          if (old) setTimeout(() => URL.revokeObjectURL(old.url), 1000);
-          return next;
-        });
+        const old = onScreen.current;
+        if (old) setTimeout(() => URL.revokeObjectURL(old.url), 1000);
+        setPhoto(next);
         setRecipe((r) => ({
           ...r,
           crop: r.paper.id === "photo" ? { ...START.crop, margin: 0 } : START.crop,
@@ -289,7 +299,7 @@ export function useStudio() {
       setPhoto(old.photo);
       setArt(old.art);
       setRecipe(old.recipe);
-      setSeeds(newest("seeds", old.seeds, readSeeds));
+      setSeeds(newest("seeds", old.seeds, readSeeds)); // เก็บลงเครื่องไม่ได้ก็ยังมีชุดที่จำไว้
       setNow(old.now);
       setLevel(old.level);
       setShareNow(old.share);
@@ -301,14 +311,13 @@ export function useStudio() {
       desk: names.some((k) => k.endsWith(":desk")),
       guide: names.some((k) => k.includes(":guide:")),
     });
-  }, [photo, recipe, seeds, now, level, share, art, stop, setArt, setError, ticket, land]);
+  }, [photo, recipe, seeds, now, level, share, art, stop, setArt, setError, setSeeds, ticket, land]);
   const forget = useCallback(() => setBin(null), []);
 
-  const drop = useCallback((id: string) => {
-    setSeeds((old) => {
-      return saveSeeds(newest("seeds", old, readSeeds).filter((s) => s.id !== id)).list;
-    });
-  }, []);
+  const drop = useCallback(
+    (id: string) => setSeeds(saveSeeds(latest().filter((s) => s.id !== id)).list),
+    [setSeeds, latest],
+  );
 
   const pickLevel = useCallback(
     (id: LevelId) => {
@@ -332,7 +341,7 @@ export function useStudio() {
         await keepGuided(id, { file: ph.file, recipe: r, raw, curve, level, share });
         return true;
       } catch {
-        setError("เบราว์เซอร์เก็บงานนี้ไว้เปิดต่อครั้งหน้าไม่ได้ ถ้าปิดหน้านี้ต้องเปิดรูปแล้ววาดใหม่");
+        setError(LOST);
         return false;
       }
     },
@@ -366,34 +375,39 @@ export function useStudio() {
   const stale = !!photo && !!art && (art.photo !== photo || !same(art.recipe, recipe));
   const blank = useMemo(() => sheetOf(recipe.paper, photo?.bitmap), [recipe.paper, photo]);
   return {
+    // งานบนจอ
     ready,
-    keepGuide,
-    resume,
     glyphs,
     photo,
+    open,
     recipe,
     setRecipe,
-    seeds,
-    now,
+    art,
+    run,
+    adopt,
+    busy,
+    stale,
+    blank,
+    error,
+    setError,
+    // ความเหมือน และพิมพ์กี่ครั้ง
     level: share === null ? level : null,
     pickLevel,
     setShare,
-    art,
-    busy,
-    error,
-    setError,
-    run,
-    openSeed,
-    adopt,
+    count,
     countOf,
-    open,
+    // ของที่เก็บไว้ในเครื่อง
+    seeds,
+    now,
+    openSeed,
     drop,
+    keepGuide,
+    resume,
+    // ล้างทั้งหมด
     wipe,
     bin,
     forget,
     epoch,
-    count,
-    stale,
-    blank,
   };
 }
+export type Studio = ReturnType<typeof useStudio>;

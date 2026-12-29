@@ -1,7 +1,8 @@
 // หน้าอธิบายว่ารูปกลายเป็นภาพพิมพ์ดีดได้ยังไง
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { stamp } from "../lib/ink";
-import { LANGS, setLang, t, useLang, useTitle } from "../lib/lang";
+import { t, useLang, useTitle } from "../lib/lang";
+import { Langs } from "../ui/Langs";
 import { Film, Rich } from "./anim";
 import { H, load, search, sheet, W, type World, ZOOM } from "./data";
 import { Others } from "./Others";
@@ -9,7 +10,7 @@ import { Parts } from "./Parts";
 import { mapFilm, setupFilm, stampFilm, tryFilm, tryLong } from "./scenes";
 
 export function Explain() {
-  const speak = useLang();
+  useLang();
   useTitle("เปลี่ยนรูปให้เป็นภาพพิมพ์ดีด");
   const [world, setWorld] = useState<World | null>(null);
   const [bad, setBad] = useState("");
@@ -27,13 +28,7 @@ export function Explain() {
     <main>
       <header className="band top">
         <div>
-          <p className="langs" role="group" aria-label={t("ภาษาของหน้าเว็บ")}>
-            {LANGS.map((l) => (
-              <button key={l.id} type="button" aria-pressed={speak === l.id} onClick={() => setLang(l.id)}>
-                {l.name}
-              </button>
-            ))}
-          </p>
+          <Langs className="langs" />
           <h1>{t("เปลี่ยนรูปให้เป็นภาพพิมพ์ดีด")}</h1>
           <p>
             <Rich>
@@ -43,7 +38,7 @@ export function Explain() {
             </Rich>
           </p>
           <p>
-            <Rich>{"อยากดูทีละฟังก์ชัน เปิด[สไลด์เคลื่อนไหวทุกฟังก์ชัน](slides.html)"}</Rich>
+            <Rich>{"อยากดูทีละฟังก์ชัน เปิด[สไลด์เคลื่อนไหวทุกฟังก์ชัน](slides.html) หรือ[ไปหน้าวาดภาพ](./)"}</Rich>
           </p>
           <p>
             <Rich>{"ลากแถบใต้ภาพ ดูว่าภาพค่อย ๆ ขึ้นมายังไง ประภาคารนี้ใช้ 4,256 ครั้ง"}</Rich>
@@ -286,13 +281,13 @@ function Blur({ world }: { world: World }) {
 }
 
 /** ครั้งที่คุ้มที่สุดมาก่อน */
+const SHARES = [0.05, 0.2, 0.5, 1];
 function Worth({ world }: { world: World }) {
   const el = useRef<HTMLDivElement>(null);
-  const shares = [0.05, 0.2, 0.5, 1];
   useEffect(() => {
     const page = sheet(W * ZOOM, H * ZOOM);
     let i = 0;
-    [0.05, 0.2, 0.5, 1].forEach((s, k) => {
+    SHARES.forEach((s, k) => {
       for (; i < Math.round(world.count * s); i++) stamp(page, world.stamps, world.raw, i);
       const x = el.current?.querySelectorAll("canvas")[k]?.getContext("2d");
       if (x) {
@@ -312,7 +307,7 @@ function Worth({ world }: { world: World }) {
         </Rich>
       </p>
       <div className="four" ref={el}>
-        {shares.map((s) => (
+        {SHARES.map((s) => (
           <figure key={s}>
             <canvas width={525} height={675} role="img" aria-label={t("พิมพ์ไป {n}%", { n: s * 100 })} />
             <figcaption>{t("{n} ครั้ง", { n: Math.round(world.count * s).toLocaleString() })}</figcaption>

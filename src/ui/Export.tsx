@@ -2,44 +2,17 @@
 import { Check, Download, FileCode, FileImage, LoaderCircle, Minus, PenTool, TriangleAlert, X } from "lucide-react";
 import { useState } from "react";
 import type { Tones } from "../lib/keep";
+import { type Kind, KINDS, NOTES } from "../lib/kinds";
 import { t } from "../lib/lang";
 import { CELL } from "../lib/paper";
 import { Pick, Sheet, Slide } from "./bits";
 import type { Art } from "./useArt";
-import { type Exporter, type Kind, labelOf, sizeOf } from "./useExport";
+import { type Exporter, labelOf, sizeOf } from "./useExport";
 
-const KINDS = [
-  { id: "png", name: "PNG", icon: FileImage },
-  { id: "jpeg", name: "JPEG", icon: FileImage },
-  { id: "webp", name: "WebP", icon: FileImage },
-  { id: "svg", name: "SVG", icon: PenTool },
-  { id: "html", name: "HTML", icon: FileCode },
-] as const;
+const ICONS = { png: FileImage, jpeg: FileImage, webp: FileImage, svg: PenTool, html: FileCode };
+const CHOICES = KINDS.map((k) => ({ ...k, icon: ICONS[k.id] }));
 const MOST = 100; // ล้านพิกเซล
 const START_MEGA = 16;
-/** ข้อดีกับข้อเสียของแต่ละชนิด ขนาดไฟล์วัดจากภาพ 109,630 ครั้ง 16 ล้านพิกเซล PNG 26 · JPEG 7.2 · WebP 6.3 · SVG 5.3 · HTML 7.6 MB */
-const NOTES: Record<Kind, { good: string[]; bad: string[] }> = {
-  png: {
-    good: ["คมที่สุด ไม่เสียรายละเอียด", "ทำพื้นหลังโล่งได้", "เห็นเนื้อหมึกครบ"],
-    bad: ["ไฟล์ใหญ่สุด ราว 4 เท่าของ JPEG", "ขยายเกินความละเอียดที่เลือกแล้วแตก"],
-  },
-  jpeg: {
-    good: ["เปิดได้ทุกเครื่อง ทุกโปรแกรม", "ไฟล์เล็กกว่า PNG มาก", "เห็นเนื้อหมึกครบ"],
-    bad: ["ทำพื้นหลังโล่งไม่ได้", "บีบอัดแล้วรอบตัวอักษรมีรอยจาง ๆ"],
-  },
-  webp: {
-    good: ["ไฟล์รูปที่เล็กที่สุด", "ทำพื้นหลังโล่งได้", "เห็นเนื้อหมึกครบ"],
-    bad: ["โปรแกรมเก่าบางตัวเปิดไม่ได้", "ด้านยาวได้ไม่เกิน 16,383 พิกเซล"],
-  },
-  svg: {
-    good: ["ขยายแค่ไหนก็คม", "แก้ต่อในโปรแกรมวาดเส้นได้", "ทำพื้นหลังโล่งได้"],
-    bad: ["ไม่มีเนื้อหมึก ได้แค่สีกับน้ำหนักมือ", "ตัวอักษรหลักแสนตัวแล้วเปิดช้า"],
-  },
-  html: {
-    good: ["ลากคลุมและคัดลอกตัวอักษรได้", "เปิดในเบราว์เซอร์ได้เลย ฟอนต์อยู่ในไฟล์", "ทำพื้นหลังโล่งได้"],
-    bad: ["ไม่มีเนื้อหมึก ได้แค่สีกับน้ำหนักมือ", "ใช้เป็นรูปไม่ได้ ต้องเปิดด้วยเบราว์เซอร์"],
-  },
-};
 const POINTS = [
   { id: "good", name: "ข้อดี", icon: Check, color: "text-green-700" },
   { id: "bad", name: "ข้อเสีย", icon: Minus, color: "text-red-700" },
@@ -95,7 +68,7 @@ export function Export({ art, count, tones, out, onClose }: Props) {
   return (
     <Sheet title={t("ส่งออกภาพ")} onClose={onClose}>
       <div className="min-h-0 space-y-4 overflow-y-auto p-5">
-        <Pick label={t("ชนิดไฟล์")} value={kind} items={KINDS} onChange={change(setKind)} />
+        <Pick label={t("ชนิดไฟล์")} value={kind} items={CHOICES} onChange={change(setKind)} />
         <Notes kind={kind} />
         <div>
           <Slide

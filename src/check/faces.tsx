@@ -6,7 +6,7 @@ import { CELL } from "../lib/paper";
 import { loadGlyphs } from "../ui/glyphs";
 import { cast } from "../ui/useMoulds";
 import { close, made, open, openAll, type Test } from "./steps";
-import { all, button, dialog, drawn, must, press, stage, strikes, text, until, wait } from "./tools";
+import { all, button, dialog, drawn, links as walk, must, press, stage, strikes, text, until, wait } from "./tools";
 
 const box = () => document.querySelector<HTMLElement>("[data-pop]");
 /** ขอบซ้ายขวาของตัวอย่างต้องไม่มีหมึก */
@@ -49,6 +49,7 @@ export const faces: Test[] = [
         CREDITS.every((c) => links.includes(c.url) && links.includes(`licenses/${c.file}`)),
         "เครดิตไม่ครบ",
       );
+      walk(document.querySelector("[data-credits]")!);
       const first = await loadGlyphs("typist");
       for (const [name, id] of [
         ["PS Pimpdeed II ใหม่", "pimpdeed-2-new"],

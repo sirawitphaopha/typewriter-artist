@@ -1,6 +1,6 @@
 // ดูภาพที่วาดแบบซูมได้ เทียบกับรูปต้นฉบับแบบคู่กันหรือเลื่อนเส้นแบ่ง
 import { Maximize, ZoomIn, ZoomOut } from "lucide-react";
-import { useCallback, useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { FINE, SHARP } from "../lib/ink";
 import type { Tones } from "../lib/keep";
 import { t } from "../lib/lang";
@@ -30,7 +30,8 @@ const ARROWS: Record<string, [number, number]> = {
 export function Compare({ art, count, tones, look, link }: Props) {
   const { glyphs } = art;
   const el = useRef<HTMLCanvasElement>(null);
-  const shared = useRef(link ?? newLink());
+  const [own] = useState(newLink);
+  const shared = useRef(link ?? own);
   const plate = useRef<Plate | null>(null);
   const want = useRef<Want>({ count, ink: tones.ink });
   /** ที่จับเส้นแบ่งของคนใช้แป้น อยู่ทับเส้นที่วาดในผืนภาพ */

@@ -1,86 +1,57 @@
-// หน้าเดียวของโปรแกรม แผงตั้งค่าซ้าย ภาพขวา
+// หน้าเดียวของโปรแกรม แผงตั้งค่าซ้าย ภาพขวา · แถบบนอยู่ TopBar หน้าต่างทุกบานอยู่ Boxes
 import {
-  CircleHelp,
-  Columns2,
-  Download,
   Eraser,
   Eye,
-  Image,
-  Keyboard,
   Languages,
-  ListChecks,
   LoaderCircle,
+  Moon,
   Pencil,
   PenLine,
   ScanEye,
   Sparkles,
-  SquareSplitHorizontal,
   TriangleAlert,
-  type LucideIcon,
   Undo2,
   X,
-  Moon,
 } from "lucide-react";
 import { type CSSProperties, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FIRST_TONES, flipNight, isDark, read, onOther, readable, type Tones, write } from "./lib/keep";
 import { badOn, goodOn } from "./lib/legible";
-import { LANGS, setLang, t, useLang, useTitle } from "./lib/lang";
-import { gigs, isTight } from "./lib/room";
+import { t, useLang, useTitle } from "./lib/lang";
+import { Langs } from "./ui/Langs";
 import { charOf, LETTERS } from "./lib/letters";
 import { LEVELS, likeAt } from "./lib/level";
 import { onMachine, sheetOf } from "./lib/paper";
-import { dropLeft, readLeft } from "./lib/sheets";
+import { gigs, isTight } from "./lib/room";
+import { readLeft } from "./lib/sheets";
 import { VERSION } from "./lib/version";
 import { listenClicks } from "./scene/keyclick";
 import { type Noise, QUIET, tune } from "./scene/sound";
 import { Alert, Notice, Pick, Slide } from "./ui/bits";
-import { Compare, type Look } from "./ui/Compare";
-import { CropBox } from "./ui/CropBox";
-import { Export } from "./ui/Export";
-import { GuideView } from "./ui/GuideView";
-import { LeftBar, LeftList } from "./ui/Left";
+import { type Box, Boxes } from "./ui/Boxes";
+import { Compare } from "./ui/Compare";
+import { LeftBar } from "./ui/Left";
 import { Making } from "./ui/Making";
-import { Since } from "./ui/Since";
 import { Panel } from "./ui/Panel";
-import { ToneBox } from "./ui/ToneBox";
-import { Typeable } from "./ui/Typeable";
+import { Since } from "./ui/Since";
+import { TABS, TopBar, type View } from "./ui/TopBar";
 import { Typing } from "./ui/Typing";
 import { useExport } from "./ui/useExport";
 import { onNoInk } from "./ui/useMoulds";
 import { useStudio } from "./ui/useStudio";
 
-const TABS: { id: "type" | Look; name: string; icon: LucideIcon }[] = [
-  { id: "type", name: "เครื่องพิมพ์ดีด", icon: Keyboard },
-  { id: "art", name: "ภาพที่พิมพ์", icon: Image },
-  { id: "pair", name: "เทียบคู่กัน", icon: Columns2 },
-  { id: "wipe", name: "เทียบแบบเลื่อน", icon: SquareSplitHorizontal },
-];
 const LEVEL_ICONS = { sketch: Pencil, hint: Eye, near: ScanEye, full: Sparkles };
 
-/** ลูกศรซ้ายขวาย้ายไปแท็บข้าง ๆ ที่กดได้ Home กับ End ไปหัวท้าย เฉพาะตอนเดินมาด้วยแป้น คลิกแล้วลูกศรยังเป็นของเครื่องพิมพ์ดีด */
-function walkTabs(e: React.KeyboardEvent<HTMLButtonElement>) {
-  const step = { ArrowLeft: -1, ArrowRight: 1, Home: 0, End: 0 }[e.key];
-  if (step === undefined || !e.currentTarget.matches(":focus-visible")) return;
-  e.preventDefault();
-  e.stopPropagation();
-  const tabs = [...e.currentTarget.parentElement!.querySelectorAll<HTMLButtonElement>("[role=tab]:enabled")];
-  const at = tabs.indexOf(e.currentTarget);
-  const to = e.key === "Home" ? tabs[0] : e.key === "End" ? tabs.at(-1) : tabs[(at + step + tabs.length) % tabs.length];
-  to?.focus({ focusVisible: true } as FocusOptions);
-  to?.click();
-}
-
 export function App() {
-  const speak = useLang();
+  useLang();
   useTitle("วาดภาพด้วยพิมพ์ดีด");
   const s = useStudio();
   const { glyphs, photo, recipe, setRecipe, seeds, now, art, busy, error, setError, run } = s;
   const [tones, setTones] = useState<Tones>(() => ({ ...FIRST_TONES, ...read("tones", {}) }));
-  const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("type");
-  const [box, openBox] = useState<"" | "crop" | "tone" | "export" | "guide" | "left">("");
+  const [tab, setTab] = useState<View>("type");
+  const [box, openBox] = useState<Box>("");
   /** วางรูปมาตอนมีหน้าต่างเปิดค้างอยู่กี่ครั้ง เปลี่ยนหน้าต่างแล้วเริ่มนับใหม่ */
   const [refused, setRefused] = useState(0);
-  const setBox = useCallback((b: typeof box) => {
+  const setBox = useCallback((b: Box) => {
     openBox(b);
     setRefused(0);
   }, []);
@@ -90,7 +61,6 @@ export function App() {
   const file = useRef<HTMLInputElement>(null);
   const { count, stale, blank } = s;
   const out = useExport();
-  const going = out.state.at === "busy" ? Math.round(out.state.done * 100) : null;
   useEffect(() => void write("tones", tones), [tones]);
   useEffect(
     () => onNoInk(() => setError("ปั้นเนื้อหมึกไม่ได้ ภาพบนจอจึงใช้หมึกดิจิทัลไปก่อน เลือกหมึกอื่นแล้วเลือกกลับมาเพื่อลองใหม่")),
@@ -192,19 +162,7 @@ export function App() {
           </div>
           <div className="grid grid-cols-[auto_auto] items-center gap-x-1.5 gap-y-2">
             <Languages size={15} className="text-soft" />
-            <div role="group" aria-label={t("ภาษาของหน้าเว็บ")} className="flex items-center gap-1.5">
-              {LANGS.map((l) => (
-                <button
-                  key={l.id}
-                  type="button"
-                  className="btn min-h-7 grow px-1.5 py-0 text-[13px]"
-                  aria-pressed={speak === l.id}
-                  onClick={() => setLang(l.id)}
-                >
-                  {l.name}
-                </button>
-              ))}
-            </div>
+            <Langs className="flex items-center gap-1.5" button="btn min-h-7 grow px-1.5 py-0 text-[13px]" />
             <button
               type="button"
               className="btn col-start-2 min-h-7 px-2 py-0 text-[13px]"
@@ -298,58 +256,7 @@ export function App() {
       </aside>
 
       <main className="flex min-h-0 min-w-0 flex-col">
-        <header className="max-[1400px]:[&_.btn]:px-2 flex flex-wrap items-center justify-between gap-2 border-b border-line bg-panel px-4 py-2">
-          <div role="tablist" aria-label={t("มุมมอง")} className="flex gap-2">
-            {TABS.map((x) => {
-              const why =
-                x.id === "type" ? flat && t("ตัวขนาดนี้ไม่มีในพิมพ์ดีดจริง เลือกขนาดปกติหรือเล็กแล้ววาดใหม่") : !art && t("วาดภาพก่อน");
-              return (
-                <button
-                  key={x.id}
-                  type="button"
-                  role="tab"
-                  className="btn"
-                  aria-selected={view === x.id}
-                  tabIndex={view === x.id ? 0 : -1}
-                  aria-controls="view"
-                  onKeyDown={walkTabs}
-                  disabled={!!why}
-                  title={why || undefined}
-                  onClick={() => setTab(x.id)}
-                >
-                  <x.icon size={17} /> {t(x.name)}
-                </button>
-              );
-            })}
-          </div>
-          <div className="flex gap-2">
-            <a href="slides.html" target="_blank" rel="noreferrer" className="btn">
-              <CircleHelp size={18} /> {t("ดูว่าทำงานยังไง")}
-            </a>
-            <button
-              type="button"
-              className="btn"
-              disabled={!art || !!busy}
-              title={!art ? t("วาดภาพก่อน") : busy ? t("รอวาดให้เสร็จก่อน") : undefined}
-              onClick={() => setBox("guide")}
-            >
-              <ListChecks size={18} /> {t("ใบคำสั่งพิมพ์")}
-            </button>
-            <button
-              type="button"
-              className="btn"
-              disabled={!art}
-              title={art ? undefined : t("วาดภาพก่อน")}
-              onClick={() => {
-                out.reset();
-                setBox("export");
-              }}
-            >
-              {going === null ? <Download size={18} /> : <LoaderCircle size={18} className="animate-spin" />}
-              {going === null ? t("ส่งออก") : t("ส่งออก {n}%", { n: going })}
-            </button>
-          </div>
-        </header>
+        <TopBar {...{ s, view, flat, setTab, setBox, out }} />
         {out.state.at === "bad" && box !== "export" && <Alert text={out.state.text} onClose={out.reset} />}
         {error && <Alert text={t(error)} onClose={() => setError("")} />}
         {s.bin && (
@@ -431,73 +338,7 @@ export function App() {
           e.target.value = "";
         }}
       />
-      {box === "crop" && photo && (
-        <CropBox
-          key={photo.key}
-          {...{ photo }}
-          paper={recipe.paper}
-          crop={recipe.crop}
-          onClose={() => setBox("")}
-          onDone={(crop) => {
-            const r = { ...recipe, crop };
-            setRecipe(r);
-            setBox("");
-            void run(photo, r);
-          }}
-          onTone={(crop) => {
-            setRecipe({ ...recipe, crop });
-            setBox("tone");
-          }}
-        />
-      )}
-      {box === "tone" && photo && (
-        <ToneBox
-          key={photo.key}
-          {...{ photo, recipe }}
-          onClose={() => setBox("")}
-          onDone={(d) => {
-            const r = { ...recipe, ...d };
-            setRecipe(r);
-            setBox("");
-            void run(photo, r);
-          }}
-        />
-      )}
-      {box === "guide" && art && !art.recipe.real && (
-        <Typeable
-          {...{ art, count, tones }}
-          countOf={s.countOf}
-          onClose={() => setBox("")}
-          onUse={s.adopt}
-          onGo={goLeft}
-        />
-      )}
-      {box === "guide" && art?.recipe.real && (
-        <GuideView
-          {...{ art, count, tones }}
-          onTick={s.keepGuide}
-          onGo={goLeft}
-          onClose={() => {
-            setBox("");
-            const rest = readLeft();
-            setLeft(rest);
-            setQuiet(rest.length < 2); // ใบเดียวคือใบที่เพิ่งปิด ไม่ต้องชวนซ้ำ
-          }}
-        />
-      )}
-      {box === "left" && (
-        <LeftList
-          list={left}
-          off={!s.ready || !!busy}
-          onGo={goLeft}
-          onDrop={(id) => {
-            dropLeft(id);
-            setLeft(readLeft());
-          }}
-          onClose={() => setBox("")}
-        />
-      )}
-      {box === "export" && art && <Export {...{ art, count, tones, out }} onClose={() => setBox("")} />}
+      <Boxes {...{ s, box, setBox, tones, out, left, setLeft, setQuiet, goLeft }} />
     </div>
   );
 }

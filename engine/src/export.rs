@@ -44,30 +44,40 @@ fn level(force: u8) -> u8 {
 
 pub fn svg(strikes: &[Strike], font: &Font, sheet: &Sheet) -> Result<String, String> {
     sheet.check()?;
-    let Sheet { w, h, mm_w, mm_h, ink, .. } = sheet;
     let mut out = String::with_capacity(strikes.len() * 44 + 60_000);
-    let bad = |e: std::fmt::Error| e.to_string();
+    write_svg(&mut out, strikes, font, sheet).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+fn write_svg(out: &mut String, strikes: &[Strike], font: &Font, sheet: &Sheet) -> std::fmt::Result {
+    let Sheet { w, h, mm_w, mm_h, ink, .. } = sheet;
     write!(
         out,
         "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{mm_w}mm\" height=\"{mm_h}mm\" viewBox=\"0 0 {w} {h}\"><style>"
-    )
-    .map_err(bad)?;
-    shades(&mut out, "").map_err(bad)?;
+    )?;
+    shades(out, "")?;
     out.push_str("</style><defs>");
-    for (i, g) in font.glyphs.iter().enumerate() {
-        write!(out, "<path id=\"g{i}\" d=\"{}\"/>", g.path).map_err(bad)?;
+    // ใส่เฉพาะเส้นของตัวที่ภาพนี้ใช้
+    let mut used = vec![false; font.glyphs.len()];
+    for s in strikes {
+        if let Some(u) = used.get_mut(usize::from(s.glyph)) {
+            *u = true;
+        }
+    }
+    for (i, g) in font.glyphs.iter().enumerate().filter(|(i, _)| used[*i]) {
+        write!(out, "<path id=\"g{i}\" d=\"{}\"/>", g.path)?;
     }
     out.push_str("</defs>");
     if let Some(c) = &sheet.paper {
-        write!(out, "<rect width=\"{w}\" height=\"{h}\" fill=\"{c}\"/>").map_err(bad)?;
+        write!(out, "<rect width=\"{w}\" height=\"{h}\" fill=\"{c}\"/>")?;
     }
-    write!(out, "<g fill=\"{ink}\">").map_err(bad)?;
+    write!(out, "<g fill=\"{ink}\">")?;
     for s in strikes {
         let level = level(s.force);
-        write!(out, "<use href=\"#g{}\" x=\"{}\" y=\"{}\" class=\"f{level}\"/>", s.glyph, s.x, s.y).map_err(bad)?;
+        write!(out, "<use href=\"#g{}\" x=\"{}\" y=\"{}\" class=\"f{level}\"/>", s.glyph, s.x, s.y)?;
     }
     out.push_str("</g></svg>");
-    Ok(out)
+    Ok(())
 }
 
 /// หน้าเว็บที่เป็นข้อความจริงทุกบรรทัด จัดกระดาษหนึ่งรอบคือข้อความหนึ่งชั้น วางซ้อนกันจนเป็นภาพ
@@ -80,9 +90,20 @@ pub fn html(strikes: &[Strike], font: &Font, pitch: Pitch, sheet: &Sheet, fonts:
     if fonts.iter().any(|url| url.contains(['"', '<', ')'])) {
         return Err("ที่อยู่ฟอนต์มีอักขระที่ใช้ไม่ได้".into());
     }
-    let bad = |e: std::fmt::Error| e.to_string();
-    let paper = sheet.paper.as_deref().unwrap_or("transparent");
     let mut out = String::with_capacity(strikes.len() * 12 + fonts.iter().map(String::len).sum::<usize>() + 2000);
+    write_html(&mut out, strikes, font, pitch, sheet, fonts).map_err(|e| e.to_string())?;
+    Ok(out)
+}
+
+fn write_html(
+    out: &mut String,
+    strikes: &[Strike],
+    font: &Font,
+    pitch: Pitch,
+    sheet: &Sheet,
+    fonts: &[String],
+) -> std::fmt::Result {
+    let paper = sheet.paper.as_deref().unwrap_or("transparent");
     write!(
         out,
         "<!DOCTYPE html><html lang=\"en\"><head><meta charset=\"utf-8\"><title>Typewriter art</title><style>\
@@ -98,12 +119,11 @@ pub fn html(strikes: &[Strike], font: &Font, pitch: Pitch, sheet: &Sheet, fonts:
         font.tile_h,
         // เบราว์เซอร์วางตัวไว้กลางบรรทัด เลื่อนให้เส้นฐานตรงกับที่ตัววาดคิดไว้
         font.base - font.tile_h as f32 / 2.0 - font.middle
-    )
-    .map_err(bad)?;
+    )?;
     let only = ["", ";unicode-range:U+E00-E7F"];
     for ((url, only), size) in fonts.iter().zip(only).zip([1.0, font.thai.unwrap_or(1.0)]) {
         let size = size * 100.0;
-        write!(out, "@font-face{{font-family:Typist;src:url(\"{url}\"){only};size-adjust:{size:.3}%}}").map_err(bad)?;
+        write!(out, "@font-face{{font-family:Typist;src:url(\"{url}\"){only};size-adjust:{size:.3}%}}")?;
     }
     let loose = font.inset > 0.01;
     if loose || font.wide_marks {
@@ -114,24 +134,23 @@ pub fn html(strikes: &[Strike], font: &Font, pitch: Pitch, sheet: &Sheet, fonts:
             "#p s,#p u{{position:relative;text-decoration:none}}\
              #p s{{display:inline-block;width:{}px;text-align:center}}#p u{{left:-{:.3}px;{mark}}}",
             pitch.cell, font.inset
-        )
-        .map_err(bad)?;
+        )?;
         // ำ ไม่ต้องเลื่อน เบราว์เซอร์แยกวงกลมไปวางบนตัวหน้าให้เอง
         for (id, g) in font.glyphs.iter().enumerate().filter(|(_, g)| g.shift.abs() > 0.05 && g.ch != 'ำ') {
             let home = if g.still { -font.inset } else { 0.0 };
-            write!(out, "#p .g{id}{{left:{:.3}px}}", home + g.shift).map_err(bad)?;
+            write!(out, "#p .g{id}{{left:{:.3}px}}", home + g.shift)?;
         }
     }
-    shades(&mut out, "#p ").map_err(bad)?;
+    shades(out, "#p ")?;
     out.push_str("</style></head><body><div id=\"p\">");
     for ((top, left), text) in lines(strikes, font, pitch) {
-        write!(out, "<i style=\"top:{top}px;left:{left}px\">").map_err(bad)?;
+        write!(out, "<i style=\"top:{top}px;left:{left}px\">")?;
         // ตัวที่หนักเท่ากันติดกันอยู่ป้ายเดียว เว้นวรรคไม่มีหมึกจึงใช้ป้ายไหนก็ได้
         let mut now = None;
         for (c, force) in text {
             if c != ' ' && now != Some(level(force)) {
                 out.push_str(if now.is_some() { "</b>" } else { "" });
-                write!(out, "<b class=f{}>", level(force)).map_err(bad)?;
+                write!(out, "<b class=f{}>", level(force))?;
                 now = Some(level(force));
             }
             let mark = font.still(c);
@@ -147,8 +166,8 @@ pub fn html(strikes: &[Strike], font: &Font, pitch: Pitch, sheet: &Sheet, fonts:
             }
             if let Some(tag) = wrap {
                 match font.shifted(c).filter(|_| c != 'ำ') {
-                    Some(id) => write!(out, "<{tag} class=g{id}>").map_err(bad)?,
-                    None => write!(out, "<{tag}>").map_err(bad)?,
+                    Some(id) => write!(out, "<{tag} class=g{id}>")?,
+                    None => write!(out, "<{tag}>")?,
                 }
             }
             if mark {
@@ -160,13 +179,13 @@ pub fn html(strikes: &[Strike], font: &Font, pitch: Pitch, sheet: &Sheet, fonts:
                 c => out.push(c),
             }
             if let Some(tag) = wrap {
-                write!(out, "</{tag}>").map_err(bad)?;
+                write!(out, "</{tag}>")?;
             }
         }
         out.push_str("</b></i>");
     }
     out.push_str("</div></body></html>");
-    Ok(out)
+    Ok(())
 }
 
 /// ข้อความหนึ่งชั้น ตัวอักษรกับน้ำหนักมือของแต่ละช่อง ช่องว่างคือเว้นวรรค

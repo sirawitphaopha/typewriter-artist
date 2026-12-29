@@ -25,9 +25,9 @@ const awake = async () => {
   await until(() => stage().at > at, "พิมพ์ต่อ", 3000);
 };
 
-const pixels = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+export const pixels = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
 /** ต่างกันมากสุดเท่าไหร่ในทุกจุดที่มองเห็น */
-function apart(a: Uint8ClampedArray, b: Uint8ClampedArray) {
+export function apart(a: Uint8ClampedArray, b: Uint8ClampedArray) {
   let most = 0;
   for (let i = 0; i < a.length; i += 4) {
     most = Math.max(most, Math.abs(a[i + 3]! - b[i + 3]!));

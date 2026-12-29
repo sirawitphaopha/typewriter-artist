@@ -2,15 +2,20 @@
 // node ear/listen.mjs [โฟลเดอร์ที่มี ear-*.wav]   เปิดหน้าเว็บด้วย ?ear=1 ก่อน จะได้ไฟล์ชุดใหม่
 // ตัวฟังคือ YAMNet ของ Google (Apache 2.0) รู้จักเสียง 521 ชนิด แปลงเป็น ONNX โดย audiomagic
 import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { deflateSync } from "node:zlib";
 import * as ort from "onnxruntime-node";
+import { SHOTS } from "../scripts/shots.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const FROM = "https://huggingface.co/audiomagic/yamnet-onnx/resolve/main";
-const SUM = "d3835ffbbd4a1bb3e777f0ca217b5007907f5171dd5d17c4236b95b2af8f908e";
+/** ไฟล์ที่ต้องโหลดครั้งแรก กับเลขตรวจ */
+const PARTS = [
+  ["yamnet.onnx", "yamnet.onnx", "d3835ffbbd4a1bb3e777f0ca217b5007907f5171dd5d17c4236b95b2af8f908e"],
+  ["classes.csv", "yamnet_class_map.csv", "cdf24d193e196d9e95912a2667051ae203e92a2ba09449218ccb40ef787c6df2"],
+];
 const RATE = 16_000;
 
 /** แต่ละเสียงควรฟังออกเป็นคำไหนบ้าง คำใดคำหนึ่งติดห้าอันดับแรกก็พอ */
@@ -39,14 +44,19 @@ const WANT = {
 };
 
 async function model() {
-  const file = join(HERE, "yamnet.onnx");
-  if (!existsSync(file)) {
-    console.log("โหลดตัวฟังครั้งแรก 16 MB");
-    writeFileSync(file, Buffer.from(await (await fetch(`${FROM}/yamnet.onnx`)).arrayBuffer()));
-    writeFileSync(join(HERE, "classes.csv"), await (await fetch(`${FROM}/yamnet_class_map.csv`)).text());
+  const right = (b, sum) => createHash("sha256").update(b).digest("hex") === sum;
+  for (const [name, far, sum] of PARTS) {
+    const file = join(HERE, name);
+    if (existsSync(file) && right(readFileSync(file), sum)) continue;
+    // ตรวจในแรมก่อนค่อยเขียน โหลดขาดแล้วรันใหม่ได้เลย ไม่มีไฟล์เสียค้าง
+    console.log(`โหลด ${name}`);
+    const got = await fetch(`${FROM}/${far}`);
+    if (!got.ok) throw new Error(`โหลด ${name} ไม่ได้ เซิร์ฟเวอร์ตอบ ${got.status}`);
+    const body = Buffer.from(await got.arrayBuffer());
+    if (!right(body, sum)) throw new Error(`${name} ที่โหลดมาไม่ตรงกับที่ตรวจไว้`);
+    writeFileSync(file, body);
   }
-  if (createHash("sha256").update(readFileSync(file)).digest("hex") !== SUM) throw new Error("ไฟล์ตัวฟังไม่ตรงกับที่ตรวจไว้");
-  return ort.InferenceSession.create(file);
+  return ort.InferenceSession.create(join(HERE, "yamnet.onnx"));
 }
 
 function wav(file) {
@@ -145,7 +155,7 @@ function png(px, w, h) {
   ]);
 }
 
-const dir = process.argv[2] ?? "D:/dev/tmp/tw/shots";
+const dir = process.argv[2] ?? SHOTS;
 const ear = await model();
 const names = readFileSync(join(HERE, "classes.csv"), "utf8")
   .trim()

@@ -1,5 +1,5 @@
 // จดว่ามีปุ่มกับแถบอะไรโผล่บนจอบ้าง และตัวตรวจลองครบหรือยัง ของใหม่ที่ไม่มีใครลองจะโผล่ในรายชื่อเอง
-const SPOTS = "#root button, #root input, [data-crop], [data-tone], [data-compare], [data-stage]";
+const SPOTS = "#root button, #root input, #root a[href], [data-crop], [data-tone], [data-compare], [data-stage]";
 const seen = new Map<string, string>();
 const tried = new Set<string>();
 

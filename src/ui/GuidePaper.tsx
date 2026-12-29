@@ -21,7 +21,20 @@ import { lang, t } from "../lib/lang";
 import { alone } from "../lib/letters";
 
 /** ตัวตรวจเปลี่ยนเป็นของตัวเองได้ จะได้ไม่ต้องเปิดหน้าต่างพิมพ์ */
-export const printer = { go: () => print() };
+export const printer: { go: () => void | Promise<void> } = {
+  /** จบเมื่อหน้าต่างพิมพ์ปิดแล้วจริง ๆ บางเบราว์เซอร์ไม่หยุดโค้ดไว้ให้ ใบต้องแขวนรออยู่ */
+  go: () =>
+    new Promise((ok) => {
+      const over = new AbortController();
+      const shut = () => {
+        over.abort();
+        ok();
+      };
+      addEventListener("afterprint", shut, over);
+      addEventListener("pointerdown", shut, over); // เบราว์เซอร์ที่ไม่บอก แตะหน้าเว็บได้แปลว่าหน้าต่างพิมพ์ปิดแล้ว
+      print();
+    }),
+};
 const frame = () => new Promise((r) => requestAnimationFrame(r));
 
 type Props = {
@@ -51,9 +64,9 @@ export function GuidePaper({ guide, done, cpi, seed, picture, pdf, onDone }: Pro
       await frame();
       if (!live) return;
       if (pdf) document.title = pdf;
-      printer.go();
+      await printer.go();
       document.title = title;
-      onDone();
+      if (live) onDone();
     };
     void run();
     return () => {

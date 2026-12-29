@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from "react";
 import { engine } from "../engine/client";
 import latinUrl from "../fonts/CourierPrime.ttf?url";
 import { FINE, INK_KINDS, SHARP } from "../lib/ink";
+import type { Kind } from "../lib/kinds";
 import type { Tones } from "../lib/keep";
 import { attach, fileDate, type Label } from "../lib/label";
 import { lang, t } from "../lib/lang";
@@ -14,7 +15,6 @@ import { save } from "./save";
 import { cast } from "./useMoulds";
 import type { Art } from "./useArt";
 
-export type Kind = "png" | "jpeg" | "webp" | "svg" | "html";
 /** width คือภาพกว้างกี่พิกเซล · clear คือพื้นหลังโล่ง · signed คือพิมพ์ข้อมูลใต้ภาพ */
 export type Order = {
   art: Art;
@@ -54,7 +54,7 @@ const size = (n: number) => (n > 1e6 ? `${(n / 1e6).toFixed(1)} MB` : `${Math.ce
 const sayDate = (d: Date) =>
   d.toLocaleString(lang() === "th" ? "th-TH" : "en-GB", { dateStyle: "long", timeStyle: "short" });
 
-/** ข้อมูลที่ติดไปกับไฟล์ พอให้วาดซ้ำได้ภาพเดิม */
+/** ข้อมูลที่ติดไปกับไฟล์ พอให้วาดซ้ำได้ภาพเดิม ยกเว้นภาพที่ระบายแปรง รอยแปรงใหญ่เกินจะติดไป บอกแค่ว่ามี */
 export function labelOf(art: Art, count: number, tones: Tones): Label & { items: string[] } {
   const { recipe: r, sheet, photo } = art;
   const [w, h] = sheet.mm.map((v) => Math.round(v));

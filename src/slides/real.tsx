@@ -1,14 +1,13 @@
 // สไลด์เรื่องพิมพ์ตามกับเครื่องจริง สี่รอบกับใบคำสั่ง
 import { t as tr } from "../lib/lang";
 import { engine } from "../engine/client";
-import { hours, makeGuide, spaces, footOf } from "../lib/guide";
+import { hours, makeGuide, passName, spaces, footOf } from "../lib/guide";
 import { stamp } from "../lib/ink";
 import { CELL } from "../lib/paper";
 import { loadGlyphs } from "../ui/glyphs";
 import { draw, fit, H, INK, type Made, PALE, part, RED, say, sheet, SHEET, SOFT, tools, W } from "./kit";
 import type { Slide } from "./list";
 
-const HALF = ["ตั้งกระดาษปกติ", "เยื้องขวาครึ่งช่อง", "เยื้องลงครึ่งบรรทัด", "เยื้องทั้งสองทาง"];
 const real = () => draw({ real: true, hand: { mode: "fit", light: 0.3 } });
 
 /** สี่รอบซ้อนกันจนเป็นภาพ */
@@ -59,7 +58,47 @@ async function passFilm(): Promise<Made> {
             x.fill();
           }
       }
-      say(x, `${tr("รอบที่ {n}", { n: i + 1 })} ${tr(HALF[i]!)}`, w / 2, h - 18, 18, INK);
+      say(x, `${tr("รอบที่ {n}", { n: i + 1 })} ${passName(i)}`, w / 2, h - 18, 18, INK);
+    },
+  };
+}
+
+/** สองภาพวางคู่ ซูมพร้อมกันให้เห็นว่าหยาบลงแค่ไหน */
+async function besideFilm(): Promise<Made> {
+  const [free, typed] = await Promise.all([draw(), real()]);
+  const pics = [
+    { d: free, name: "ภาพตอนนี้" },
+    { d: typed, name: "ภาพที่จะได้จากการพิมพ์ตาม" },
+  ];
+  return {
+    long: 9,
+    draw: (x, w, h, t) => {
+      const u = part(t, 1.4, 3.4) * (1 - part(t, 6.8, 8.4));
+      const zoom = 1 + u * 1.8;
+      pics.forEach(({ d, name }, i) => {
+        const f = fit(w / 2 - 14, h, 92);
+        const [left, top] = [f.x + 4 + i * (w / 2 + 6), f.y + 34];
+        x.save();
+        x.beginPath();
+        x.rect(left, top, f.w, f.h);
+        x.clip();
+        const k = f.k * zoom;
+        const [cx, cy] = [W / 2 + (W * 0.36 - W / 2) * u, H / 2 + (H * 0.5 - H / 2) * u];
+        x.imageSmoothingQuality = "high";
+        x.drawImage(d.picture, left + f.w / 2 - cx * k, top + f.h / 2 - cy * k, W * k, H * k);
+        x.restore();
+        x.strokeStyle = i ? RED : PALE;
+        x.lineWidth = i ? 2 : 1;
+        x.strokeRect(left, top, f.w, f.h);
+        const mid = left + f.w / 2;
+        x.font = "600 16px Sarabun, sans-serif";
+        x.fillStyle = INK;
+        x.textAlign = "center";
+        x.textBaseline = "middle";
+        x.fillText(tr(name), mid, 15, w / 2 - 16);
+        say(x, tr("พิมพ์ {n} ครั้ง", { n: (d.raw.length / 4).toLocaleString() }), mid, h - 44, 14, SOFT, 400);
+      });
+      say(x, "ซูมข้างหนึ่ง อีกข้างซูมตาม", w / 2, h - 16, 16, INK);
     },
   };
 }
@@ -139,10 +178,19 @@ export const REAL: Slide[] = [
     id: "real",
     title: "พิมพ์ตามได้จริง",
     text: [
-      "คนขยับกระดาษทีละจุดไม่ไหว โหมดนี้จึงวางได้แค่สี่แบบ ปกติ เยื้องครึ่งช่อง เยื้องครึ่งบรรทัด และเยื้องทั้งสองทาง",
+      "คนขยับกระดาษทีละจุดไม่ไหว โหมดนี้จึงวางได้แค่สี่แบบ ปกติ เยื้องครึ่งช่อง เยื้องครึ่งบรรทัด และเยื้องทั้งขวาและลง",
       "เงื่อนไข ทับจุดเดิมได้ไม่เกินสองครั้ง และมีแค่หนักกับเบา เพราะมือคนคุมได้แค่นั้น ภาพหยาบลงแลกกับพิมพ์ได้จริง",
     ],
     make: passFilm,
+  },
+  {
+    id: "beside",
+    title: "เทียบก่อนเปิดใบคำสั่ง",
+    text: [
+      "ภาพที่วาดแบบอิสระพิมพ์ตามไม่ได้ กดใบคำสั่งแล้วโปรแกรมวาดแบบที่พิมพ์ตามได้ให้ดูคู่กันก่อน เลือกขนาดตัวอักษรของเครื่องที่จะใช้ได้",
+      "พอใจแล้วกดใช้ภาพทางขวา ไม่เอาก็ใช้ภาพเดิมต่อ เงื่อนไข ภาพเดิมไม่หาย กลับไปได้จากรายการ seed",
+    ],
+    make: besideFilm,
   },
   {
     id: "guide",

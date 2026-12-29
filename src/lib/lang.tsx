@@ -1,6 +1,7 @@
 // ภาษาของหน้าเว็บ ข้อความไทยในโค้ดคือกุญแจ ฉบับอังกฤษอยู่ en.tsx เขียนตามบริบท ไม่ได้แปลคำต่อคำ
 import { useEffect, useSyncExternalStore } from "react";
 import { EN } from "./en";
+import { FAULTS_EN, faultOf } from "./en.faults";
 import { read, write } from "./keep";
 
 export type Lang = "th" | "en";
@@ -29,7 +30,7 @@ export const useLang = () => useSyncExternalStore(listen, lang);
 
 /** ข้อความตามภาษาที่เลือก `{ชื่อ}` ในข้อความถูกแทนด้วยค่าใน `v` */
 export function t(th: string, v?: Record<string, string | number>) {
-  const s = now === "en" ? (EN[th] ?? th) : th;
+  const s = now === "en" ? (EN[th] ?? FAULTS_EN[th] ?? faultOf(th) ?? th) : th;
   return v ? s.replace(/\{(\w+)\}/g, (all, k: string) => String(v[k] ?? all)) : s;
 }
 

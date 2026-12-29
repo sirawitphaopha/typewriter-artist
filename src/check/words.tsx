@@ -1,6 +1,7 @@
 // ตรวจภาษาอังกฤษ เปิดทุกหน้าทุกหน้าต่างแล้วต้องไม่มีภาษาไทยค้าง และไม่มีข้อความล้นปุ่ม
 import { EN } from "../lib/en";
 import { NAME } from "../lib/keep";
+import { setLang, t } from "../lib/lang";
 import { fresh, type Test } from "./steps";
 import { all, drawn, button, dialog, must, press, until, wait } from "./tools";
 
@@ -150,6 +151,36 @@ export const words: Test[] = [
       }
       const pic = await createImageBitmap(await (await fetch("/share.jpg")).blob());
       must(pic.width === 1200 && pic.height === 630, `รูปตัวอย่างขนาด ${pic.width} × ${pic.height}`);
+    },
+  ],
+  [
+    "ข้อความผิดพลาดทุกแบบจากตัววาด (Rust) มีฉบับอังกฤษ รวมที่มีค่าอยู่ข้างใน",
+    async () => {
+      const files = import.meta.glob<string>("../../engine/src/*.rs", {
+        query: "?raw",
+        import: "default",
+        eager: true,
+      });
+      const said = Object.entries(files)
+        .filter(([name]) => !name.endsWith("tests.rs"))
+        .flatMap(([, code]) => {
+          const real = code.split("#[cfg(test)]")[0]!.replace(/^\s*\/\/.*$/gm, "");
+          return [...real.matchAll(/"([^"\n]*[ก-๙][^"\n]*)"/g)].map((m) => m[1]!);
+        });
+      must(said.length > 20, `เจอข้อความในโค้ด Rust แค่ ${said.length} แบบ`);
+      setLang("en");
+      try {
+        // ค่าที่แทรกเป็นตัวเลขหรือสี ภาษาอังกฤษต้องไม่มีไทยเหลือ และค่าต้องอยู่ครบ
+        const left = said.filter((s) => {
+          let n = 0;
+          const full = s.replace(/\{[^}]*\}/g, () => String(700 + n++));
+          const en = t(full);
+          return /[ก-๙]/.test(en) || Array.from({ length: n }, (_, i) => i).some((i) => !en.includes(String(700 + i)));
+        });
+        must(left.length === 0, `ยังไม่มีคู่อังกฤษ ${left.join(" · ")}`);
+      } finally {
+        setLang("th");
+      }
     },
   ],
 ];

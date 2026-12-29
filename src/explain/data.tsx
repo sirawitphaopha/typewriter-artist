@@ -23,6 +23,12 @@ export const RED = "#c3222b";
 export const ZOOM = 2.5; // ภาพที่เก็บไว้ละเอียดกี่เท่าของตอนคำนวณ
 export { H, W };
 
+/** จัดภาพให้พอดีกรอบ เหลือที่ข้างล่างไว้ `foot` */
+export const fit = (w: number, h: number, foot = 0, iw = W, ih = H) => {
+  const k = Math.min(w / iw, (h - foot) / ih);
+  return { k, x: (w - iw * k) / 2, y: (h - foot - ih * k) / 2, w: iw * k, h: ih * k };
+};
+
 export function sheet(w: number, h: number) {
   const c = document.createElement("canvas");
   [c.width, c.height] = [Math.round(w), Math.round(h)];

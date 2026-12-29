@@ -35,6 +35,9 @@ export class View {
   readonly camera = new T.PerspectiveCamera(32, 1, 0.5, 400);
   private orbit: OrbitControls;
   private watch: ResizeObserver;
+  /** แสงสะท้อนรอบห้อง กับดวงอาทิตย์ที่มีแผนที่เงา ต้องคืนเอง */
+  private room: T.WebGLRenderTarget;
+  private sun = new T.DirectionalLight(0xfff4e2, 2.6);
 
   constructor(private host: HTMLElement) {
     this.gl = new T.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
@@ -46,7 +49,10 @@ export class View {
     host.append(this.gl.domElement);
     this.gl.domElement.style.display = "block";
     const pm = new T.PMREMGenerator(this.gl);
-    this.scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture;
+    const walls = new RoomEnvironment();
+    this.room = pm.fromScene(walls, 0.04);
+    walls.dispose();
+    this.scene.environment = this.room.texture;
     this.scene.environmentIntensity = 0.6;
     pm.dispose();
     this.lights();
@@ -61,7 +67,7 @@ export class View {
   }
 
   private lights() {
-    const sun = new T.DirectionalLight(0xfff4e2, 2.6);
+    const { sun } = this;
     sun.position.set(-18, 52, 30);
     sun.castShadow = true;
     sun.shadow.mapSize.set(4096, 4096);
@@ -143,7 +149,10 @@ export class View {
     this.watch.disconnect();
     this.orbit.dispose();
     this.drop(this.scene);
+    this.sun.dispose();
+    this.room.dispose();
     this.gl.dispose();
+    this.gl.forceContextLoss(); // คืนแรมการ์ดจอเดี๋ยวนี้ ไม่รอเบราว์เซอร์เก็บเอง
     this.gl.domElement.remove();
   }
 }

@@ -2,7 +2,7 @@
 import { t as tr } from "../lib/lang";
 import { engine } from "../engine/client";
 import { type Draw, ease, part, say } from "../explain/anim";
-import { INK, RED, sheet } from "../explain/data";
+import { fit, INK, RED, sheet } from "../explain/data";
 import { H, lighthouse, W } from "../explain/lighthouse";
 import { type Glyphs, makeStamps, parseGlyphs, type Stamps, stamp } from "../lib/ink";
 import type { Curve } from "../lib/level";
@@ -10,11 +10,11 @@ import { CELL, type Sheet } from "../lib/paper";
 import { faceOf, type Thai } from "../lib/faces";
 import { knobsOf, openKeys, type Recipe, START, CRISP } from "../lib/recipe";
 
-export { ease, H, INK, part, RED, say, sheet, W };
+export { ease, fit, H, INK, part, RED, say, sheet, W };
 export const PALE = "#e6e6ea";
 export const SOFT = "#5c5c64";
-/** more คือหนังฉบับเต็มที่ตามมาทีหลัง ใช้เมื่อบางภาพวาดนาน */
-export type Made = { draw: Draw; long: number; more?: Promise<Made> };
+/** more คือหนังฉบับเต็มที่ตามมาทีหลัง ใช้เมื่อบางภาพวาดนาน · free คือคืนเวทีสามมิติ เรียกแล้วเล่นต่อไม่ได้ */
+export type Made = { draw: Draw; long: number; more?: Promise<Made>; free?: () => void };
 export type Drawn = { raw: Uint16Array; curve: Curve; picture: HTMLCanvasElement };
 
 const ZOOM = 2;
@@ -44,6 +44,7 @@ export function tools(thai: Thai = null) {
       return { glyphs, stamps: makeStamps(glyphs, ZOOM, INK) };
     });
     sets.set(thai, set);
+    set.catch(() => sets.delete(thai)); // พลาดแล้วไม่จำ กดลองใหม่ได้
   }
   return set;
 }
@@ -92,6 +93,7 @@ export function draw(c: Change = {}): Promise<Drawn> {
     job = line.then(run);
     line = job.catch(() => undefined);
     cache.set(key, job);
+    job.catch(() => cache.delete(key));
   }
   return job;
 }
@@ -104,12 +106,6 @@ export async function want(c: Change = {}) {
   x.putImageData(new ImageData(new Uint8ClampedArray(out), W), 0, 0);
   return x.canvas;
 }
-
-/** จัดภาพให้พอดีกรอบ เหลือที่ข้างล่างไว้ `foot` */
-export const fit = (w: number, h: number, foot = 0, iw = W, ih = H) => {
-  const k = Math.min(w / iw, (h - foot) / ih);
-  return { k, x: (w - iw * k) / 2, y: (h - foot - ih * k) / 2, w: iw * k, h: ih * k };
-};
 
 export type Frame = { pic: HTMLCanvasElement; label: string };
 /** แถบปรับที่เลื่อนไปเรื่อย ๆ ภาพเปลี่ยนตาม */

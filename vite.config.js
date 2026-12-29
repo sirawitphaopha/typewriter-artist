@@ -3,24 +3,41 @@ import { basename, join } from "node:path";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { SHOTS } from "./scripts/shots.mjs";
 
 // รับภาพหน้าจอจากโครมมาเก็บเป็นไฟล์ ใช้ตอนตรวจงานเท่านั้น ไม่ติดไปกับเว็บที่ build
+const MOST = 200e6; // ไบต์
 function devshot() {
-  const dir = "D:/dev/tmp/tw/shots";
   return {
     name: "devshot",
     apply: "serve",
     configureServer(server) {
       server.middlewares.use("/api/devshot", (req, res) => {
+        const no = (code, why) => {
+          res.statusCode = code;
+          res.end(why);
+        };
+        // เว็บอื่นที่เปิดอยู่ในเบราว์เซอร์เดียวกันสั่งเขียนไฟล์ลงเครื่องไม่ได้
+        if (req.method !== "POST" || req.headers.origin !== `http://${req.headers.host}`)
+          return no(403, "not this page");
+        const name = basename(new URL(req.url, "http://x").searchParams.get("name") ?? "shot.bin");
+        if (!/^[^.][^<>:"|?*]*$/.test(name)) return no(400, "bad name");
         const parts = [];
-        req.on("data", (c) => parts.push(c));
+        let size = 0;
+        req.on("data", (c) => {
+          size += c.length;
+          if (size <= MOST) parts.push(c);
+        });
         req.on("end", () => {
-          const name = basename(new URL(req.url, "http://x").searchParams.get("name") ?? "shot.bin");
-          mkdirSync(dir, { recursive: true });
-          const body = Buffer.concat(parts);
-          writeFileSync(join(dir, name), body);
+          if (size > MOST) return no(413, "too big");
+          try {
+            mkdirSync(SHOTS, { recursive: true });
+            writeFileSync(join(SHOTS, name), Buffer.concat(parts));
+          } catch (e) {
+            return no(500, String(e));
+          }
           res.setHeader("content-type", "application/json");
-          res.end(JSON.stringify({ name, bytes: body.length }));
+          res.end(JSON.stringify({ name, bytes: size, dir: SHOTS }));
         });
       });
     },

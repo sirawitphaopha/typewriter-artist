@@ -2,17 +2,33 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Film } from "../explain/anim";
-import { LANGS, setLang, t, useLang, useTitle } from "../lib/lang";
+import { t, useLang, useTitle } from "../lib/lang";
+import { Langs } from "../ui/Langs";
 import type { Made } from "./kit";
 import { GROUPS, type Slide, SLIDES } from "./list";
 
-/** สไลด์ที่เตรียมแล้วเก็บไว้ กลับมาดูซ้ำไม่ต้องวาดใหม่ */
+/** สไลด์ที่เตรียมแล้วเก็บไว้ กลับมาดูซ้ำไม่ต้องวาดใหม่ พลาดแล้วไม่จำ กดลองใหม่ได้ */
 const ready = new Map<string, Promise<Made>>();
+/** สไลด์ที่อยู่บนจอตอนนี้ */
+let shown = "";
 function prepare(s: Slide) {
   let job = ready.get(s.id);
-  if (!job) ready.set(s.id, (job = Promise.resolve().then(s.make)));
+  if (!job) {
+    ready.set(s.id, (job = Promise.resolve().then(s.make)));
+    job.catch(() => ready.delete(s.id));
+  }
   return job;
 }
+/** ออกจากสไลด์แล้ว เวทีสามมิติไม่เก็บไว้ คืนเลย กลับมาค่อยตั้งใหม่ */
+const leave = (s: Slide, job: Promise<Made>) =>
+  job.then(
+    (film) => {
+      if (!film.free || shown === s.id || ready.get(s.id) !== job) return;
+      ready.delete(s.id);
+      film.free();
+    },
+    () => undefined,
+  );
 
 const fromHash = () =>
   Math.max(
@@ -26,6 +42,7 @@ export function Slides() {
   const [at, setAt] = useState(fromHash);
   const slide = SLIDES[at]!;
   const [made, setMade] = useState<{ id: string; film?: Made; bad?: string } | null>(null);
+  const [again, setAgain] = useState(0);
   const menu = useRef<HTMLElement>(null);
   const go = useCallback((n: number) => setAt((v) => Math.min(SLIDES.length - 1, Math.max(0, v + n))), []);
 
@@ -33,8 +50,10 @@ export function Slides() {
     history.replaceState(null, "", `#${slide.id}`);
     menu.current?.querySelector("[aria-current]")?.scrollIntoView({ block: "nearest" });
     let live = true;
+    shown = slide.id;
+    const job = prepare(slide);
     Promise.all([
-      prepare(slide),
+      job,
       document.fonts.load('700 20px "Courier Prime"'),
       document.fonts.load("600 16px Sarabun", "ก"),
     ]).then(
@@ -50,8 +69,10 @@ export function Slides() {
     );
     return () => {
       live = false;
+      shown = "";
+      void leave(slide, job);
     };
-  }, [slide]);
+  }, [slide, again]);
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -76,13 +97,11 @@ export function Slides() {
     <div className="deck">
       <nav ref={menu} aria-label={t("ทุกฟังก์ชัน")}>
         <h1>{t("ทุกฟังก์ชันของวาดภาพด้วยพิมพ์ดีด")}</h1>
-        <div className="langs" role="group" aria-label={t("ภาษาของหน้าเว็บ")}>
-          {LANGS.map((l) => (
-            <button key={l.id} type="button" aria-pressed={speak === l.id} onClick={() => setLang(l.id)}>
-              {l.name}
-            </button>
-          ))}
-        </div>
+        <Langs className="langs" />
+        <p className="ways">
+          <a href="./">{t("ไปหน้าวาดภาพ")}</a>
+          <a href="explain.html">{t("ดูวิธีทำงานทีละขั้น")}</a>
+        </p>
         {GROUPS.map((g) => (
           <section key={g.name}>
             <h2>{t(g.name)}</h2>
@@ -113,9 +132,23 @@ export function Slides() {
               narrow={1}
               label={t(slide.title)}
             />
+          ) : now?.bad ? (
+            <div role="alert" className="bad">
+              <p>{`${t("แสดงสไลด์นี้ไม่ได้")} ${t(now.bad)}`}</p>
+              <button
+                type="button"
+                className="again"
+                onClick={() => {
+                  setMade(null);
+                  setAgain((n) => n + 1);
+                }}
+              >
+                {t("ลองใหม่")}
+              </button>
+            </div>
           ) : (
-            <p role={now?.bad ? "alert" : "status"} className={now?.bad ? "bad" : "wait"}>
-              {now?.bad ? `${t("แสดงสไลด์นี้ไม่ได้")} ${t(now.bad)}` : t("กำลังวาดตัวอย่างจริง")}
+            <p role="status" className="wait">
+              {t("กำลังวาดตัวอย่างจริง")}
             </p>
           )}
         </div>

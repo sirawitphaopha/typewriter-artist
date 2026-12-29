@@ -1,4 +1,4 @@
-// สไลด์เรื่องพิมพ์ หมึก เครื่อง เสียง และส่งออก
+// สไลด์เรื่องพิมพ์ หมึก เครื่อง และเสียง
 import { FIRST_FACE } from "../lib/faces";
 import { t as tr } from "../lib/lang";
 import { engine } from "../engine/client";
@@ -10,25 +10,7 @@ import type { Act } from "../scene/hands";
 import { loadModel, type Model } from "../scene/model";
 import { Stage } from "../scene/stage";
 import { cast } from "../ui/useMoulds";
-import {
-  draw,
-  fit,
-  H,
-  INK,
-  type Made,
-  PALE,
-  part,
-  photo,
-  print,
-  RED,
-  say,
-  sheet,
-  SHEET,
-  SOFT,
-  tools,
-  W,
-  wipe,
-} from "./kit";
+import { draw, fit, H, INK, type Made, PALE, part, photo, RED, say, sheet, SHEET, SOFT, tools, W, wipe } from "./kit";
 import type { Slide } from "./list";
 
 async function orderFilm(): Promise<Made> {
@@ -125,21 +107,25 @@ async function variantFilm(): Promise<Made> {
   };
 }
 
-/** เวทีที่ไม่เห็นบนจอ ไว้ลอกภาพมาลงสไลด์ */
+/** เวทีที่ไม่เห็นบนจอ ไว้ลอกภาพมาลงสไลด์ ออกจากสไลด์แล้วต้องเรียก `free` */
 function backstage(model: Model, glyphs: Glyphs) {
   const host = document.createElement("div");
   host.style.cssText = "position:fixed;left:-3000px;top:0;width:1040px;height:760px";
   document.body.append(host);
   const s = new Stage(host, model, glyphs, { ink: INK, paper: "#ffffff", body: "#17181b", screen: "#ffffff" });
   s.manual = true;
-  return { s, gl: host.querySelector("canvas")! };
+  const free = () => {
+    s.free();
+    host.remove();
+  };
+  return { s, gl: host.querySelector("canvas")!, free };
 }
 
 /** เครื่องจริงจาก Blender พิมพ์ช้า ๆ ให้เห็นกลไก */
 async function gearFilm(shot: "gear" | "near", words: string): Promise<Made> {
   const [{ glyphs }, model, d] = await Promise.all([tools(), loadModel(), draw()]);
-  const { s, gl } = backstage(model, glyphs);
   const order = await engine.order(d.raw.slice(), CELL, SHEET.line, "main");
+  const { s, gl, free } = backstage(model, glyphs);
   s.load({ raw: d.raw, order, sheet: SHEET });
   s.seek(900);
   s.playing = true;
@@ -147,6 +133,7 @@ async function gearFilm(shot: "gear" | "near", words: string): Promise<Made> {
   s.look(shot);
   let last = -1;
   return {
+    free,
     long: 12,
     draw: (x, w, h, t) => {
       if (t < last) {
@@ -165,7 +152,7 @@ async function gearFilm(shot: "gear" | "near", words: string): Promise<Made> {
 /** พิมพ์เอง เคาะทีละแป้นด้วยเครื่องจริง */
 async function handFilm(): Promise<Made> {
   const [{ glyphs }, model] = await Promise.all([tools(FIRST_FACE), loadModel()]);
-  const { s, gl } = backstage(model, glyphs);
+  const { s, gl, free } = backstage(model, glyphs);
   const keys: Act[] = [..."Hello!"].map((c) => ({ do: "type", c }));
   keys.push({ do: "enter" }, ...[..."สวัสดี"].map((c): Act => ({ do: "type", c })));
   const start = () => {
@@ -176,6 +163,7 @@ async function handFilm(): Promise<Made> {
   let done = start();
   let last = 0;
   return {
+    free,
     long: 10,
     draw: (x, w, h, t) => {
       if (t < last) done = start();
@@ -231,62 +219,6 @@ async function soundFilm(): Promise<Made> {
         x.fillRect(x0 + (k / wave.length) * wide, mid - tall, Math.max(1, wide / wave.length - 1), tall * 2);
       });
       say(x, list[i]![0], w / 2, h - 22, 19, INK);
-    },
-  };
-}
-
-async function outFilm(): Promise<Made> {
-  const d = await draw();
-  const { glyphs } = await tools();
-  const big = print(d.raw, makeStamps(glyphs, 8, INK), undefined, 8);
-  const rows = [
-    ["PNG", "คมที่สุด ไม่เสียรายละเอียด พื้นโล่งได้"],
-    ["JPEG", "ไฟล์เล็ก เปิดได้ทุกที่ พื้นโล่งไม่ได้"],
-    ["WebP", "เล็กกว่า JPEG พื้นโล่งได้ ด้านยาวไม่เกิน 16,383 พิกเซล"],
-    ["SVG", "เส้นตัวอักษรจริง ขยายแค่ไหนก็คม"],
-    ["HTML", "ข้อความจริง ลากคลุมตัวอักษรได้"],
-  ] as const;
-  return {
-    long: 12,
-    draw: (x, w, h, t) => {
-      const zoom = 1 + part(t, 0.8, 5) * 9 * (1 - part(t, 10.6, 11.8));
-      const f = fit(w * 0.5, h, 20);
-      const [cx, cy] = [W * 0.3, H * 0.52];
-      const k = f.k * zoom;
-      x.save();
-      x.beginPath();
-      x.rect(f.x, f.y, f.w, f.h);
-      x.clip();
-      const u = (zoom - 1) / 9;
-      const ox = f.x + f.w / 2 - (W / 2 + (cx - W / 2) * Math.min(1, u * 4)) * k;
-      const oy = f.y + f.h / 2 - (H / 2 + (cy - H / 2) * Math.min(1, u * 4)) * k;
-      x.imageSmoothingQuality = "high";
-      x.drawImage(big, ox, oy, W * k, H * k);
-      x.restore();
-      x.strokeStyle = PALE;
-      x.strokeRect(f.x, f.y, f.w, f.h);
-      rows.forEach(([name, text], i) => {
-        const y = 40 + (i * (h - 70)) / rows.length;
-        x.globalAlpha = part(t, 0.4 + i * 0.5, 1 + i * 0.5);
-        x.textAlign = "left";
-        x.fillStyle = RED;
-        x.font = '700 20px "Courier Prime", monospace';
-        x.fillText(name, w * 0.55, y);
-        x.fillStyle = INK;
-        x.font = "400 14px Sarabun, sans-serif";
-        // แบ่งสองบรรทัดเมื่อยาวเกินที่ว่าง
-        const words = text.split(" ");
-        let [line, at] = ["", y + 24];
-        for (const q of words) {
-          if (x.measureText(`${line} ${q}`).width > w * 0.43) {
-            x.fillText(line, w * 0.55, at);
-            [line, at] = ["", at + 20];
-          }
-          line = line ? `${line} ${q}` : q;
-        }
-        x.fillText(line, w * 0.55, at);
-      });
-      x.globalAlpha = 1;
     },
   };
 }
@@ -394,14 +326,5 @@ export const MACHINE: Slide[] = [
     title: "ดูและเทียบ",
     text: ["ดูภาพที่พิมพ์ วางคู่กับรูปต้นฉบับ หรือซ้อนกันแล้วเลื่อนเส้นแบ่ง หมุนล้อเมาส์เพื่อขยาย ลากเพื่อเลื่อน"],
     make: lookFilm,
-  },
-  {
-    id: "export",
-    title: "ส่งออกห้าชนิด",
-    text: [
-      "รูปภาพเลือกความละเอียดได้ถึง 100 ล้านพิกเซล ซูมแล้วเห็นตัวอักษรชัด พื้นหลังโล่งมีแต่หมึกก็ได้",
-      "ทุกไฟล์มีวันที่ seed และค่าที่ใช้วาดติดไปด้วย อยากให้เห็นใต้ภาพก็เลือกได้",
-    ],
-    make: outFilm,
   },
 ];

@@ -6,8 +6,10 @@ import { loadGlyphs } from "../ui/glyphs";
 import { sheetOf } from "../lib/paper";
 import { knobsOf, openKeys, START } from "../lib/recipe";
 import { FIRST_TONES } from "../lib/keep";
+import { makeStamps, stamp } from "../lib/ink";
 import { film } from "../ui/Making";
 import { Tiles } from "../ui/tiles";
+import { apart, pixels } from "./care";
 import { close, crop, open, type Test } from "./steps";
 import { all, button, dialog, drawn, give, must, photo, press, stage, strikes, text, until, wait } from "./tools";
 import { none } from "./words";
@@ -49,6 +51,23 @@ export const view: Test[] = [
       let missing = 0;
       tiles.draw(ctx, { ...at(-900), scale: 3.4 }, () => missing++);
       must(missing === 0, "ระหว่างซูมต้องยืดแผ่นเดิมไปก่อน ไม่ใช่ว่าง");
+      // แผ่นเล็กที่ต่อกันต้องได้ภาพเดียวกับปั๊มทุกตัวลงผืนเดียว ตัวที่คร่อมรอยต่อห้ามขาด
+      const clean = () => {
+        const p = document.createElement("canvas");
+        [p.width, p.height] = [c.width, c.height];
+        return p.getContext("2d")!;
+      };
+      const [joined, straight] = [clean(), clean()];
+      while (tiles.draw(joined, at(-900), () => {})) {
+        joined.clearRect(0, 0, c.width, c.height);
+        must(++turns < 120, "ปั๊มไม่เสร็จสักที");
+        await wait(20);
+      }
+      const s = makeStamps(ink.glyphs, 3, ink.color);
+      straight.setTransform(1, 0, 0, 1, -900, -900);
+      for (let i = 0; i < ink.count; i++) stamp(straight, s, ink.raw, i);
+      const off = apart(pixels(joined.canvas), pixels(straight.canvas));
+      must(off <= 6, `ภาพจากแผ่นเล็กต่างจากปั๊มตรง ๆ ${off}`);
     },
   ],
   [
@@ -80,10 +99,12 @@ export const view: Test[] = [
       );
       const typed = old.at;
       await until(() => dark() > 60, "ตัวอักษรแรก", 5000);
-      if (c.isConnected) must(old.playing && old.at === typed, `เครื่องข้างหลังต้องหยุดพัก พิมพ์ไป ${old.at - typed} ครั้ง`);
+      must(c.isConnected, "ฉากหายก่อนได้ตรวจ");
+      must(old.playing && old.at === typed, `เครื่องข้างหลังต้องหยุดพัก พิมพ์ไป ${old.at - typed} ครั้ง`);
       const n = dark();
       await wait(500);
-      if (c.isConnected) must(dark() > n, "ตัวอักษรต้องเพิ่มขึ้นเรื่อย ๆ");
+      must(!c.isConnected || dark() > n, "ตัวอักษรต้องเพิ่มขึ้นเรื่อย ๆ");
+      must(n > 60, "ต้องได้เห็นตัวอักษรก่อนวาดเสร็จ");
       await drawn();
       must(!document.querySelector("[data-making]"), "วาดเสร็จแล้วฉากต้องหาย");
     },

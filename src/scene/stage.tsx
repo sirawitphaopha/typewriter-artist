@@ -356,6 +356,7 @@ export class Stage {
       this.pose(dt);
       this.view.dirty = true;
     }
+    if (this.manual) this.view.dirty = true; // สไลด์ลอกภาพทันที เบราว์เซอร์อาจล้างภาพเฟรมก่อนไปแล้ว
     this.view.draw();
   }
 

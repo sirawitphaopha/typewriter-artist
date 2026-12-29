@@ -2,12 +2,7 @@
 import { t as tr } from "../lib/lang";
 import { stamp } from "../lib/ink";
 import { type Draw, ease, part, say } from "./anim";
-import { char, H, INK, RED, type Search, sheet, W, type World, ZOOM } from "./data";
-
-const fit = (w: number, h: number, iw = W, ih = H) => {
-  const k = Math.min(w / iw, h / ih);
-  return { k, x: (w - iw * k) / 2, y: (h - ih * k) / 2, w: iw * k, h: ih * k };
-};
+import { char, fit, H, INK, RED, type Search, sheet, W, type World, ZOOM } from "./data";
 
 /** ขั้น 1 ม่านกวาดจากรูปสีไปเป็นแผนที่ความเข้ม */
 export const mapFilm =

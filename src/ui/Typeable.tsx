@@ -60,7 +60,6 @@ export function Typeable({ art, count, tones, countOf, onUse, onGo, onClose }: P
   }, [photo, recipe, cpi]);
   const { done, looked = 0, art: next, error } = made?.cpi === cpi ? made : { done: 0 };
 
-  const grown = recipe.paper.cpi / cpi;
   return (
     <Sheet title={t("ใบคำสั่งพิมพ์ใช้ภาพอีกแบบ")} wide="full" onClose={onClose}>
       <Sibling photo={photo} id="-" onGo={onGo} />
@@ -70,7 +69,7 @@ export function Typeable({ art, count, tones, countOf, onUse, onGo, onClose }: P
           {t("ภาพที่พิมพ์ตามได้จะละเอียดน้อยกว่าภาพตอนนี้")}
         </p>
         <ul className="list-disc space-y-0.5 pl-6 text-soft">
-          {grown !== 1 && (
+          {recipe.paper.cpi !== cpi && (
             <li>
               {t("ตัวอักษรเปลี่ยนจากกว้าง {a} mm เป็น {b} mm เพราะพิมพ์ดีดจริงมีแค่สองขนาด", {
                 a: mm(recipe.paper.cpi),
