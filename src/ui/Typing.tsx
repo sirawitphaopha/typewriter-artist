@@ -246,7 +246,7 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
             <CircleHelp size={17} /> {t("วิธีใช้")}
           </button>
         </div>
-        <div className="absolute top-3 right-3">
+        <div data-shots className="absolute top-3 right-3">
           <div role="group" aria-label={t("มุมกล้อง")} className="flex gap-2">
             {SHOTS.map((s) => (
               <button key={s.id} type="button" className="btn" onClick={() => stage.current?.look(s.id)}>
@@ -298,7 +298,10 @@ export function Typing({ art, count, blank, own, glyphs: drawn, tones, noise, se
           onFail={setTrouble}
         />
       ) : (
-        <div className="grid grid-cols-[auto_1fr_auto] items-center gap-x-5 gap-y-2 border-t border-line bg-panel px-4 py-3">
+        <div
+          data-play
+          className="grid grid-cols-[auto_1fr_auto] items-center gap-x-5 gap-y-2 border-t border-line bg-panel px-4 py-3"
+        >
           <div className="flex gap-2">
             <button type="button" className="btn-main w-28" disabled={off} onClick={() => play(!playing)}>
               {playing ? <Pause size={18} /> : <Play size={18} />} {playing ? t("หยุด") : t("พิมพ์")}

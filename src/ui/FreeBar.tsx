@@ -124,6 +124,7 @@ export function FreeBar(p: Props) {
       </div>
       <p role="status" className={`basis-full ${p.note ? "font-medium text-accent" : "text-soft"}`}>
         {t(NOTES[p.note])}
+        {!p.note && <span className="ml-3">{t("Shift Tab ไปที่แถบปุ่มนี้ · Esc เลิกพิมพ์เอง")}</span>}
       </p>
     </div>
   );

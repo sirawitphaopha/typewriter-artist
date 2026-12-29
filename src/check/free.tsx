@@ -19,20 +19,20 @@ export const tap = (k: string) => {
   key(k);
   key(k, "keyup");
 };
-const bar = () => document.querySelector<HTMLElement>("[data-freebar]")!;
-async function blankPage() {
+export const bar = () => document.querySelector<HTMLElement>("[data-freebar]")!;
+export async function blankPage() {
   await press("กระดาษแผ่นใหม่", bar());
   if (button("ยืนยันทิ้งแผ่นนี้")) await press("ยืนยันทิ้งแผ่นนี้");
   await until(() => desk().count === 0, "กระดาษเปล่า", 3000);
 }
 
 /** ข้างในเวทีที่ตัวตรวจต้องใช้ */
-type Inside = {
+export type Inside = {
   machine: { root: T.Object3D; at: (name: string) => T.Matrix4 | undefined };
   mouse: { at: (e: MouseEvent) => Part | null };
   view: { gl: { domElement: HTMLElement }; camera: T.PerspectiveCamera };
 };
-const inside = () => stage() as unknown as Inside;
+export const inside = () => stage() as unknown as Inside;
 const canvas = () => inside().view.gl.domElement;
 
 /** จุดบนผิวของชิ้นนี้ในฉาก ชิ้นที่ขยับแยกอยู่ในโมเดล ที่เหลือเป็นก้อนที่ติดแคร่ */
@@ -78,7 +78,7 @@ const point = (type: string, [x, y]: [number, number], button = 0) =>
       cancelable: true,
     }),
   );
-async function click(at: [number, number], button = 0) {
+export async function click(at: [number, number], button = 0) {
   point("pointerdown", at, button);
   point("pointerup", at, button);
   await wait(60);

@@ -6,6 +6,7 @@ import { t } from "../lib/lang";
 import { nearMachine, SIZES, wideOf } from "../lib/paper";
 import { Pick, Sheet } from "./bits";
 import { Compare, newLink } from "./Compare";
+import { Sibling } from "./Left";
 import { Making } from "./Making";
 import { type Art, makeArt } from "./useArt";
 
@@ -18,6 +19,8 @@ type Props = {
   tones: Tones;
   countOf: (a: Art) => number;
   onUse: (a: Art) => void;
+  /** ไปใบที่ค้างไว้ของรูปนี้ */
+  onGo: (id: string) => void;
   onClose: () => void;
 };
 
@@ -34,7 +37,7 @@ function Side({ name, cpi, count }: { name: string; cpi: number; count: number }
   );
 }
 
-export function Typeable({ art, count, tones, countOf, onUse, onClose }: Props) {
+export function Typeable({ art, count, tones, countOf, onUse, onGo, onClose }: Props) {
   const { photo, recipe } = art;
   const [cpi, setCpi] = useState(() => nearMachine(recipe.paper.cpi));
   // ผลของขนาดที่เลือกอยู่เท่านั้น เปลี่ยนขนาดแล้วผลเก่าไม่นับ
@@ -60,6 +63,7 @@ export function Typeable({ art, count, tones, countOf, onUse, onClose }: Props) 
   const grown = recipe.paper.cpi / cpi;
   return (
     <Sheet title={t("ใบคำสั่งพิมพ์ใช้ภาพอีกแบบ")} wide="full" onClose={onClose}>
+      <Sibling photo={photo} id="-" onGo={onGo} />
       <div className="space-y-2 border-b border-line px-5 py-3">
         <p className="flex items-center gap-2 font-semibold">
           <TriangleAlert size={18} className="shrink-0 text-accent" />

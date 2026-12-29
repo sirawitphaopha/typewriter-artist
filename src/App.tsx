@@ -12,7 +12,6 @@ import {
   LoaderCircle,
   Pencil,
   PenLine,
-  Play,
   ScanEye,
   Sparkles,
   SquareSplitHorizontal,
@@ -29,7 +28,7 @@ import { gigs, isTight } from "./lib/room";
 import { charOf, LETTERS } from "./lib/letters";
 import { LEVELS, likeAt } from "./lib/level";
 import { onMachine, sheetOf } from "./lib/paper";
-import { recipeOf } from "./lib/recipe";
+import { dropLeft, readLeft } from "./lib/sheets";
 import { VERSION } from "./lib/version";
 import { listenClicks } from "./scene/keyclick";
 import { type Noise, QUIET, tune } from "./scene/sound";
@@ -37,7 +36,8 @@ import { Alert, Notice, Pick, Slide } from "./ui/bits";
 import { Compare, type Look } from "./ui/Compare";
 import { CropBox } from "./ui/CropBox";
 import { Export } from "./ui/Export";
-import { GuideView, type Progress, readProgress } from "./ui/GuideView";
+import { GuideView } from "./ui/GuideView";
+import { LeftBar, LeftList } from "./ui/Left";
 import { Making } from "./ui/Making";
 import { Since } from "./ui/Since";
 import { Panel } from "./ui/Panel";
@@ -62,7 +62,7 @@ export function App() {
   const { glyphs, photo, recipe, setRecipe, seeds, now, art, busy, error, setError, run } = s;
   const [tones, setTones] = useState<Tones>(() => ({ ...FIRST_TONES, ...read("tones", {}) }));
   const [tab, setTab] = useState<(typeof TABS)[number]["id"]>("type");
-  const [box, openBox] = useState<"" | "crop" | "tone" | "export" | "guide">("");
+  const [box, openBox] = useState<"" | "crop" | "tone" | "export" | "guide" | "left">("");
   /** วางรูปมาตอนมีหน้าต่างเปิดค้างอยู่กี่ครั้ง เปลี่ยนหน้าต่างแล้วเริ่มนับใหม่ */
   const [refused, setRefused] = useState(0);
   const setBox = useCallback((b: typeof box) => {
@@ -118,8 +118,15 @@ export function App() {
   );
   const view = flat && tab === "type" ? "art" : tab;
   /** ใบคำสั่งที่ทำค้างไว้ตั้งแต่เปิดเว็บครั้งก่อน */
-  const [left, setLeft] = useState<Progress | null>(readProgress);
-  useEffect(() => onOther("guide-now", () => setLeft(readProgress())), []);
+  const [left, setLeft] = useState(readLeft);
+  /** ซ่อนแถบชวนพิมพ์ต่อไว้จนกว่าจะเปิดเว็บใหม่ */
+  const [quiet, setQuiet] = useState(false);
+  useEffect(() => onOther("guides", () => setLeft(readLeft())), []);
+  const { resume } = s;
+  const goLeft = useCallback(
+    (id: string) => void resume(id).then((ok) => (ok ? setBox("guide") : setBox(""))),
+    [resume, setBox],
+  );
 
   const vars = {
     "--screen": tones.screen,
@@ -187,17 +194,13 @@ export function App() {
             {...{ glyphs, noise, setNoise, photo, recipe, tones, setTones, seeds, now }}
             set={(f) => setRecipe((r) => ({ ...r, ...f(r) }))}
             most={most}
-            openSeed={(seed) => {
-              const r = recipeOf(seed);
-              setRecipe(r);
-              if (photo) void run(photo, r);
-            }}
+            openSeed={(seed) => void s.openSeed(seed)}
             dropSeed={s.drop}
             pickFile={() => file.current?.click()}
             openCrop={() => setBox("crop")}
             openTone={() => setBox("tone")}
             wipe={() => {
-              setLeft(null);
+              setLeft([]);
               setTab("type");
               s.wipe();
             }}
@@ -338,7 +341,7 @@ export function App() {
             <button
               type="button"
               className="btn min-h-8 py-0"
-              onClick={() => void s.bin?.back().then(() => setLeft(readProgress()))}
+              onClick={() => void s.bin?.back().then(() => setLeft(readLeft()))}
             >
               <Undo2 size={17} /> {t("เอากลับคืน")}
             </button>
@@ -347,35 +350,14 @@ export function App() {
             </button>
           </p>
         )}
-        {left && box !== "guide" && (
-          <p role="status" className="flex flex-wrap items-center gap-3 bg-tint px-4 py-2" data-left>
-            <ListChecks size={18} className="shrink-0" />
-            <span className="grow">
-              {t("พิมพ์ {name} ค้างไว้ {n} จาก {all} บรรทัด ต่อที่รอบ {pass} บรรทัด {row}", {
-                name: left.photo,
-                n: left.done,
-                all: left.total,
-                pass: left.pass,
-                row: left.row,
-              })}
-            </span>
-            <button
-              type="button"
-              className="btn-main min-h-8 py-0"
-              disabled={!s.ready || !!busy}
-              onClick={() => void s.resume().then((ok) => ok && setBox("guide"))}
-            >
-              <Play size={17} /> {t("พิมพ์ต่อ")}
-            </button>
-            <button
-              type="button"
-              className="btn min-h-8 px-2 py-0"
-              aria-label={t("ซ่อนไว้ก่อน")}
-              onClick={() => setLeft(null)}
-            >
-              <X size={16} />
-            </button>
-          </p>
+        {!quiet && box !== "guide" && (
+          <LeftBar
+            list={left}
+            off={!s.ready || !!busy}
+            onGo={goLeft}
+            onList={() => setBox("left")}
+            onHide={() => setQuiet(true)}
+          />
         )}
         <div className="relative min-h-0 flex-1">
           {busy && <Making tones={tones} {...busy} />}
@@ -447,16 +429,37 @@ export function App() {
         />
       )}
       {box === "guide" && art && !art.recipe.real && (
-        <Typeable {...{ art, count, tones }} countOf={s.countOf} onClose={() => setBox("")} onUse={s.adopt} />
+        <Typeable
+          {...{ art, count, tones }}
+          countOf={s.countOf}
+          onClose={() => setBox("")}
+          onUse={s.adopt}
+          onGo={goLeft}
+        />
       )}
       {box === "guide" && art?.recipe.real && (
         <GuideView
           {...{ art, count, tones }}
           onTick={s.keepGuide}
+          onGo={goLeft}
           onClose={() => {
             setBox("");
-            setLeft(null);
+            const rest = readLeft();
+            setLeft(rest);
+            setQuiet(rest.length < 2); // ใบเดียวคือใบที่เพิ่งปิด ไม่ต้องชวนซ้ำ
           }}
+        />
+      )}
+      {box === "left" && (
+        <LeftList
+          list={left}
+          off={!s.ready || !!busy}
+          onGo={goLeft}
+          onDrop={(id) => {
+            dropLeft(id);
+            setLeft(readLeft());
+          }}
+          onClose={() => setBox("")}
         />
       )}
       {box === "export" && art && <Export {...{ art, count, tones, out }} onClose={() => setBox("")} />}

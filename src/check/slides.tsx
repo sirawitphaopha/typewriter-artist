@@ -76,6 +76,26 @@ export async function runSlides() {
     }
     out.push({ name: `หน้าจริง ${s.title}`, ok: seen.size > 1, why: seen.size > 1 ? undefined : "ภาพไม่ขึ้นหรือไม่ขยับ" });
   }
+  // แป้นลัดของหน้าต้องไม่แย่งจากปุ่มที่เลือกอยู่ และไม่แย่งคีย์ลัดของเบราว์เซอร์
+  const at = () => document.querySelector<HTMLElement>("[data-slide]")!.dataset.slide;
+  const hit = async (from: Element, key: string, more: KeyboardEventInit = {}) => {
+    const was = at();
+    const e = new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...more });
+    from.dispatchEvent(e);
+    await new Promise((r) => setTimeout(r, 120));
+    return { moved: at() !== was, taken: e.defaultPrevented };
+  };
+  location.hash = SLIDES[2]!.id;
+  await new Promise((r) => setTimeout(r, 200));
+  const lang = document.querySelector(".langs button")!;
+  const own = [await hit(lang, " "), await hit(document.body, "ArrowLeft", { altKey: true })];
+  const page = [await hit(document.body, " "), await hit(document.body, "ArrowLeft"), await hit(lang, "ArrowRight")];
+  const ok = own.every((x) => !x.moved && !x.taken) && page.every((x) => x.moved && x.taken);
+  out.push({
+    name: "เว้นวรรคบนปุ่มเป็นของปุ่ม Alt กับลูกศรเป็นของเบราว์เซอร์",
+    ok,
+    why: ok ? undefined : JSON.stringify([own, page]),
+  });
   Object.assign(window, { __check: { out, done: true } });
   document.title = `ผ่าน ${out.filter((o) => o.ok).length} จาก ${out.length}`;
 }

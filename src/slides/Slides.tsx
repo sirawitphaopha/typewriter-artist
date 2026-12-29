@@ -55,6 +55,8 @@ export function Slides() {
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return; // คีย์ลัดของเบราว์เซอร์ เช่น Alt กับลูกศรย้อนหน้า
+      if (e.key === " " && e.target instanceof Element && e.target.closest("button, a")) return; // กดปุ่มที่เลือกอยู่
       if (e.key === "ArrowRight" || e.key === "PageDown" || e.key === " ") go(1);
       else if (e.key === "ArrowLeft" || e.key === "PageUp") go(-1);
       else return;

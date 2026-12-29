@@ -56,6 +56,8 @@ export function useFree(
         const old = read<Page | null>("desk", null);
         kept.current ??= { glyphs, desk: old ? Desk.open(old, glyphs.tileH) : new Desk(sheet, glyphs.tileH) };
         setFree(kept.current);
+        // เปิดด้วยคีย์บอร์ด ปุ่มยังถือโฟกัสอยู่ เว้นวรรคครั้งแรกจะไปกดปุ่มนั้นปิดโหมดนี้
+        if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
       } catch (e) {
         line.current = [];
         fail(e instanceof Error ? e.message : String(e));
@@ -94,6 +96,13 @@ export function useFree(
     setFree(kept.current);
   }, [sheet]);
 
+  /** โฟกัสที่ปุ่มมาจากการคลิก ไม่ใช่เดินมาด้วยแป้น */
+  const clicked = useRef(false);
+  useEffect(() => {
+    const point = () => (clicked.current = true);
+    addEventListener("pointerdown", point, true);
+    return () => removeEventListener("pointerdown", point, true);
+  }, []);
   useEffect(() => {
     if (!able) return;
     const typing = (e: KeyboardEvent) => {
@@ -115,11 +124,23 @@ export function useFree(
       if (!s) return;
       if (e.key === "Escape") return close();
       if (e.key === "Shift") return s.act({ do: "shift", on: true });
+      // คนที่ไม่ใช้เมาส์ Shift Tab ออกจากกระดาษไปแถบปุ่ม จากนั้น Tab Enter เว้นวรรคเป็นของปุ่ม เคาะตัวอักษรแล้วกลับมาพิมพ์
+      const on = document.activeElement?.closest<HTMLElement>("button, a") ?? null;
+      const walking = !!on && !clicked.current;
+      if (walking && (e.key === "Tab" || e.key === "Enter" || e.key === " ")) return;
+      if (e.key === "Tab" && e.shiftKey) {
+        e.preventDefault();
+        clicked.current = false;
+        s.act({ do: "shift", on: false });
+        return document
+          .querySelector<HTMLElement>("[data-freebar] button")
+          ?.focus({ focusVisible: true } as FocusOptions);
+      }
       const act = letter ? ({ do: "type", c: e.key, held: true } as const) : PLAIN[e.key];
       if (!act) return;
       e.preventDefault();
       // ปุ่มที่เพิ่งกดด้วยเมาส์ยังถือโฟกัสอยู่ เว้นวรรคจะไปกดปุ่มนั้นซ้ำ
-      if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur();
+      on?.blur();
       if (!e.repeat || REPEATS.has(e.key)) s.act(act);
     };
     const up = (e: KeyboardEvent) => {

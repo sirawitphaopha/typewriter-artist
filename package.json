@@ -1,7 +1,7 @@
 {
   "name": "typewriter-art",
   "private": true,
-  "version": "0.2.5",
+  "version": "0.2.6",
   "license": "(MIT OR Apache-2.0)",
   "type": "module",
   "scripts": {
@@ -10,6 +10,7 @@
     "build": "tsc --noEmit && vite build",
     "check": "tsc --noEmit",
     "build:explain": "vite build --config vite.explain.config.js",
+    "check:seeds": "node scripts/same-seeds.mjs",
     "check:size": "node scripts/file-size.mjs",
     "prepare": "git config core.hooksPath .githooks"
   },

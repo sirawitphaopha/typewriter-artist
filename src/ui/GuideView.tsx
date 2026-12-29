@@ -34,8 +34,10 @@ import { newest, onOther, read, type Tones, write } from "../lib/keep";
 import { t } from "../lib/lang";
 import { alone } from "../lib/letters";
 import { CELL } from "../lib/paper";
+import { noteLeft } from "../lib/sheets";
 import { GuidePaper } from "./GuidePaper";
 import { Head, Sheet } from "./bits";
+import { Sibling } from "./Left";
 import { save } from "./save";
 import type { Art } from "./useArt";
 
@@ -140,21 +142,28 @@ function Preview({ upto, ...job }: Sketch & { upto: number }) {
   return <canvas ref={el} className="mx-auto max-h-64 max-w-full shadow" aria-label={t("ภาพที่พิมพ์ไปแล้ว ส่วนที่เหลือจาง")} />;
 }
 
-/** ทำใบคำสั่งค้างไว้ถึงไหน เปิดเว็บมาใหม่แล้วบอกได้ทันที */
-export type Progress = { done: number; total: number; pass: number; row: number; photo: string };
-export const readProgress = () => read<Progress | null>("guide-now", null);
-
-type Props = { art: Art; count: number; tones: Tones; onTick: () => Promise<boolean>; onClose: () => void };
-export function GuideView({ art, count, tones, onTick, onClose }: Props) {
+/** ติ๊กแล้ว on ไม่จริงคือใบนี้ไม่ค้างแล้ว คืนว่าเก็บงานได้ไหม */
+type OnTick = (id: string, on: boolean) => Promise<boolean>;
+type Props = {
+  art: Art;
+  count: number;
+  tones: Tones;
+  onTick: OnTick;
+  /** ไปใบอื่นที่ค้างไว้ */
+  onGo: (id: string) => void;
+  onClose: () => void;
+};
+export function GuideView({ art, count, tones, onTick, onGo, onClose }: Props) {
   const { glyphs } = art;
-  const [order, setOrder] = useState<{ raw: Uint16Array; order: Uint32Array } | null>(null);
+  const [got, setOrder] = useState<{ art: Art; raw: Uint16Array; order: Uint32Array } | null>(null);
+  const order = got?.art === art ? got : null; // ไปใบอื่นแล้ว ลำดับของใบเก่าใช้ไม่ได้
   const [marks, setMarks] = useState<Marks>(() => (read<Marks>("thai-marks", "back") === "here" ? "here" : "back"));
   const [error, setError] = useState("");
   useEffect(() => {
     let live = true;
     const raw = art.raw.slice(0, count * 4);
     engine.order(raw, CELL, art.sheet.lineExact, "real").then(
-      (order) => live && setOrder({ raw, order }),
+      (order) => live && setOrder({ art, raw, order }),
       (e: Error) => live && setError(`${t("ทำใบคำสั่งไม่ได้")} ${e.message}`),
     );
     return () => {
@@ -177,7 +186,7 @@ export function GuideView({ art, count, tones, onTick, onClose }: Props) {
         </p>
       )}
       {guide?.thai && <WhichMachine marks={marks} pick={pick} />}
-      {order && guide && <Steps order={order.order} {...{ guide, art, glyphs, tones, onTick }} />}
+      {order && guide && <Steps key={guide.id} order={order.order} {...{ guide, art, glyphs, tones, onTick, onGo }} />}
     </Sheet>
   );
 }
@@ -210,7 +219,8 @@ function Steps({
   glyphs,
   tones,
   onTick,
-}: Sketch & { guide: Guide; onTick: () => Promise<boolean> }) {
+  onGo,
+}: Sketch & { guide: Guide; onTick: OnTick; onGo: (id: string) => void }) {
   const key = `guide:${guide.id}`;
   const [done, setDone] = useState<Set<number>>(() => new Set(read<number[]>(key, [])));
   /** ติ๊กล่าสุดของใบนี้ อีกแท็บอาจติ๊กเพิ่มไว้แล้ว */
@@ -232,14 +242,23 @@ function Steps({
     const ticked = write(key, [...next]);
     const at = lines.find((l) => !next.has(l.id));
     const pass = at ? guide.passes.findIndex((p) => p.lines.includes(at)) + 1 : 0;
-    const placed = write(
-      "guide-now",
-      at && next.size > 0
-        ? ({ done: next.size, total: lines.length, pass, row: at.row, photo: guide.title } satisfies Progress)
-        : null,
+    const on = !!at && next.size > 0;
+    const { key: photoKey, name: photo } = art.photo;
+    const placed = noteLeft(
+      {
+        id: guide.id,
+        photoKey,
+        photo,
+        strikes: guide.strikes,
+        done: next.size,
+        total: lines.length,
+        pass,
+        row: at?.row ?? 0,
+      },
+      on,
     );
     const mine = ++turn.current;
-    void onTick().then((whole) => mine === turn.current && setLost(!(ticked && placed && whole)));
+    void onTick(guide.id, on).then((whole) => mine === turn.current && setLost(!(ticked && placed && whole)));
   };
   const toPaper = (pdf: string) => {
     const whole = document.createElement("canvas");
@@ -281,6 +300,7 @@ function Steps({
 
   return (
     <div data-guide className="flex min-h-0 flex-1 flex-col">
+      {done.size === 0 && <Sibling photo={art.photo} id={guide.id} onGo={onGo} />}
       {paper && <GuidePaper {...{ guide, done, cpi, ...paper }} seed={art.recipe.seed} onDone={printed} />}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-5 py-2.5">
         <span className="text-soft">

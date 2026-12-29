@@ -2,13 +2,37 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { takeCut } from "../lib/cut";
 import type { Glyphs } from "../lib/ink";
-import { addSeed, newest, newSeed, onOther, putBack, read, readSeeds, type Seed, wipeKept, write } from "../lib/keep";
+import {
+  addSeed,
+  newest,
+  newSeed,
+  onOther,
+  putBack,
+  read,
+  readSeeds,
+  saveSeeds,
+  type Seed,
+  wipeKept,
+  write,
+} from "../lib/keep";
 import { t } from "../lib/lang";
 import { countFor, type LevelId } from "../lib/level";
 import { place, sheetOf } from "../lib/paper";
 import { faceOf } from "../lib/faces";
-import { idOf, type Recipe, recipeOf, same, START } from "../lib/recipe";
-import { guidedWork, keepGuided, keepWork, lastWork, takeWorks, type Work } from "../lib/vault";
+import { idOf, isPacked, packed, type Recipe, recipeOf, same, START } from "../lib/recipe";
+import {
+  dropGuided,
+  guidedWork,
+  keepGuided,
+  keepPaint,
+  keepWork,
+  lastWork,
+  prunePaints,
+  readPaint,
+  returnWorks,
+  takeWorks,
+  type Work,
+} from "../lib/vault";
 import { loadGlyphs } from "./glyphs";
 import { type Art, openPhoto, type Photo, thumbOf, useArt } from "./useArt";
 
@@ -17,6 +41,35 @@ const toss = (p: Photo) => {
   p.bitmap.close();
   URL.revokeObjectURL(p.url);
 };
+
+/** สูตรที่รอยแปรงเก็บแยกไว้แล้ว ที่เก็บแยกใช้ไม่ได้ก็คืนสูตรเต็ม รอยแปรงต้องไม่หาย */
+async function pack(r: Recipe): Promise<Recipe> {
+  const thin = packed(r);
+  if (thin.tone.paint === r.tone.paint) return r;
+  return keepPaint(thin.tone.paint, r.tone.paint).then(
+    () => thin,
+    () => r,
+  );
+}
+/** seed ที่เก็บถึงรุ่น 0.2.5 มีรอยแปรงทั้งภาพอยู่ในรายการ ย้ายออกให้ แล้วลบรอยแปรงที่ไม่มีใครใช้ */
+async function slimSeeds() {
+  const moved = new Set<string>();
+  for (const s of readSeeds()) {
+    if (!s.tone.paint || isPacked(s)) continue;
+    const { paint } = (await pack(recipeOf(s))).tone;
+    if (paint.startsWith("@")) moved.add(paint);
+  }
+  if (moved.size)
+    saveSeeds(
+      readSeeds().map((s) => {
+        const thin = packed(recipeOf(s));
+        return moved.has(thin.tone.paint) ? { ...s, ...thin } : s;
+      }),
+    );
+  const list = readSeeds();
+  if (list.length) await prunePaints(new Set(list.map((s) => s.tone.paint)));
+  return moved.size > 0;
+}
 
 /** ของที่ล้างไป desk guide คือมีแผ่นที่พิมพ์เองหรือที่ติ๊กใบคำสั่งรวมอยู่ด้วย */
 type Bin = { back: () => Promise<void>; desk: boolean; guide: boolean };
@@ -101,8 +154,13 @@ export function useStudio() {
       })
       .catch(() => undefined) // เบราว์เซอร์ไม่ให้เก็บ หรือของที่เก็บไว้เสีย เริ่มใหม่ได้ตามปกติ
       .finally(() => setReady(true));
+    slimSeeds()
+      .then((moved) => moved && setSeeds((old) => newest("seeds", old, readSeeds)))
+      .catch(() => undefined); // ย้ายไม่ได้ก็ใช้แบบเดิมต่อ
   }, [show, ticket, setError]);
 
+  /** ล้างทั้งหมดไปแล้วกี่ครั้ง */
+  const era = useRef(0);
   /** เก็บภาพที่วาดเสร็จไว้เปิดต่อครั้งหน้า และใส่ในรายการ seed */
   const settle = useCallback(
     (done: Art) => {
@@ -112,7 +170,6 @@ export function useStudio() {
       );
       const id = idOf(ph.key, r);
       const entry = {
-        ...r,
         id,
         at: Date.now(),
         photo: ph.name,
@@ -121,10 +178,14 @@ export function useStudio() {
         count: done.count,
       };
       setNow(id);
-      setSeeds((old) => {
-        const next = addSeed(newest("seeds", old, readSeeds), entry);
-        if (!write("seeds", next)) setError(t("เบราว์เซอร์เก็บ seed ไม่ได้ จดเลข {n} ไว้ก่อน", { n: r.seed }));
-        return next;
+      const mine = era.current;
+      void pack(r).then((thin) => {
+        if (mine !== era.current) return; // ล้างทั้งหมดไปแล้วระหว่างเก็บรอยแปรง
+        setSeeds((old) => {
+          const kept = saveSeeds(addSeed(newest("seeds", old, readSeeds), { ...thin, ...entry }));
+          if (!kept.ok) setError(t("เบราว์เซอร์เก็บ seed ไม่ได้ จดเลข {n} ไว้ก่อน", { n: r.seed }));
+          return kept.list;
+        });
       });
     },
     [setError],
@@ -135,6 +196,23 @@ export function useStudio() {
       if (done) settle(done);
     },
     [draw, settle],
+  );
+  /** กลับไปภาพของ seed นี้ รอยแปรงต้องไปหยิบจากที่เก็บก่อน กดอันอื่นต่อแล้วอันแรกไม่ทับ */
+  const asked = useRef(0);
+  const openSeed = useCallback(
+    async (s: Seed) => {
+      const mine = ++asked.current;
+      let r = recipeOf(s);
+      if (isPacked(r)) {
+        const paint = await readPaint(r.tone.paint).catch(() => undefined);
+        if (mine !== asked.current) return;
+        if (!paint) return setError("รอยแปรงของภาพนี้หาไม่เจอ เบราว์เซอร์อาจล้างไปแล้ว จึงกลับไปภาพเดิมไม่ได้");
+        r = { ...r, tone: { ...r.tone, paint } };
+      }
+      setRecipe(r);
+      if (photo) await run(photo, r);
+    },
+    [photo, run, setError],
   );
   /** ใช้ภาพที่วาดไว้แล้วจากที่อื่นแทนภาพปัจจุบัน */
   const adopt = useCallback(
@@ -181,13 +259,15 @@ export function useStudio() {
   const wipe = useCallback(() => {
     if (wiping.current) return; // กดซ้ำได้ถุงเปล่ามาแทนถุงแรกที่มีของ
     wiping.current = true;
+    era.current++;
+    asked.current++;
     land(ticket());
     stop();
     const old = { photo, recipe, seeds, now, level, share, art };
     const kept = wipeKept();
     // เปลี่ยนจอเลย ไม่รอที่เก็บ ที่เก็บเปิดไม่ได้ก็ไม่มีอะไรให้ลบ
     const works = takeWorks()
-      .catch(() => ({}) as Awaited<ReturnType<typeof takeWorks>>)
+      .catch(() => [])
       .finally(() => (wiping.current = false));
     setPhoto(null);
     setArt(null);
@@ -200,10 +280,12 @@ export function useStudio() {
     setEpoch((n) => n + 1);
     const back = async () => {
       setBin(null);
-      const { last, guide } = await works;
-      putBack(kept);
-      if (last) await keepWork(last).catch(() => undefined);
-      if (guide) await keepGuided(guide).catch(() => undefined);
+      const taken = await works;
+      const safe = await returnWorks(taken).then(
+        () => true,
+        () => taken.length === 0,
+      );
+      if (!putBack(kept) || !safe) setError("เอากลับมาบนจอแล้ว แต่เบราว์เซอร์เก็บลงเครื่องได้ไม่ครบ ปิดเว็บแล้วบางส่วนอาจหาย");
       setPhoto(old.photo);
       setArt(old.art);
       setRecipe(old.recipe);
@@ -224,9 +306,7 @@ export function useStudio() {
 
   const drop = useCallback((id: string) => {
     setSeeds((old) => {
-      const next = newest("seeds", old, readSeeds).filter((s) => s.id !== id);
-      write("seeds", next);
-      return next;
+      return saveSeeds(newest("seeds", old, readSeeds).filter((s) => s.id !== id)).list;
     });
   }, []);
 
@@ -239,31 +319,41 @@ export function useStudio() {
     [setShare],
   );
 
-  /** ติ๊กใบคำสั่งแล้ว เก็บงานนี้แยกไว้ เปิดเว็บครั้งหน้ากลับมาทำต่อได้ คืนว่าเก็บได้ไหม */
-  const keepGuide = useCallback(async () => {
-    if (!art) return true;
-    const { photo: ph, recipe: r, raw, curve } = art;
-    try {
-      await keepGuided({ file: ph.file, recipe: r, raw, curve, level, share });
-      return true;
-    } catch {
-      setError("เบราว์เซอร์เก็บงานนี้ไว้เปิดต่อครั้งหน้าไม่ได้ ถ้าปิดหน้านี้ต้องเปิดรูปแล้ววาดใหม่");
-      return false;
-    }
-  }, [art, level, share, setError]);
+  /** ติ๊กใบคำสั่งแล้ว เก็บงานของใบนี้แยกไว้ เปิดเว็บครั้งหน้ากลับมาทำต่อได้ on ไม่จริงคือไม่ค้างแล้ว คืนว่าเก็บได้ไหม */
+  const keepGuide = useCallback(
+    async (id: string, on: boolean) => {
+      if (!art) return true;
+      const { photo: ph, recipe: r, raw, curve } = art;
+      if (!on) {
+        await dropGuided(id).catch(() => undefined); // ลบไม่ได้ก็แค่กินที่
+        return true;
+      }
+      try {
+        await keepGuided(id, { file: ph.file, recipe: r, raw, curve, level, share });
+        return true;
+      } catch {
+        setError("เบราว์เซอร์เก็บงานนี้ไว้เปิดต่อครั้งหน้าไม่ได้ ถ้าปิดหน้านี้ต้องเปิดรูปแล้ววาดใหม่");
+        return false;
+      }
+    },
+    [art, level, share, setError],
+  );
   /** กลับไปงานที่ทำใบคำสั่งค้างไว้ */
-  const resume = useCallback(async () => {
-    const mine = ticket();
-    const w = await guidedWork().catch(() => undefined);
-    if (!w) {
-      setError("หางานที่พิมพ์ค้างไว้ไม่เจอ เบราว์เซอร์อาจล้างไปแล้ว เปิดรูปเดิมแล้ววาดด้วย seed เดิมได้");
-      return false;
-    }
-    if (!(await show(w, mine))) return false;
-    pickLevel(w.level);
-    setShare(w.share);
-    return true;
-  }, [show, ticket, pickLevel, setShare, setError]);
+  const resume = useCallback(
+    async (id: string) => {
+      const mine = ticket();
+      const w = await guidedWork(id).catch(() => undefined);
+      if (!w) {
+        setError("หางานที่พิมพ์ค้างไว้ไม่เจอ เบราว์เซอร์อาจล้างไปแล้ว เปิดรูปเดิมแล้ววาดด้วย seed เดิมได้");
+        return false;
+      }
+      if (!(await show(w, mine))) return false;
+      pickLevel(w.level);
+      setShare(w.share);
+      return true;
+    },
+    [show, ticket, pickLevel, setShare, setError],
+  );
 
   /** ภาพนี้พิมพ์กี่ครั้งตามความเหมือนที่เลือก */
   const countOf = (a: Art) => (share === null ? countFor(a.curve, level) : Math.max(1, Math.round(a.count * share)));
@@ -288,6 +378,7 @@ export function useStudio() {
     error,
     setError,
     run,
+    openSeed,
     adopt,
     countOf,
     open,

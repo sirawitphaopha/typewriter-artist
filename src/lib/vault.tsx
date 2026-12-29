@@ -33,19 +33,47 @@ async function run<T>(mode: IDBTransactionMode, f: (s: IDBObjectStore) => Pick<I
   }
 }
 
-/** last คืองานล่าสุด · guide คืองานที่ติ๊กใบคำสั่งค้างไว้ วาดรูปอื่นต่อแล้วก็ยังอยู่ */
+/** last คืองานล่าสุด · guide:ชื่อใบ คืองานของใบคำสั่งที่ติ๊กค้างไว้ ใบละงาน · paint:ชื่อ คือรอยแปรงของ seed
+ * guide เฉย ๆ คือใบเดียวที่รุ่น 0.2.5 ลงไป เก็บไว้ ชื่อใบเป็นค่าว่าง */
 export const keepWork = (w: Work) => run("readwrite", (s) => s.put(w, "last"));
 export const lastWork = () => run<Work | undefined>("readonly", (s) => s.get("last"));
-export const keepGuided = (w: Guided) => run("readwrite", (s) => s.put(w, "guide"));
+const sheetKey = (id: string) => (id ? `guide:${id}` : "guide");
+/** งานของใบเดิมไม่เปลี่ยน เก็บครั้งแรกครั้งเดียว ติ๊กครั้งต่อไปแค่ดูว่ายังอยู่ */
+export const keepGuided = (id: string, w: Guided) =>
+  run("readwrite", (s) => {
+    const had = s.getKey(sheetKey(id));
+    had.onsuccess = () => had.result === undefined && s.put(w, sheetKey(id));
+    return had;
+  });
+export const guidedWork = (id: string) => run<Guided | undefined>("readonly", (s) => s.get(sheetKey(id)));
+export const dropGuided = (id: string) => run("readwrite", (s) => s.delete(sheetKey(id)));
+
+export const keepPaint = (name: string, paint: string) => run("readwrite", (s) => s.put(paint, `paint:${name}`));
+export const readPaint = (name: string) => run<string | undefined>("readonly", (s) => s.get(`paint:${name}`));
+/** ลบรอยแปรงที่ไม่มี seed ไหนใช้แล้ว */
+export const prunePaints = (used: Set<string>) =>
+  run("readwrite", (s) => {
+    const all = s.getAllKeys();
+    all.onsuccess = () => {
+      for (const k of all.result) if (String(k).startsWith("paint:") && !used.has(String(k).slice(6))) s.delete(k);
+    };
+    return all;
+  });
+
+export type Taken = [IDBValidKey, unknown][];
 /** หยิบงานที่เก็บไว้ออกมาทั้งหมด หยิบกับลบเป็นจังหวะเดียว งานที่เก็บทีหลังจึงไม่โดนลบไปด้วย */
 export const takeWorks = () =>
-  run("readwrite", (s) => {
-    const [last, guide] = [s.get("last"), s.get("guide")];
+  run<Taken>("readwrite", (s) => {
+    const [keys, works] = [s.getAllKeys(), s.getAll()];
     s.clear();
     return {
-      get result(): { last?: Work; guide?: Guided } {
-        return { last: last.result, guide: guide.result };
+      get result(): Taken {
+        return keys.result.map((k, i) => [k, works.result[i]]);
       },
     };
   });
-export const guidedWork = () => run<Guided | undefined>("readonly", (s) => s.get("guide"));
+export const returnWorks = (taken: Taken) =>
+  run("readwrite", (s) => {
+    for (const [k, w] of taken) s.put(w, k);
+    return s.count();
+  });

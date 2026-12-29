@@ -69,17 +69,28 @@ export function read<T>(key: string, other: T): T {
 const TASTE = ["lang", "tones", "day", "night", "noise", "folds", "thai-marks"].map((k) => NAME + k);
 /** ล้างทุกอย่างที่เป็นงาน คืนของเดิมไว้เผื่อเอากลับ */
 export function wipeKept(): Record<string, string> {
-  const old = Object.fromEntries(
-    Object.entries(localStorage).filter(([k]) => k.startsWith(NAME) && !TASTE.includes(k)),
-  ) as Record<string, string>;
-  for (const k of Object.keys(old)) localStorage.removeItem(k);
-  return old;
+  try {
+    const old = Object.fromEntries(
+      Object.entries(localStorage).filter(([k]) => k.startsWith(NAME) && !TASTE.includes(k)),
+    ) as Record<string, string>;
+    for (const k of Object.keys(old)) localStorage.removeItem(k);
+    return old;
+  } catch {
+    return {}; // เบราว์เซอร์ไม่ให้เก็บ ไม่มีอะไรให้ล้าง แต่จอต้องล้างต่อได้
+  }
 }
-export function putBack(old: Record<string, string>) {
+/** คืนว่าเก็บกลับลงเครื่องได้ครบไหม */
+export function putBack(old: Record<string, string>): boolean {
   // ระหว่างที่ล้างไว้ อีกแท็บอาจวาดเพิ่มแล้ว seed ต้องอยู่ครบทั้งสองฝั่ง
   const since = readSeeds();
-  for (const [k, v] of Object.entries(old)) localStorage.setItem(k, v);
-  if (since.length) write("seeds", since.reduceRight(addSeed, readSeeds()));
+  let whole = true;
+  for (const [k, v] of Object.entries(old))
+    try {
+      localStorage.setItem(k, v);
+    } catch {
+      whole = false;
+    }
+  return since.length ? saveSeeds(since.reduceRight(addSeed, readSeeds())).ok && whole : whole;
 }
 
 /** ของที่เก็บครั้งล่าสุดไม่ลง ในเครื่องจึงเก่ากว่าที่แท็บนี้จำไว้ */
@@ -93,6 +104,13 @@ export function write(key: string, v: unknown): boolean {
   } catch {
     unsaved.add(key);
     return false;
+  }
+}
+export function forget(key: string) {
+  try {
+    localStorage.removeItem(NAME + key);
+  } catch {
+    // เบราว์เซอร์ไม่ให้เก็บ ก็ไม่มีอะไรให้ลบ
   }
 }
 /** ฉบับล่าสุดก่อนแก้ อีกแท็บอาจเพิ่มไว้แล้ว เขียนจากที่แท็บนี้จำไว้จะทับของอีกแท็บ */
@@ -110,6 +128,15 @@ export function onOther(key: string, f: () => void) {
 export const readSeeds = () =>
   read<Seed[]>("seeds", []).map((s) => ({ ...s, ...recipeOf(s), id: idOf(s.photoKey, s) }));
 export const addSeed = (list: Seed[], s: Seed) => [s, ...list.filter((x) => x.id !== s.id)].slice(0, LIMIT);
+/** เก็บรายการ ที่เต็มแล้วทิ้งอันเก่าสุดทีละน้อยจนพอ คืนรายการที่เก็บได้จริง */
+export function saveSeeds(list: Seed[]): { list: Seed[]; ok: boolean } {
+  // ชื่อคิดใหม่ได้จากสูตร ไม่ต้องเก็บซ้ำ
+  const bare = list.map((s) => ({ ...s, id: undefined }));
+  for (let n = list.length; n >= Math.min(1, list.length); n--) {
+    if (write("seeds", bare.slice(0, n))) return { list: list.slice(0, n), ok: true };
+  }
+  return { list, ok: false };
+}
 export const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]! % 1_000_000;
 
 /** สว่างแค่ไหนตามที่ตาเห็น 0 ถึง 1 */

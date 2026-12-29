@@ -73,7 +73,20 @@ export const recipeOf = (s: Saved): Recipe => ({
   fine: tidy(s.fine),
 });
 export const same = (a: Recipe, b: Recipe) => JSON.stringify(recipeOf(a)) === JSON.stringify(recipeOf(b));
-export const idOf = (photoKey: string, r: Saved) => `${photoKey}|${JSON.stringify(recipeOf(r))}`;
+/** ชื่อย่อของรอยแปรง รอยแปรงตัวจริงยาวเป็นแสนตัวอักษร เก็บแยกใน vault รายการ seed ถือแค่ชื่อนี้ */
+export const paintName = (paint: string) => (!paint || paint.startsWith("@") ? paint : `@${mark(paint)}`);
+export const isPacked = (r: Recipe) => r.tone.paint.startsWith("@");
+export const packed = (r: Recipe): Recipe => ({ ...r, tone: { ...r.tone, paint: paintName(r.tone.paint) } });
+function mark(s: string) {
+  let [a, b] = [0x811c9dc5, 0x9e3779b9];
+  for (let i = 0; i < s.length; i++) {
+    const c = s.charCodeAt(i);
+    a = Math.imul(a ^ c, 0x01000193);
+    b = Math.imul(b ^ c, 0x85ebca6b) ^ (b >>> 13);
+  }
+  return [a, b, s.length].map((v) => (v >>> 0).toString(36)).join("-");
+}
+export const idOf = (photoKey: string, r: Saved) => `${photoKey}|${JSON.stringify(packed(recipeOf(r)))}`;
 
 /** ตัวที่เปิดไว้ของภาษาที่เลือก */
 export const openLetters = (l: Letters) => lettersOf(l.script).filter((c) => !l.off.includes(c));

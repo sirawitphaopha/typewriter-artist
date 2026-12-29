@@ -1,0 +1,130 @@
+/* จอแคบกว่า 800 จุด เช่นมือถือ เรียงภาพไว้บน เครื่องมือไว้ล่าง หน้าคอมไม่ใช้ไฟล์นี้เลยสักบรรทัด
+   ยังไม่ใช่หน้ามือถือเต็มรูปแบบ แบบนั้นอยู่ docs/PLAN-2026-12-28-มือถือ.md */
+@media (max-width: 799px) {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  [data-app] {
+    display: flex;
+    flex-direction: column;
+    overflow: clip auto;
+  }
+  [data-app] > main {
+    flex: none;
+    order: -1;
+  }
+  /* ปุ่มเหลือแต่ชื่อ แถบบนจะได้ไม่กินครึ่งจอ */
+  [data-app] > main > header {
+    gap: 6px;
+    padding: 8px 10px;
+  }
+  [data-app] > main > header {
+    justify-content: flex-start;
+  }
+  [data-app] > main > header > div {
+    display: contents;
+  }
+  [data-app] > main > header .btn,
+  [data-shots] .btn {
+    padding-inline: 8px;
+    font-size: 14px;
+  }
+  [data-app] > main > header .btn > svg:not(.animate-spin),
+  [data-shots] .btn > svg {
+    display: none;
+  }
+  /* ภาพกับเครื่องพิมพ์ดีด เหลือขอบล่างให้เห็นว่ายังมีของต่อข้างล่าง */
+  [data-app] > main > :last-child {
+    flex: none;
+    height: max(480px, 72dvh);
+  }
+  /* กล่องของแผงซ้ายหายไป ลูกมาต่อในหน้าเดียวกัน ปุ่มวาดจึงติดขอบล่างจอได้ตลอดทั้งหน้า */
+  [data-app] > aside,
+  [data-app] > aside > :last-child {
+    display: contents;
+  }
+  [data-app] > aside > :first-child,
+  [data-app] > aside > :nth-child(2) {
+    flex: none;
+    overflow: visible;
+    background: var(--panel);
+  }
+  [data-app] > aside > :first-child {
+    border-top: 1px solid color-mix(in oklab, var(--text) 16%, var(--panel));
+  }
+  [data-app] > aside > :last-child > * {
+    flex: none;
+    width: auto;
+    margin: 6px 14px;
+  }
+  [data-app] > aside > :last-child > button:last-child {
+    position: sticky;
+    bottom: 10px;
+    z-index: 5;
+    min-height: 44px;
+  }
+  [data-shots] {
+    top: 60px;
+    right: auto;
+    left: 12px;
+  }
+  [data-play] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    padding-inline: 12px;
+  }
+  [data-play] > * {
+    flex: 1 1 100%;
+    width: auto;
+  }
+  /* ครอป เหลือที่ให้ปุ่มใช้การวางแบบนี้อยู่ในจอ */
+  :has(> [data-crop]) {
+    height: 40dvh;
+  }
+  /* เล็กกว่า 16 จุด iPhone ซูมหน้าเองตอนแตะช่อง แล้วไม่ซูมกลับ */
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  /* ใบคำสั่ง ข้อเตรียมเครื่องอยู่บน รายการบรรทัดต่อลงมา เลื่อนทีเดียวทั้งหน้า ปุ่มเสร็จแล้วอยู่ล่างเสมอ */
+  [data-guide] {
+    overflow: clip auto;
+  }
+  [data-guide] li > button {
+    flex-wrap: wrap;
+    gap: 6px 12px;
+  }
+  [data-guide] li > button > :last-child {
+    flex-basis: 100%;
+  }
+  /* ตัวอักษรติดกันยาวเกินจอต้องขึ้นบรรทัดใหม่ โดนตัดแล้วคนพิมพ์ไม่เห็นว่าต้องเคาะอะไร */
+  [data-guide] li > button > :last-child * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  [data-left] > span {
+    flex: 1 1 75%;
+  }
+  [data-guide] > .grid {
+    display: block;
+    flex: none;
+  }
+  [data-guide] > .grid > * {
+    overflow: visible;
+    border-right: 0;
+  }
+  [data-guide] > footer {
+    position: sticky;
+    bottom: 0;
+    flex-wrap: wrap;
+    gap: 8px;
+    padding: 10px 14px;
+    background: var(--panel);
+  }
+  [data-guide] > footer > :first-child {
+    flex-basis: 100%;
+  }
+}

@@ -16,4 +16,22 @@ export const CARE_EN: Record<string, string> = {
   ที่ติ๊กไว้ในใบคำสั่ง: "your ticks on the typing guide",
   เอากลับคืนได้จนกว่าจะเปิดรูปใหม่หรือปิดเว็บ: "You can undo this until you open a new photo or close the site",
   ไม่เอากลับแล้ว: "Discard for good",
+  "ดูใบที่ค้างทั้ง {n} ใบ": "See all {n} unfinished sheets",
+  ใบคำสั่งที่พิมพ์ค้างไว้: "Unfinished typing guides",
+  ไม่มีใบที่ค้างแล้ว: "No unfinished sheets left",
+  "ต่อที่รอบ {pass} บรรทัด {row}": "Next: pass {pass}, line {row}",
+  "เลิกทำใบของ {name}": "Drop the sheet for {name}",
+  ลบที่ติ๊กไว้ของใบนี้: "Delete the ticks on this sheet",
+  "รูปนี้มีอีกใบที่พิมพ์ค้างไว้ {n} จาก {all} บรรทัด ใบที่เปิดอยู่เป็นคนละใบ เพราะค่าที่ตั้งหรือความเหมือนไม่เท่ากัน":
+    "This photo has another sheet at {n} of {all} lines. The one you opened is different because its settings or likeness are not the same",
+  กลับไปใบนั้น: "Go to that sheet",
+  "รอยแปรงของภาพนี้หาไม่เจอ เบราว์เซอร์อาจล้างไปแล้ว จึงกลับไปภาพเดิมไม่ได้":
+    "The brush strokes of this picture are missing. The browser may have cleared them, so the same picture cannot be drawn",
+  "เอากลับมาบนจอแล้ว แต่เบราว์เซอร์เก็บลงเครื่องได้ไม่ครบ ปิดเว็บแล้วบางส่วนอาจหาย":
+    "Everything is back on screen, but the browser could not save all of it. Some may vanish when you close the site",
+  "ตัวคำนวณหยุดกลางทาง แรมอาจไม่พอ ลองอีกครั้ง": "The engine stopped midway. Memory may be low. Try again",
+  "ตัววาดหยุดกลางทาง กดวาดอีกครั้ง": "Drawing stopped midway. Press draw again",
+  "Shift Tab ไปที่แถบปุ่มนี้ · Esc เลิกพิมพ์เอง": "Shift Tab moves to these buttons · Esc stops typing",
+  "ออกจากกระดาษไปแถบปุ่มข้างล่าง เคาะตัวอักษรแล้วกลับมาพิมพ์ต่อ":
+    "Leave the paper for the buttons below. Press a letter to go back to typing",
 };

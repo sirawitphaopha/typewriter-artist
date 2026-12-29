@@ -59,7 +59,16 @@ export type Ask =
 /** real คือลำดับของแบบพิมพ์ตามได้จริง line ต้องเป็นค่าที่ยังไม่ปัด */
 export type Way = "main" | "down" | "real";
 /** looked คือดูแสงเงาของรูปไปแล้วกี่ส่วน 1 คือเริ่มเลือกตัวอักษรแล้ว */
-export type Reply = { id: number; ok?: unknown; error?: string; progress?: number; looked?: number };
+/** heap คือแรมที่ตัววาดขอไปแล้วกี่ไบต์ · dead คือตัววาดล้ม เธรดนี้ใช้ต่อไม่ได้ */
+export type Reply = {
+  id: number;
+  ok?: unknown;
+  error?: string;
+  progress?: number;
+  looked?: number;
+  heap?: number;
+  dead?: boolean;
+};
 
 const ready = init();
 const thaiFonts = new Map<Face, Promise<Uint8Array>>();
@@ -79,6 +88,7 @@ const thaiOf = (face: Thai) => {
 };
 let latestDraw = 0;
 const SHORT = "แรมไม่พอวาดภาพขนาดนี้ ปิดโปรแกรมหรือแท็บอื่นก่อน หรือเลือกตัวอักษรใหญ่ขึ้น ภาพเดิมยังอยู่";
+const CUT = "ตัวคำนวณหยุดกลางทาง แรมอาจไม่พอ ลองอีกครั้ง";
 const say = (r: Reply, move: Transferable[] = []) => postMessage(r, { transfer: move });
 /** พักให้รับคำสั่งใหม่ ไม่ใช้ setTimeout เพราะแท็บที่อยู่ข้างหลังถูกหน่วงเหลือวินาทีละครั้ง วาดนานเป็นสิบเท่า */
 const pause = new MessageChannel();
@@ -118,7 +128,11 @@ async function draw(id: number, job: DrawJob): Promise<Drawn | null> {
     const at = marksOf(s.count());
     return { raw: s.strikes(), curve: { at, like: [...s.like(new Uint32Array(at))] } };
   } finally {
-    s.free();
+    try {
+      s.free();
+    } catch {
+      // ตัววาดล้มไปแล้วคืนแรมไม่ได้ ข้อผิดพลาดตัวจริงต้องไปถึงหน้าจอ เธรดนี้ถูกทิ้งอยู่แล้ว
+    }
   }
 }
 
@@ -199,27 +213,23 @@ async function file(id: number, job: FileJob) {
 
 addEventListener("message", async (e: MessageEvent<Ask>) => {
   const a = e.data;
+  let memory: WebAssembly.Memory | undefined;
+  const done = (ok: unknown) => say({ id: a.id, ok, heap: memory?.buffer.byteLength });
   try {
-    await ready;
-    if (a.do === "glyphs") say({ id: a.id, ok: glyphs(a.cell, await thaiOf(a.thai)) });
+    memory = (await ready).memory;
+    if (a.do === "glyphs") done(glyphs(a.cell, await thaiOf(a.thai)));
     else if (a.do === "order")
-      say({
-        id: a.id,
-        ok: a.way === "real" ? real_sequence(a.raw, a.cell, a.line) : sequence(a.raw, a.cell, a.line, a.way === "down"),
-      });
+      done(a.way === "real" ? real_sequence(a.raw, a.cell, a.line) : sequence(a.raw, a.cell, a.line, a.way === "down"));
     else if (a.do === "want")
-      say({
-        id: a.id,
-        ok: want_photo(new Uint8Array(a.rgba.buffer), new Uint32Array(a.sheet), new Float32Array(a.knobs), a.paint),
-      });
-    else if (a.do === "grey")
-      say({ id: a.id, ok: grey_photo(new Uint8Array(a.rgba.buffer), a.w, new Float32Array(a.tint)) });
-    else if (a.do === "draw") say({ id: a.id, ok: await draw(a.id, a.job) });
+      done(want_photo(new Uint8Array(a.rgba.buffer), new Uint32Array(a.sheet), new Float32Array(a.knobs), a.paint));
+    else if (a.do === "grey") done(grey_photo(new Uint8Array(a.rgba.buffer), a.w, new Float32Array(a.tint)));
+    else if (a.do === "draw") done(await draw(a.id, a.job));
     else if (a.do === "halt") latestDraw = a.id;
-    else say({ id: a.id, ok: await file(a.id, a.job) });
+    else done(await file(a.id, a.job));
   } catch (err) {
     // ตัววาดหยุดกลางทางเพราะขอแรมเพิ่มไม่ได้ ข้อความของเบราว์เซอร์อ่านไม่รู้เรื่อง
-    if (a.do === "draw" && err instanceof WebAssembly.RuntimeError) return say({ id: a.id, error: SHORT });
+    if (err instanceof WebAssembly.RuntimeError)
+      return say({ id: a.id, error: a.do === "draw" ? SHORT : CUT, dead: true });
     say({ id: a.id, error: err instanceof Error ? err.message : String(err) });
   }
 });

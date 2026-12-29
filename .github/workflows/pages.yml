@@ -17,6 +17,7 @@ concurrency:
   group: site-${{ github.ref }}
   cancel-in-progress: false
 
+# Rust ล็อกรุ่นไว้ รุ่นใหม่ปัดทศนิยมต่างกันนิดเดียว seed เดิมก็ได้ภาพอื่น เปลี่ยนรุ่นแล้ว check:seeds ต้องยังผ่าน
 jobs:
   # รันบน Windows เหมือนเครื่องที่เขียน เพราะเทสลายนิ้วมือของ seed เทียบเลขตรงทุกตัว
   test:
@@ -27,7 +28,7 @@ jobs:
         working-directory: engine
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.100.1
         with:
           components: clippy
       - uses: Swatinem/rust-cache@v2
@@ -41,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@1.100.1
         with:
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
@@ -57,6 +58,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run wasm
+      - run: npm run check:seeds
       - run: npm run build
       - uses: actions/upload-pages-artifact@v5
         with:

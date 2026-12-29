@@ -7,29 +7,37 @@ import { noteDrawing, takeCut } from "../lib/cut";
 import { NAME } from "../lib/keep";
 import { knobsOf, openKeys, START } from "../lib/recipe";
 import { isHuge } from "../lib/room";
-import { guidedWork, lastWork } from "../lib/vault";
+import type { Guided } from "../lib/vault";
 import { desk, tap, typed } from "./free";
 import { close, type Test } from "./steps";
 import { all, button, must, press, stage, until, wait } from "./tools";
 
 const seeds = () => all("[aria-label='seed ที่เคยวาด'] li").length;
-/** งานที่เก็บในเครื่อง ไม่รวมสีกับภาษา ดูจากที่เก็บจริง ไม่ใช่จากจอ */
-const stored = async () => {
-  const keys = [
-    "seeds",
-    "desk",
-    "guide-now",
-    ...Object.keys(localStorage).filter((k) => k.startsWith(`${NAME}guide:`)),
-  ];
-  const [last, guide] = [await lastWork(), await guidedWork()];
-  return (
-    JSON.stringify(
-      [...new Set(keys.map((k) => (k.startsWith(NAME) ? k : NAME + k)))]
-        .sort()
-        .map((k) => [k, localStorage.getItem(k)]),
-    ) + [last?.raw.length, guide?.raw.length].join()
-  );
-};
+const TASTE = /:(lang|tones|day|night|noise|folds|thai-marks)$/;
+/** ทุกงานที่เก็บในเครื่อง ไม่รวมสีกับภาษา ดูจากที่เก็บจริง ไม่ใช่จากจอ */
+export async function stored() {
+  const small = Object.keys(localStorage)
+    .filter((k) => k.startsWith(NAME) && !TASTE.test(k))
+    .sort()
+    .map((k) => [k, localStorage.getItem(k)]);
+  const big = (await works()).map(([k, w]) => [k, typeof w === "string" ? w.length : w.raw.length]);
+  return JSON.stringify([small, big]);
+}
+/** ของทุกชิ้นในที่เก็บงาน */
+export function works() {
+  return new Promise<[string, string | Guided][]>((ok, fail) => {
+    const ask = indexedDB.open("typewriter-art-check");
+    ask.onerror = () => fail(new Error("เปิดที่เก็บงานไม่ได้"));
+    ask.onsuccess = () => {
+      const s = ask.result.transaction("work").objectStore("work");
+      const [keys, all] = [s.getAllKeys(), s.getAll()];
+      s.transaction.oncomplete = () => {
+        ask.result.close();
+        ok(keys.result.map((k, i) => [String(k), all.result[i] as string | Guided]));
+      };
+    };
+  });
+}
 
 /** อีกแท็บของเว็บเดียวกัน เขียนลงที่เก็บแล้วหน้านี้ได้ยินเหมือนเปิดสองแท็บจริง */
 async function otherTab<T>(f: (s: { get: (k: string) => unknown; set: (k: string, v: unknown) => void }) => T) {

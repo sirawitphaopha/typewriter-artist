@@ -1,4 +1,6 @@
 // ตรวจ ลากดูภาพใหญ่ลื่น ฉากระหว่างวาด หน้าส่งออกสูงเท่ากัน และปุ่มล้างทั้งหมด
+import { NAME } from "../lib/keep";
+import { stored } from "./safe";
 import { engine } from "../engine/client";
 import { loadGlyphs } from "../ui/glyphs";
 import { sheetOf } from "../lib/paper";
@@ -234,11 +236,15 @@ export const view: Test[] = [
       const seeds = () => all("[aria-label='seed ที่เคยวาด'] li").length;
       const [n, raw] = [seeds(), strikes().raw.join()];
       must(n > 0, "ต้องมี seed ก่อน");
+      localStorage.setItem(`${NAME}guide:ลอง`, "[1,2]");
+      const before = await stored();
       await press("ล้างทั้งหมด");
       await until(() => seeds() === 0 && !!button("เลือกรูปก่อนวาด"), "ล้างแล้ว", 5000);
       must(text().includes("ล้างแล้ว"), "ต้องบอกว่าล้างแล้ว");
       await press("เอากลับคืน");
       await until(() => seeds() === n && strikes()?.raw.join() === raw, "ของเดิมกลับมาครบ", 8000);
+      await wait(300);
+      must((await stored()) === before, "กลับมาแค่บนจอ ในเครื่องไม่ครบ");
       await press("ล้างทั้งหมด");
       await until(() => seeds() === 0, "ล้างอีกครั้ง", 5000);
       give(await photo(300, 420, "ใหม่.png"));

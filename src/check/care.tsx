@@ -76,7 +76,7 @@ export async function visit(
     frame.remove();
   }
 }
-function handTo(w: Page, f: File) {
+export function handTo(w: Page, f: File) {
   const d = new w.DataTransfer();
   d.items.add(f);
   const i = w.document.querySelector<HTMLInputElement>("[data-file]")!;

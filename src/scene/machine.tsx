@@ -148,7 +148,8 @@ export function buildMachine({ nodes, pieces }: Model, paperW: number, color: st
   );
   const tape = makeTape(skins.ribbon);
   const root = new T.Group();
-  root.add(weld([place("body")], skins), rig.root, tape.mesh, carriage);
+  const body = weld([place("body")], skins);
+  root.add(body, rig.root, tape.mesh, carriage);
 
   const m = new T.Matrix4();
   const q = new T.Quaternion();
@@ -233,6 +234,12 @@ export function buildMachine({ nodes, pieces }: Model, paperW: number, color: st
     find(ray) {
       const hit = ray.intersectObjects([rig.root, carriage], true)[0];
       if (!hit) return null;
+      // ตัวถังบังอยู่ข้างหน้า คนใช้เห็นแผ่นเหล็ก ไม่ใช่แป้นข้างใน นับเป็นที่ว่าง
+      const { far } = ray;
+      ray.far = hit.distance - 0.01;
+      const hidden = ray.intersectObject(body, true).length > 0;
+      ray.far = far;
+      if (hidden) return null;
       const name = rig.nameOf(hit.object, hit.batchId);
       if (name) return partOf(name);
       if (hit.object.name === "paper" && hit.uv && hit.face) {
